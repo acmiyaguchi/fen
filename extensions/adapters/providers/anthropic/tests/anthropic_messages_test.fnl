@@ -104,6 +104,22 @@
                       (assert.are.equal "toolu-1" block.tool_use_id)
                       (assert.is_nil block.is_error)
                       (assert.are.equal "stdout!" (. block.content 1 :text))))))
+            (it "sends image blocks in a tool result as base64 image sources"
+                (fn []
+                  (let [tr (types.tool-result-message {:tool-call-id "toolu-1"
+                                                       :tool-name "run"
+                                                       :content [(types.text-block "screen:")
+                                                                 (types.image-block "iVBORw0K")]
+                                                       :is-error? false})
+                        out (am.convert-messages [tr] nil)
+                        parts (. out 1 :content 1 :content)]
+                    (assert.are.equal 2 (length parts))
+                    (assert.are.equal :text (. parts 1 :type))
+                    (assert.are.equal :image (. parts 2 :type))
+                    (assert.are.equal :base64 (. parts 2 :source :type))
+                    (assert.are.equal :image/png
+                                      (. parts 2 :source :media_type))
+                    (assert.are.equal "iVBORw0K" (. parts 2 :source :data)))))
             (it "marks is_error=true on the wire when canonical is-error? is true"
                 (fn []
                   (let [tr (types.tool-result-message {:tool-call-id "toolu-1"

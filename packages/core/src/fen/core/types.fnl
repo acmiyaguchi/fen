@@ -15,6 +15,15 @@
 ;; see-also: type:TextContent
 (fn text-block [s] {:type :text :text s})
 
+;; @doc fen.core.types.image-block
+;; kind: function
+;; signature: (image-block data ?mime-type) -> ImageContent
+;; summary: Build a {:type :image :data :mime-type} block from base64 image bytes (default mime-type image/png). Tools return it in result content; providers without image input leave it out.
+;; tags: types content-block image
+;; see-also: type:ImageContent
+(fn image-block [data mime-type]
+  {:type :image : data :mime-type (or mime-type :image/png)})
+
 ;; @doc fen.core.types.thinking-block
 ;; kind: function
 ;; signature: (thinking-block {: thinking : thinking-signature : redacted}) -> ThinkingContent
@@ -158,6 +167,7 @@
 
 {: now-ms
  : text-block
+ : image-block
  : thinking-block
  : tool-call-block
  : user-message
