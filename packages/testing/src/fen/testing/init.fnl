@@ -364,6 +364,65 @@
     (assert (not root) (.. "leaked temp root: " (tostring root)))
     (assert (not file) (.. "leaked temp file: " (tostring file)))))
 
+(fn quint-run-args [opts out]
+  (let [env (if (= nil opts.samples-env) :SPEC_REPLAY_TRACES opts.samples-env)
+        samples (or (and env (os.getenv env)) opts.samples 1)
+        args ["run"
+              (.. "--main=" opts.main)
+              (.. "--max-samples=" samples)
+              (.. "--n-traces=" samples)
+              (.. "--max-steps=" opts.max-steps)
+              (.. "--seed=" (or (os.getenv :SPEC_SEED) opts.seed "0x5eed"))
+              (.. "--out-itf=" out)]]
+    (when opts.init (table.insert args (.. "--init=" opts.init)))
+    (when opts.step (table.insert args (.. "--step=" opts.step)))
+    (when opts.mbt (table.insert args "--mbt"))
+    (table.insert args opts.model)
+    (table.concat (icollect [_ arg (ipairs args)] (shellquote arg)) " ")))
+
+;; @doc fen.testing.quint-traces
+;; kind: function
+;; signature: (quint-traces opts finally) -> [string]
+;; summary: Generate Quint ITF traces with `quint run` into a temp dir cleaned through finally, or read FEN_SPEC_ITF_INDEX; missing Quint or a failed run fails the test.
+;; tags: testing spec quint conformance
+(fn quint-traces [opts finally]
+  "opts: :model (relative to :cwd, which defaults to \".\"), :main, :max-steps,
+   and optional :init, :step, :mbt, :samples (default 1), :seed (default 0x5eed),
+   :samples-env (env var overriding :samples, default SPEC_REPLAY_TRACES;
+   false for none). :runs is a list of option tables merged over opts, one
+   `quint run` each (default: one run of opts). SPEC_SEED overrides the seed
+   and QUINT the executable. See spec/README.md."
+  (let [index (os.getenv :FEN_SPEC_ITF_INDEX)
+        paths []]
+    (if index
+        (each [line (io.lines index)]
+          (when (not= line "") (table.insert paths line)))
+        (let [quint (or (os.getenv :QUINT) :quint)
+              _ (assert (os.execute (.. "command -v " (shellquote quint)
+                                        " >/dev/null 2>&1"))
+                        (.. "quint not found on PATH (" quint
+                            "); run inside `nix develop`"))
+              dir (make-tmpdir)
+              log (.. dir "/quint.log")]
+          (finally #(rmtree dir))
+          (each [i run (ipairs (or opts.runs [{}]))]
+            (let [o (collect [k v (pairs opts)] k v)]
+              (each [k v (pairs run)] (tset o k v))
+              (let [out (.. dir "/run" i "_{seq}.itf.json")
+                    cmd (.. "cd " (shellquote (or o.cwd ".")) " && "
+                            (shellquote quint) " " (quint-run-args o out) " >"
+                            (shellquote log) " 2>&1")
+                    (ok? _ code) (os.execute cmd)]
+                (assert ok? (.. "quint run failed (" (tostring code) "): "
+                                (read-file! log))))))
+          (let [pipe (assert (io.popen (.. "find " (shellquote dir)
+                                           " -name '*.itf.json' -type f | sort")))]
+            (each [path (pipe:lines)] (table.insert paths path))
+            (pipe:close))))
+    (assert (> (length paths) 0)
+            (.. "no ITF traces " (if index (.. "in " index) "from quint run")))
+    paths))
+
 ;; @doc fen.testing.known-bug
 ;; kind: function
 ;; signature: (known-bug issue probe) -> nil
@@ -415,4 +474,5 @@
  : make-tmpfile
  : rm-file
  : assert-no-leaks!
+ : quint-traces
  : known-bug}
