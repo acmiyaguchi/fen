@@ -7,7 +7,8 @@
 ;; holders, adopted (state.turn) or not. After every model step the wire's
 ;; terminal notices per control ref (turn-started.ref, *-injected.ref,
 ;; info.refs), each line control's ack status, and whether the child exited
-;; must equal the model's `notes`, `acked`, and `exited`.
+;; with which status must equal the model's `notes`, `acked`, `exited`, and
+;; (once exited) wire state `st`.
 ;; See spec/README.md for running conformance.
 
 (local testing (require :fen.testing))
@@ -102,7 +103,9 @@
                 :follow-up-injected (note! msg.ref)
                 :info (each [_ r (ipairs (or msg.refs []))]
                         (note! r))
-                :exit (set ctl.exited? true)))))))
+                :exit (do
+                        (set ctl.exited? true)
+                        (set ctl.exit-status msg.status))))))))
 
     (fn compare! [i]
       (pump!)
@@ -125,7 +128,11 @@
         (when (and (not err) (not= (= true st.exited) (= true ctl.exited?)))
           (set err
                (string.format "%s step %d: exited model=%s code=%s" path i
-                              (tostring st.exited) (tostring ctl.exited?))))))
+                              (tostring st.exited) (tostring ctl.exited?))))
+        (when (and (not err) st.exited (not= st.st ctl.exit-status))
+          (set err
+               (string.format "%s step %d: exit status model=%s code=%s" path
+                              i st.st (tostring ctl.exit-status))))))
 
     (fn send! [typ ?payload]
       ;; An empty steer fails the schema: write it raw (the child rejects it).
