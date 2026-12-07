@@ -34,11 +34,8 @@
                 (let [text (framed item.text)]
                   (fn []
                     ;; Fenced on this turn's holder id: a Ctrl-C meant for an
-                    ;; earlier holder can never cancel this turn. Passing state
-                    ;; maps a flag set by a pre-holder closure (a session
-                    ;; /reloaded from older code).
-                    (agent-step state.agent text
-                                #(tasks.cancel-requested? hid state)))))
+                    ;; earlier holder can never cancel this turn.
+                    (agent-step state.agent text #(tasks.cancel-requested? hid)))))
    :on-turn (fn [co _hid _n _item]
               (reset-turn-fields! state)
               (set state.turn co)

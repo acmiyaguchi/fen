@@ -300,7 +300,7 @@
                     (command-registry.dispatch "/compact" state)
                     (let [(ok1? err1) (coroutine.resume state.turn)]
                       (assert.is_true ok1? err1))
-                    (set state.cancel-requested? true)
+                    ((. (require :fen.core.tasks) :cancel-current!))
                     (let [(ok2? err2) (coroutine.resume state.turn)]
                       (assert.is_true ok2? err2))
                     (assert.are.equal :dead (coroutine.status state.turn))
@@ -558,7 +558,7 @@
                     (command-registry.dispatch "/compact" state)
                     (let [(ok1? err1) (coroutine.resume state.turn)]
                       (assert.is_true ok1? err1))
-                    (set state.cancel-requested? true)
+                    ((. (require :fen.core.tasks) :cancel-current!))
                     (let [(ok2? err2) (coroutine.resume state.turn)]
                       (assert.is_true ok2? err2))
                     (assert.are.equal :dead (coroutine.status state.turn))

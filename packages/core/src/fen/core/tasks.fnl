@@ -52,36 +52,6 @@
    :modes {:steering :one-at-a-time :follow-up :one-at-a-time}
    :next-seq 1})
 
-(fn migrate [m]
-  "A machine left by older code after a /reload (modules reload in place):
-   keep the turn number, follow-ups, and modes. /reload runs idle or as the
-   exclusive job itself, so at most that job's holder is carried."
-  (if (not= nil m.jobs)
-      m
-      (let [out (initial-machine)]
-        (set out.n (or m.n m.turn 0))
-        (set out.hid (or m.hid 0))
-        (set out.next-seq (or m.next-seq 1))
-        (each [_ item (ipairs (or m.follow-up m.follow-ups []))]
-          (table.insert out.follow-up
-                        {:seq (or item.seq out.next-seq)
-                         :tag item.tag
-                         :text item.text})
-          (set out.next-seq (math.max out.next-seq (+ (or item.seq 0) 1))))
-        (when (= nil m.follow-up)
-          (set out.next-seq (+ out.next-seq (length out.follow-up))))
-        (when (or m.start? m.idle-start?)
-          (when (> (length out.follow-up) 0)
-            (set out.start? true)
-            (set out.first-up (or m.first-up (. out.follow-up 1 :seq)))))
-        (when (= m.kind :exclusive)
-          (set out.holder {:kind :exclusive :job 0 :hid m.hid :cancel? false}))
-        (when m.modes
-          (set out.modes
-               {:steering (or m.modes.steering :one-at-a-time)
-                :follow-up (or m.modes.follow-up :one-at-a-time)}))
-        out)))
-
 (fn copy-holder [h]
   (when h
     (case h.kind
@@ -90,25 +60,20 @@
 
 (fn copy-machine [m]
   ;; Items and job entries are immutable once created: shallow list copies.
-  (let [m (migrate m)]
-    {:holder (copy-holder m.holder)
-     :n m.n
-     :hid m.hid
-     :steer (icollect [_ item (ipairs m.steer)] item)
-     :follow-up (icollect [_ item (ipairs m.follow-up)] item)
-     :start? m.start?
-     :first-up m.first-up
-     :jobs (icollect [_ job (ipairs m.jobs)] job)
-     :next-job m.next-job
-     :modes {:steering m.modes.steering :follow-up m.modes.follow-up}
-     :next-seq m.next-seq}))
+  {:holder (copy-holder m.holder)
+   :n m.n
+   :hid m.hid
+   :steer (icollect [_ item (ipairs m.steer)] item)
+   :follow-up (icollect [_ item (ipairs m.follow-up)] item)
+   :start? m.start?
+   :first-up m.first-up
+   :jobs (icollect [_ job (ipairs m.jobs)] job)
+   :next-job m.next-job
+   :modes {:steering m.modes.steering :follow-up m.modes.follow-up}
+   :next-seq m.next-seq})
 
 (fn live []
-  ;; A state table kept from older code across /reload has no job table yet.
-  (when (= nil state.jobs) (set state.jobs {}))
-  (let [m (migrate state.machine)]
-    (set state.machine m)
-    m))
+  state.machine)
 
 (fn kind-of [m]
   (if m.holder m.holder.kind :none))
@@ -119,7 +84,7 @@
 ;; summary: Queue depths and drain modes in the status-line field names, for the given machine or the live one.
 ;; tags: tasks steering status
 (fn M.info [?machine]
-  (let [m (migrate (or ?machine state.machine))]
+  (let [m (or ?machine state.machine)]
     {:steering-queued (length m.steer)
      :follow-up-queued (length m.follow-up)
      :steering-mode m.modes.steering
@@ -326,13 +291,6 @@
     (when (and admitted item (= item.seq admitted.seq))
       (set admitted.consumed? true))))
 
-;; Deprecated shims (pre-holder runtimes after /reload): pop the start line
-;; without holding; that runtime then submits it as a new local offer.
-(fn STEPS.legacy-pop-start [m _input outs]
-  (when (and (= m.holder nil) (start-pending? m))
-    (table.insert outs {:type :popped :item (pop-start-line! m)})
-    (table.insert outs (counts m))))
-
 (fn STEPS.take [m input outs]
   (let [queue (canonical-queue input.queue)
         turn? (= (kind-of m) :turn)
@@ -383,7 +341,7 @@
 ;; @doc fen.core.tasks.step
 ;; kind: function
 ;; signature: (step machine input) -> machine' [output]
-;; summary: Pure step. Inputs: :offer, :offer-start, :next-job, :request-job, :release, :spawn-failed, :take, :cancel, :clear, :set-mode, :detach, :legacy-pop-start. Outputs: notifications (:admitted, :refused, :rejected, :started, :job-started, :requested, :released, :taken, :cancel, :cleared, :mode, :popped, :counts, :spawn-error) and effects (:spawn, :forget) that dispatch! interprets.
+;; summary: Pure step. Inputs: :offer, :offer-start, :next-job, :request-job, :release, :spawn-failed, :take, :cancel, :clear, :set-mode, :detach. Outputs: notifications (:admitted, :refused, :rejected, :started, :job-started, :requested, :released, :taken, :cancel, :cleared, :mode, :counts, :spawn-error) and effects (:spawn, :forget) that dispatch! interprets.
 ;; tags: tasks steering pure
 (fn M.step [machine input]
   (let [m (copy-machine machine)
@@ -732,13 +690,10 @@
 
 ;; @doc fen.core.tasks.cancel-requested?
 ;; kind: function
-;; signature: (cancel-requested? hid ?state) -> bool
-;; summary: Whether cancel! armed holder hid and it still holds. ?state maps a pre-holder closure's state.cancel-requested? flag (a session reloaded from older code) onto cancel! of hid.
+;; signature: (cancel-requested? hid) -> bool
+;; summary: Whether cancel! armed holder hid and it still holds.
 ;; tags: tasks turn
-(fn M.cancel-requested? [hid ?state]
-  (when (and ?state ?state.cancel-requested?)
-    (set ?state.cancel-requested? nil)
-    (M.cancel! hid))
+(fn M.cancel-requested? [hid]
   (let [h (. (live) :holder)]
     (and (not= h nil) (= h.hid hid) (= true h.cancel?))))
 
@@ -798,51 +753,5 @@
   (set state.attached? false))
 
 (set M.initial-machine initial-machine)
-
-;; ---- deprecated shims ----
-;; Closures captured by older runtimes (a872c57, and the older steering
-;; runtime) survive a /reload into this code (modules reload in place). None
-;; of them can take a holder: they pop without holding, offer, or no-op.
-
-(var restart-notice-shown? false)
-
-(fn restart-notice! []
-  (when (not restart-notice-shown?)
-    ;; lint-allow reload/state: one notice per loaded instance is enough; a later /reload may show it once more
-    (set restart-notice-shown? true)
-    (events.emit {:type :info
-                  :text "fen was reloaded across a turn-mailbox change; restart fen to finish the upgrade"})))
-
-(fn M.idle-tick! []
-  "Deprecated: the old idle tick. Pops the start line without holding; the
-   old runtime submits it, which starts it through offer-start!."
-  (?. (find-output (M.dispatch! {:type :legacy-pop-start}) :popped) :item :text))
-
-(fn M.queue! [kind text ?opts]
-  "Deprecated: old queue!."
-  (let [opts (or ?opts {})
-        h (M.holder)]
-    (if (= kind :follow-up)
-        (if (and opts.start-if-idle? (= h.kind :none))
-            (M.offer! text {:turn 0})
-            (M.offer! text {:follow-up? true}))
-        (= kind :steering)
-        (M.offer! text {:turn (or opts.turn (math.max h.n 1))})
-        {:ok false :error "unknown queue"})))
-
-(fn M.steer-or-follow-up! [text]
-  "Deprecated: old busy-time input; a local offer."
-  (M.offer! text))
-
-(fn M.turn-start! []
-  "Deprecated and unsafe (a turn with no holder body): no-op plus a notice."
-  (restart-notice!)
-  (. (M.holder) :n))
-
-(fn M.turn-end! [?n]
-  "Deprecated: release turn ?n (default the running one) if it still holds."
-  (let [h (M.holder)]
-    (when (and (= h.kind :turn) (or (= ?n nil) (= ?n h.n)))
-      (M.release! h.hid))))
 
 M

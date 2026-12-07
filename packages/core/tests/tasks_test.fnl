@@ -360,22 +360,6 @@
                                     REL])]
                     (assert.are.same [] m.steer)
                     (assert.is_false m.start?))))
-            (it "migrates a pre-holder machine left by /reload"
-                (fn []
-                  (let [(m _) (tasks.step {:turn 4
-                                           :running? false
-                                           :mailbox []
-                                           :follow-ups [{:id 1 :text "f"}]
-                                           :modes {:steering :all
-                                                   :follow-up :one-at-a-time}
-                                           :next-id 2
-                                           :idle-start? true}
-                                          {:type :next-job})]
-                    (assert.are.equal 5 m.n
-                                      "the migrated start request opens turn 5")
-                    (assert.are.equal :turn (kind m))
-                    (assert.are.equal :all m.modes.steering)
-                    (assert.are.same [] m.follow-up))))
             (it "rejects unknown inputs without changing state"
                 (fn []
                   (let [(m outs) (tasks.step (initial) {:type :bogus})]
@@ -524,48 +508,6 @@
                                      (assert.are.same ["s"] ts)
                                      (assert.are.equal 4 (. items 1 :tag)))))))))
 
-(describe "fen.core.tasks deprecated shims (closures from a872c57 after /reload)"
-          (fn []
-            (before_each (fn [] (tasks.reset!)))
-            (after_each (fn [] (tasks.reset!)))
-            (it "idle-tick! pops the start line without holding the session"
-                (fn []
-                  (tasks.offer! "left" {:follow-up? true})
-                  (tasks.offer! "typed")
-                  (assert.are.equal "typed" (tasks.idle-tick!))
-                  (assert.are.equal :none (. (tasks.holder) :kind))
-                  (assert.is_false (tasks.start-pending?))
-                  (assert.is_nil (tasks.idle-tick!))
-                  (assert.are.same ["left"] (. (tasks.snapshot) :follow-up))))
-            (it "queue! and steer-or-follow-up! route through offer!"
-                (fn []
-                  (assert.is_false (. (tasks.queue! :steering "s") :ok)
-                                   "no turn runs")
-                  (assert.is_true (. (tasks.queue! :follow-up "f") :ok))
-                  (assert.is_true (. (tasks.queue! :follow-up "g"
-                                                   {:start-if-idle? true})
-                                     :start-pending?))
-                  (assert.is_true (. (tasks.steer-or-follow-up! "h") :ok))
-                  (assert.are.same ["f" "g" "h"]
-                                   (. (tasks.snapshot) :follow-up))
-                  (assert.is_false (. (tasks.queue! :bogus "x") :ok))))
-            (it "turn-start! is a no-op with one restart notice; turn-end! releases turn n"
-                (fn []
-                  (let [infos []]
-                    (events.on :info #(table.insert infos $1.text) :shim-test)
-                    (assert.are.equal 0 (tasks.turn-start!))
-                    (tasks.turn-start!)
-                    (events.unregister-by-owner :shim-test)
-                    (assert.are.equal :none (. (tasks.holder) :kind))
-                    (assert.is_true (<= (length infos) 1)))
-                  ((. (require :fen.testing.tasks) :hold-turn!))
-                  (tasks.offer! "unread")
-                  (tasks.turn-end! 7)
-                  (assert.are.equal :turn (. (tasks.holder) :kind)
-                                    "wrong turn: no-op")
-                  (assert.are.same ["unread"] (tasks.turn-end! 1))
-                  (assert.are.equal :none (. (tasks.holder) :kind))))))
-
 (describe "fen.core.tasks cancel fenced on the holder id"
           (fn []
             (before_each (fn [] (tasks.reset!)))
@@ -596,10 +538,4 @@
                     (assert.is_true (tasks.cancel-current!))
                     (assert.is_true (tasks.cancel-requested? hid))
                     (tasks.release! hid)
-                    (assert.is_false (tasks.cancel-requested? hid)))))
-            (it "maps a pre-holder closure's state flag onto cancel! of the polling holder"
-                (fn []
-                  (let [(_ hid) (hold.hold-turn!)
-                        st {:cancel-requested? true}]
-                    (assert.is_true (tasks.cancel-requested? hid st))
-                    (assert.is_nil st.cancel-requested?))))))
+                    (assert.is_false (tasks.cancel-requested? hid)))))))

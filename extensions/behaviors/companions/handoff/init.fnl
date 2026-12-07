@@ -89,18 +89,18 @@
 
 (local CANCEL-MARKER {:type :handoff-cancel-marker})
 
-(fn make-yield [state hid]
+(fn make-yield [hid]
   "Yield to the presenter loop while the handoff completion is in flight;
    cancel is fenced on this job's own holder id."
   (fn []
     (coroutine.yield)
-    (when (tasks.cancel-requested? hid state)
+    (when (tasks.cancel-requested? hid)
       (error CANCEL-MARKER))))
 
 (fn finish-handoff! [api state args hid]
   (api.emit {:type :llm-start})
   (let [(summary usage) (summarize-for-handoff state.agent args
-                                               (make-yield state hid))
+                                               (make-yield hid))
         msg (handoff-message summary)]
     (api.emit {:type :llm-end :usage usage})
     (reset-agent-session! api state [msg] 1)

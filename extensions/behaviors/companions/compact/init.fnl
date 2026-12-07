@@ -194,11 +194,11 @@
         (error "compaction model returned an empty summary"))
       (values summary asst.usage))))
 
-(fn make-yield [state hid]
+(fn make-yield [hid]
   ;; Cancel is fenced on this job's own holder id.
   (fn []
     (coroutine.yield)
-    (when (tasks.cancel-requested? hid state)
+    (when (tasks.cancel-requested? hid)
       (error CANCEL-MARKER))))
 
 (fn replace-agent-messages! [agent msgs]
@@ -298,8 +298,7 @@
                                                                           run-state
                                                                           (trim args)
                                                                           trigger
-                                                                          (make-yield run-state
-                                                                                      hid)
+                                                                          (make-yield hid)
                                                                           true)
                                                         #(if (= $1
                                                                 CANCEL-MARKER)

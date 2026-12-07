@@ -1364,7 +1364,9 @@
                       (command-registry.dispatch "/subagents cancel" run-state)
                       (pump-until-done! "subagent-1")
                       (let [(_co hid) (hold.hold-turn!)]
-                        (assert.is_false (tasks.cancel-requested? hid run-state)
+                        (assert.is_not_true run-state.cancel-requested?
+                                            "the idle-time cancel left a sticky flag")
+                        (assert.is_false (tasks.cancel-requested? hid)
                                          "the idle-time cancel hit the next turn")))
                     (tasks.reset!))))
             ;; ---- background runs ----

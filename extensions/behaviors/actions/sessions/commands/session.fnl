@@ -503,7 +503,7 @@
     (let [yield! (fn [progress]
                    (coroutine.yield)
                    (when (and (. CANCEL-POINTS (?. progress :phase))
-                              (tasks.cancel-requested? hid state))
+                              (tasks.cancel-requested? hid))
                      (error RELOAD-CANCEL)))
           (ok? text) (xpcall #(perform-reload! api state yield! opts)
                              #(if (= $1 RELOAD-CANCEL) $1
@@ -511,7 +511,7 @@
       (if ok?
           (do
             (api.emit {:type :assistant-text : text})
-            (when (tasks.cancel-requested? hid state)
+            (when (tasks.cancel-requested? hid)
               (api.emit {:type :info
                          :text "reload> cancel arrived after modules began swapping; finished the reload instead of leaving it half-applied"})))
           (= text RELOAD-CANCEL)
