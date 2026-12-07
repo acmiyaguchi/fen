@@ -45,11 +45,12 @@
             (set found (parse-manifest-name text))))))
     found))
 
-(fn ignored-component? [rel]
+(fn M.ignored-component? [rel]
   "True when any path component is hidden (leading `.`/`_`) or a generated
-   `dist` tree. The flat first-party searcher skips these so it resolves
-   editable source files, not compiled dist trees or dotfiles. One pass over
-   the components covers both cases."
+   `dist` tree. The flat first-party searcher and first-party loader discovery
+   both skip these so a source run resolves editable source files, not
+   compiled dist trees or dotfiles. One pass over the components covers both
+   cases."
   (var ignored? false)
   (each [part (string.gmatch (or rel "") "[^/]+")]
     (let [first (string.sub part 1 1)]
@@ -81,7 +82,7 @@
                                                  (tset seen cur true)
                                                  (table.insert out cur))
                                                (and (= mode :directory)
-                                                    (not (ignored-component? child-rel)))
+                                                    (not (M.ignored-component? child-rel)))
                                                (visit child child-rel))))))
                                    debug.traceback)]
             (when (not ok?)
@@ -123,7 +124,7 @@
     (each [_ root (ipairs (or roots []))]
       (each [_ child (ipairs (list-manifest-dirs root))]
         (let [rel (or (string.match child (.. "^" root "/(.+)$")) child)]
-          (when (not (ignored-component? rel))
+          (when (not (M.ignored-component? rel))
             (let [snake (manifest-snake-of child)]
               (when (and snake (= nil (. map snake)))
                 (tset map snake child)))))))

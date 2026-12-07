@@ -354,6 +354,7 @@ digraph fen_modules {
   "fen.core.extensions.loader.discover" -> "fen.core.extensions.loader.discover.backend" [label="require"];
   "fen.core.extensions.loader.discover.backend" -> "fen.core.extensions.loader.discover.backends.posix" [label="require"];
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.core.extensions.loader.manifest" [label="require"];
+  "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.flat_extensions" [label="require"];
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.log" [label="require"];
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.path" [label="require"];
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.process" [label="require"];

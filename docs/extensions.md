@@ -124,6 +124,8 @@ In the canonical source-checkout workflow, `scripts/dev/fen-dev` prepends `exten
 to `FEN_EXTENSION_ROOT` for the single-file runtime. First-party flat
 extensions are loaded directly from `.fnl` source under the taxonomy directories;
 no rebuild or `dist/` mirror is required for reload-driven development.
+Under these roots, manifest discovery and the module searcher apply one rule: they skip hidden (`.`/`_`) path components and generated `dist/` trees.
+Startup and `/reload` therefore read the source manifest and modules even when a stale in-tree `dist/` build exists.
 
 Hidden and underscored entries in project-local roots are skipped silently:
 

@@ -589,6 +589,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.loader.discover" -> "fen.core.extensions.loader.discover.backend";
   "fen.core.extensions.loader.discover.backend" -> "fen.core.extensions.loader.discover.backends.posix";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.core.extensions.loader.manifest";
+  "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.flat_extensions";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.log";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.path";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.process";

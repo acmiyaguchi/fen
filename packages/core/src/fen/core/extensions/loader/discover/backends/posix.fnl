@@ -8,6 +8,7 @@
 (local log (require :fen.util.log))
 (local manifest-mod (require :fen.core.extensions.loader.manifest))
 (local process (require :fen.util.process))
+(local flat-extensions (require :fen.util.flat_extensions))
 
 (local M {})
 
@@ -74,16 +75,24 @@
                             ?yield-fn)))
 
 (fn manifest-dirs [dir ?yield-fn]
+  "Manifest-bearing dirs below a first-party root, skipping the same hidden and
+   generated `dist` components as the flat module searcher, so discovery reads
+   the source manifest for the module tree the searcher actually loads."
   (if (not (path.dir-exists? dir))
       []
       (let [seen {}
-            out []]
+            out []
+            prefix (.. (string.gsub dir "/+$" "") "/")]
         (each [_ file (ipairs (command-output-lines (.. "find "
                                                         (path.shell-quote dir)
                                                         " -type f \\( -name manifest.fnl -o -name manifest.lua \\) -print")
                                                     ?yield-fn))]
-          (let [parent (path.dirname file)]
-            (when (not (. seen parent))
+          (let [parent (path.dirname file)
+                rel (if (= prefix (string.sub parent 1 (length prefix)))
+                        (string.sub parent (+ (length prefix) 1))
+                        "")]
+            (when (and (not (. seen parent))
+                       (not (flat-extensions.ignored-component? rel)))
               (tset seen parent true)
               (table.insert out parent))))
         out)))
