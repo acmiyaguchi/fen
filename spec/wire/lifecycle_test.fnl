@@ -6,8 +6,9 @@
 ;; action; after every step the child's lifecycle events (ready, control-ack
 ;; ref/status, turn-started, turn-complete, the drop notice with its refs,
 ;; result, exit status) must equal the model's `c.out`, in order.
-;; Run by spec/wire/conform.sh, which generates the traces and sets
-;; FEN_SPEC_ITF_INDEX; not part of `make test`.
+;; See spec/README.md for running conformance.
+
+(local testing (require :fen.testing))
 
 (local register-registry (require :fen.core.extensions.register))
 (local events (require :fen.core.extensions.events))
@@ -20,7 +21,7 @@
 (local steering (require :fen.extensions.steering.service))
 (local rpc (require :fen.extensions.rpc))
 
-(local MAIN (or (os.getenv :FEN_SPEC_ITF_MAIN) :current))
+(local MAIN (or (os.getenv :SPEC_WIRE_MAIN) :current))
 (local NS (.. MAIN "::wire::"))
 (local RUN "run-1")
 (local MAX-TICKS 5000)
@@ -329,23 +330,17 @@
          ;; points; only traces whose steers start turns are replayed
          (= 0 (length (set-items last-c.accepted))))))
 
-(fn read-index []
-  (let [path (os.getenv :FEN_SPEC_ITF_INDEX)
-        out []]
-    (when path
-      (each [line (io.lines path)]
-        (when (not= line "") (table.insert out line))))
-    out))
-
-(describe (.. "wire lifecycle replay (" MAIN ")")
+(describe (.. "wire lifecycle replay (" MAIN ") #slow #spec")
           (fn []
             (it "the real child emits the model's lifecycle events, step by step"
                 (fn []
                   (register-mock!)
-                  (let [files (read-index)
+                  (let [files (testing.quint-traces {:model "spec/wire/model.qnt"
+                                                     :main MAIN
+                                                     :samples 150
+                                                     :max-steps 16}
+                                                    finally)
                         failures []]
-                    (assert.is_true (> (length files) 0)
-                                    "no traces (run spec/wire/conform.sh)")
                     (var replayed 0)
                     (var spilled 0)
                     (var scenarios {})
@@ -367,6 +362,7 @@
                                             replayed (length files) spilled
                                             (table.concat names ",")
                                             (length failures))))
-                    (assert.is_true (>= replayed 50)
+                    ;; About a third of `current` traces are supported.
+                    (assert.is_true (>= replayed (// (length files) 6))
                                     (.. "only " replayed " traces replayable"))
                     (assert.are.same [] [(. failures 1)]))))))

@@ -8,8 +8,9 @@
 ;; terminal notices per control ref (turn-started.ref, *-injected.ref,
 ;; info.refs), each line control's ack status, and whether the child exited
 ;; must equal the model's `notes`, `acked`, and `exited`.
-;; Run by spec/wire/proofs/refs/conform.sh, which generates the traces and
-;; sets FEN_SPEC_ITF_INDEX; not part of `make test`.
+;; See spec/README.md for running conformance.
+
+(local testing (require :fen.testing))
 
 (local json (require :fen.util.json))
 (local wire (require :fen.util.wire))
@@ -245,22 +246,26 @@
     (os.remove event-path)
     err))
 
-(describe "rpc ref accounting conformance"
+(describe "rpc ref accounting conformance #slow #spec"
           (fn []
             (it "replays refs traces through the real rpc child"
                 (fn []
-                  (let [index (assert (os.getenv :FEN_SPEC_ITF_INDEX)
-                                      "FEN_SPEC_ITF_INDEX is not set")
+                  (let [paths (testing.quint-traces {:cwd "spec/wire/proofs/refs"
+                                                     :model "model.qnt"
+                                                     :main :refs
+                                                     :init :initReady
+                                                     :mbt true
+                                                     :samples 150
+                                                     :max-steps 14}
+                                                    finally)
                         mismatches []]
-                    (var n 0)
-                    (each [path (io.lines index)]
+                    (each [_ path (ipairs paths)]
                       (tasks.reset!)
-                      (set n (+ n 1))
                       (let [e (replay-trace path)]
                         (when e (table.insert mismatches e))))
                     (tasks.reset!)
                     (print (string.format "refs conformance: %d traces, %d mismatches"
-                                          n (length mismatches)))
+                                          (length paths) (length mismatches)))
                     (each [i e (ipairs mismatches)]
                       (when (<= i 5) (print e)))
                     (assert.are.equal 0 (length mismatches)))))))

@@ -278,7 +278,6 @@ digraph fen_modules {
   "script:scripts/docs/record-hero-cast.fnl" [fillcolor="lightcyan", label="script\nscripts/docs/record-hero-cast.fnl", shape="component", style="filled", tooltip="scripts/docs/record-hero-cast.fnl"];
   "script:scripts/docs/scanner.fnl" [fillcolor="lightcyan", label="script\nscripts/docs/scanner.fnl", shape="component", style="filled", tooltip="scripts/docs/scanner.fnl"];
   "script:scripts/lint/lint.fnl" [fillcolor="lightcyan", label="script\nscripts/lint/lint.fnl", shape="component", style="filled", tooltip="scripts/lint/lint.fnl"];
-  "script:scripts/spec/conform-wire.fnl" [fillcolor="lightcyan", label="script\nscripts/spec/conform-wire.fnl", shape="component", style="filled", tooltip="scripts/spec/conform-wire.fnl"];
   "script:scripts/test/busted-helper.lua" [fillcolor="lightcyan", label="script\nscripts/test/busted-helper.lua", shape="component", style="filled", tooltip="scripts/test/busted-helper.lua"];
   "script:scripts/test/tui-bench.fnl" [fillcolor="lightcyan", label="script\nscripts/test/tui-bench.fnl", shape="component", style="filled", tooltip="scripts/test/tui-bench.fnl"];
   "script:scripts/test/tui-latency-bench.fnl" [fillcolor="lightcyan", label="script\nscripts/test/tui-latency-bench.fnl", shape="component", style="filled", tooltip="scripts/test/tui-latency-bench.fnl"];
@@ -1078,8 +1077,6 @@ digraph fen_modules {
   "script:scripts/docs/scanner.fnl" -> "fen.extensions.docs.contracts" [label="script"];
   "script:scripts/docs/scanner.fnl" -> "fen.util.flat_extensions" [label="script"];
   "script:scripts/lint/lint.fnl" -> "fen.core.extensions.loader.reloadable" [label="script"];
-  "script:scripts/spec/conform-wire.fnl" -> "fen.util.json" [label="script"];
-  "script:scripts/spec/conform-wire.fnl" -> "fen.util.wire_session" [label="script"];
   "script:scripts/test/busted-helper.lua" -> "fen.util.flat_extensions" [label="lua"];
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.ingest" [label="script"];
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.paint" [label="script"];

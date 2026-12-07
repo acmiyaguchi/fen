@@ -9,8 +9,10 @@
 ;; At every state the replay also probes transitions the model forbids there
 ;; (replacing a holder, an exclusive holder while a turn start is pending,
 ;; take! without a turn, a follow-up while a steer line waits) and requires
-;; the code to refuse them. Run by spec/core/tasks/conform.sh, which generates
-;; the traces and sets FEN_SPEC_ITF_INDEX; not part of `make test`.
+;; the code to refuse them.
+;; See spec/README.md for running conformance.
+
+(local testing (require :fen.testing))
 
 (local json (require :fen.util.json))
 (local tasks (require :fen.core.tasks))
@@ -234,20 +236,22 @@
                                     (tostring want) (tostring got)))))))))
     err))
 
-(describe "holder conformance (spec/core/tasks/proofs/holder holderSpec)"
+(describe "holder conformance #slow #spec"
           (fn []
             (it "fen.core.tasks.step follows every replayed model trace"
                 (fn []
-                  (let [index (os.getenv :FEN_SPEC_ITF_INDEX)]
-                    (if (not index)
-                        (pending "set FEN_SPEC_ITF_INDEX (spec/core/tasks/conform.sh)")
-                        (let [failures []]
-                          (var n 0)
-                          (each [line (io.lines index)]
-                            (set n (+ n 1))
-                            (let [e (replay-trace line)]
-                              (when e (table.insert failures e))))
-                          (print (string.format "tasks conformance: %d traces, %d mismatched"
-                                                n (length failures)))
-                          (each [_ e (ipairs failures)] (print (.. "  " e)))
-                          (assert.are.equal 0 (length failures)))))))))
+                  (let [paths (testing.quint-traces {:cwd "spec/core/tasks/proofs/holder"
+                                                     :model "model.qnt"
+                                                     :main :holderSpec
+                                                     :mbt true
+                                                     :samples 100
+                                                     :max-steps 30}
+                                                    finally)
+                        failures []]
+                    (each [_ path (ipairs paths)]
+                      (let [e (replay-trace path)]
+                        (when e (table.insert failures e))))
+                    (print (string.format "tasks conformance: %d traces, %d mismatched"
+                                          (length paths) (length failures)))
+                    (each [_ e (ipairs failures)] (print (.. "  " e)))
+                    (assert.are.equal 0 (length failures)))))))

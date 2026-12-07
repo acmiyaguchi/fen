@@ -262,9 +262,9 @@ else
   # ordinary unit/integration pass; dedicated make targets pass those files
   # explicitly and enable any extra native helpers they need.
   if [ "${FEN_INCLUDE_SMOKE_TESTS:-0}" = 1 ]; then
-    tests=$(find packages extensions -type f -name '*_test.fnl' | sort)
+    tests=$(find packages extensions spec -type f -name '*_test.fnl' | sort)
   else
-    tests=$(find packages extensions -type f -name '*_test.fnl' ! -path '*/tests/smoke/*' | sort)
+    tests=$(find packages extensions spec -type f -name '*_test.fnl' ! -path '*/tests/smoke/*' | sort)
   fi
   # shellcheck disable=SC2086
   exec_busted $tests

@@ -175,7 +175,7 @@
   (when (= (. arg 1) :--worker)
     (worker-main (. arg 2) (= (. arg 3) :--test-paths)))
   (let [src-files (command-lines src-find)
-        test-files (command-lines "find packages extensions -name '*_test.fnl' -type f | sort")
+        test-files (command-lines "find packages extensions spec -name '*_test.fnl' -type f | sort")
         ok? (run-workers src-files test-files (default-jobs))]
     (if ok?
         (do

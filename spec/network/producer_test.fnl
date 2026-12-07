@@ -1,8 +1,6 @@
 ;; Producer conformance: Quint traces of spec/network/model.qnt drive the real
 ;; event producer, and the events it emits and the TUI states they lead to are
-;; compared with the model's step by step. Run by spec/network/conform.sh,
-;; which generates the traces and sets FEN_SPEC_ITF_INDEX; not part of
-;; `make test`.
+;; compared with the model's step by step. See spec/README.md for running conformance.
 ;;
 ;; The boundary is the HTTP backend: each trace's actions become a scripted
 ;; transport (SSE chunks of the OpenAI Responses stream, transient failures,
@@ -37,13 +35,15 @@
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
 (local turn-submit (require :fen.turn_submit))
+(local fence (require :fen.util.cancel_fence))
+(local log-sink (require :fen.util.log_sink))
 (local openai-responses
        (require :fen.extensions.provider_openai.openai_responses))
 
 (local types (require :fen.core.types))
 (local json (require :fen.util.json))
 
-(local MAIN (.. (or (os.getenv :FEN_SPEC_ITF_MAIN) :current) "::network::"))
+(local MAIN (.. (or (os.getenv :SPEC_NETWORK_MAIN) :current) "::network::"))
 (local MAX-RESUMES 2000)
 
 (fn field [st name]
@@ -288,7 +288,7 @@
               ;; (A startTurn while the turn is live lets it finish first.)
               (when (= a :cancel)
                 (take!)
-                (set turn-state.cancel-requested? true))
+                (fence.cancel-current! turn-state))
               (when (= a :backoffDone)
                 (take!))
               (set resumes (+ resumes 1))
@@ -304,7 +304,8 @@
                       last (. h (length h))]
                   ;; only when the turn has ended in the model: its assistant
                   ;; message is in, or a cancel is pending
-                  (or turn-state.cancel-requested?
+                  (or (fence.cancel-requested? turn-state
+                                               (fence.current turn-state))
                       (and last (= last.role :assistant)))))
       (set resumes (+ resumes 1))
       (coroutine.resume turn-state.turn))
@@ -319,41 +320,53 @@
   (.. "rows=" (table.concat v.rows " | ") " open=" v.open " hosted="
       (tostring v.hosted) " retrying=" (tostring v.retrying)))
 
-(local index (os.getenv :FEN_SPEC_ITF_INDEX))
+(fn trace-paths [finally]
+  ;; `stepNoCancel` traces reach completed turns far more often.
+  (testing.quint-traces {:model "spec/network/model.qnt"
+                         :main (or (os.getenv :SPEC_NETWORK_MAIN) :current)
+                         :max-steps 14
+                         :runs [{:samples 100}
+                                {:step :stepNoCancel
+                                 :samples 50
+                                 :samples-env :SPEC_REPLAY_TRACES_NOCANCEL}]}
+                        finally))
 
-(describe "spec/network producer conformance (turn_submit -> agent -> openai_responses -> retry -> http stub -> TUI ingest)"
+(fn check-trace [path]
+  (reset-tui!)
+  (register-provider!)
+  (let [itf (json.decode (read-file path))
+        states itf.states
+        actions (fcollect [i 2 (length states)]
+                  (field (. states i) :lastAction))
+        last (. states (length states))
+        real (replay actions)
+        want-events (icollect [_ e (ipairs (field last :emitted))]
+                      (model-event e))]
+    (assert.are.same want-events real.events)
+    ;; Step by step: model state i shows the TUI after its first #emitted
+    ;; events.
+    (each [i st (ipairs states)]
+      (let [k (length (field st :emitted))
+            want (model-view (field st :tui))
+            got (. real.views (+ k 1))]
+        (when (not (and (= (table.concat want.rows "\n")
+                           (table.concat got.rows "\n"))
+                        (= want.open got.open) (= want.hosted got.hosted)
+                        (= want.retrying got.retrying)))
+          (error (.. "state " i " (" (tostring (field st :lastAction))
+                     ")\n  model " (describe-view want) "\n  real  "
+                     (describe-view got))))))
+    (assert.are.same (model-history (field last :history))
+                     (real-history real.agent))))
+
+(describe "spec/network producer conformance (turn_submit -> agent -> openai_responses -> retry -> http stub -> TUI ingest) #slow #spec"
           (fn []
-            (if (not index)
-                (pending "set FEN_SPEC_ITF_INDEX (run spec/network/conform.sh)")
-                (each [path (string.gmatch (read-file index) "[^\n]+")]
-                  (it path
-                      (fn []
-                        (reset-tui!)
-                        (register-provider!)
-                        (let [itf (json.decode (read-file path))
-                              states itf.states
-                              actions (fcollect [i 2 (length states)]
-                                        (field (. states i) :lastAction))
-                              last (. states (length states))
-                              real (replay actions)
-                              want-events (icollect [_ e (ipairs (field last
-                                                                        :emitted))]
-                                            (model-event e))]
-                          (assert.are.same want-events real.events)
-                          ;; Step by step: model state i shows the TUI after
-                          ;; its first #emitted events.
-                          (each [i st (ipairs states)]
-                            (let [k (length (field st :emitted))
-                                  want (model-view (field st :tui))
-                                  got (. real.views (+ k 1))]
-                              (when (not (and (= (table.concat want.rows "\n")
-                                                 (table.concat got.rows "\n"))
-                                              (= want.open got.open)
-                                              (= want.hosted got.hosted)
-                                              (= want.retrying got.retrying)))
-                                (error (.. "state " i " ("
-                                           (tostring (field st :lastAction))
-                                           ")\n  model " (describe-view want)
-                                           "\n  real  " (describe-view got))))))
-                          (assert.are.same (model-history (field last :history))
-                                           (real-history real.agent)))))))))
+            (it "replays generated traces"
+                (fn []
+                  ;; Failed turns log a provider failure diagnostic per trace.
+                  (log-sink.set-fallback! #nil)
+                  (finally #(log-sink.set-fallback! nil))
+                  (each [_ path (ipairs (trace-paths finally))]
+                    (let [(ok? err) (pcall check-trace path)]
+                      (when (not ok?)
+                        (error (.. path ": " (tostring err)) 0))))))))

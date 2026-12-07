@@ -1,7 +1,8 @@
 ;; Trace replay: Quint traces of spec/network/model.qnt (module `current`) are
 ;; fed through the real TUI ingest, and the resulting transcript must match the
-;; model's `tui` state. Run by spec/network/conform.sh, which generates the
-;; traces and sets FEN_SPEC_ITF_INDEX; not part of `make test`.
+;; model's `tui` state. See spec/README.md for running conformance.
+
+(local testing (require :fen.testing))
 
 (local tui-test (require :fen.testing.tui))
 (local tb (tui-test.install-termbox-stub! {:capture? true :cols 80 :rows 10}))
@@ -14,7 +15,7 @@
 (local events (require :fen.core.extensions.events))
 (local json (require :fen.util.json))
 
-(local MAIN (.. (or (os.getenv :FEN_SPEC_ITF_MAIN) :current) "::network::"))
+(local MAIN (.. (or (os.getenv :SPEC_NETWORK_MAIN) :current) "::network::"))
 
 (fn reset! []
   (test-api.reset!)
@@ -82,22 +83,33 @@
   (with-open [f (assert (io.open path :r))]
     (f:read :a)))
 
-(local index (os.getenv :FEN_SPEC_ITF_INDEX))
+(fn trace-paths [finally]
+  ;; `stepNoCancel` traces reach completed turns far more often.
+  (testing.quint-traces {:model "spec/network/model.qnt"
+                         :main (or (os.getenv :SPEC_NETWORK_MAIN) :current)
+                         :max-steps 14
+                         :runs [{:samples 100}
+                                {:step :stepNoCancel
+                                 :samples 50
+                                 :samples-env :SPEC_REPLAY_TRACES_NOCANCEL}]}
+                        finally))
 
-(describe "spec/network trace replay against TUI ingest"
+(fn check-trace [path]
+  (reset!)
+  (let [itf (json.decode (read-file path))
+        last (. itf.states (length itf.states))
+        emitted (. last (.. MAIN "emitted"))
+        model-tui (. last (.. MAIN "tui"))]
+    (each [_ e (ipairs emitted)]
+      (events.emit (bus-event e)))
+    (assert.are.same (model-rows model-tui) (real-rows))
+    (assert.are.equal (if (>= (int model-tui.open) 0) 1 0) (open-rows))))
+
+(describe "spec/network trace replay against TUI ingest #slow #spec"
           (fn []
-            (if (not index)
-                (pending "set FEN_SPEC_ITF_INDEX (run spec/network/conform.sh)")
-                (each [path (string.gmatch (read-file index) "[^\n]+")]
-                  (it path
-                      (fn []
-                        (reset!)
-                        (let [itf (json.decode (read-file path))
-                              last (. itf.states (length itf.states))
-                              emitted (. last (.. MAIN "emitted"))
-                              model-tui (. last (.. MAIN "tui"))]
-                          (each [_ e (ipairs emitted)]
-                            (events.emit (bus-event e)))
-                          (assert.are.same (model-rows model-tui) (real-rows))
-                          (assert.are.equal (if (>= (int model-tui.open) 0) 1 0)
-                                            (open-rows)))))))))
+            (it "replays generated traces"
+                (fn []
+                  (each [_ path (ipairs (trace-paths finally))]
+                    (let [(ok? err) (pcall check-trace path)]
+                      (when (not ok?)
+                        (error (.. path ": " (tostring err)) 0))))))))
