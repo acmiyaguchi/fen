@@ -366,6 +366,13 @@ module holderSpec {
 
   action bodyCrashed: bool = plain(release(s), false)
 
+  // release! with a holder id that is not the current holder's (a body that
+  // outlived its holder) while one holds: fenced, a no-op.
+  action doReleaseStale(m: int): bool = all {
+    s.kind != "none", m != s.hid,
+    plain(s, body),
+  }
+
   // Kept for the mutant check: a crash path that forgets to release.
   action bodyCrashedLeaks: bool = plain(s, false)
 
@@ -430,6 +437,12 @@ module holderSpec {
     plain(clearFollowUp(s), body),
   }
 
+  // clear! with no kind: both queues in one step.
+  action doClearBoth: bool = all {
+    s.steer != Set(), s.followUp != Set(),
+    plain(clearFollowUp(clearSteer(s)), body),
+  }
+
   action step = {
     nondet t = Set(-1, 0).union(1.to(MAX_N)).oneOf()
     nondet g = TAGVALS.oneOf()
@@ -452,6 +465,8 @@ module holderSpec {
       doCancel(m),
       doClearSteer,
       doClearFollowUp,
+      doClearBoth,
+      doReleaseStale(m),
       doSetMode(which, mode),
     }
   }

@@ -9,6 +9,8 @@
 ;; line in the step's outputs (admitted, refused, started, taken, released,
 ;; cleared) must carry the tag the model recorded for its seq (`tagOf`), and a
 ;; cancel's `accepted?` must say whether it hit the current holder.
+;; The model's stale release (`doReleaseStale`, sent with a nil hid for id 0)
+;; and clear of both queues (`doClearBoth`) are sent as :release and :clear.
 ;; Every other trace sends an idle local offer immediately followed by its
 ;; turn start as one :offer-start (its `consumed?` must say whether the start
 ;; took the offered line), and an exclusive request immediately followed by
@@ -226,6 +228,12 @@
           (run! {:type :clear :queue :steering})
           :doClearFollowUp
           (run! {:type :clear :queue :follow-up})
+          :doClearBoth
+          (run! {:type :clear})
+          :doReleaseStale
+          ;; Holder id 0 is never a holder's: send it as a nil hid.
+          (let [target (pick st :m)]
+            (run! {:type :release :hid (when (not= target 0) target)}))
           :doSetMode
           (run! {:type :set-mode
                  :queue (if (= (pick st :which) :steer) :steering :follow-up)
