@@ -1,4 +1,6 @@
 ;; fen.core.tasks: the session holder and mailbox (spec/core/tasks/proofs/holder).
+;; The holder conformance (spec/core/tasks/conform_test.fnl) replays the
+;; model through the pure step; these tests cover what it does not.
 
 (local tasks (require :fen.core.tasks))
 (local events (require :fen.core.extensions.events))
@@ -9,23 +11,16 @@
 
 (fn run [m inputs]
   "Fold inputs through the pure step; return the final machine and all
-   outputs. {:hid :current} names the holder at that point."
+   outputs."
   (var cur m)
   (let [all []]
     (each [_ input (ipairs inputs)]
-      (let [input (if (= input.hid :current)
-                      (collect [k v (pairs input)]
-                        k
-                        (if (= k :hid) (?. cur :holder :hid) v))
-                      input)
-            (m2 outs) (tasks.step cur input)]
+      (let [(m2 outs) (tasks.step cur input)]
         (set cur m2)
         (each [_ o (ipairs outs)] (table.insert all o))))
     (values cur all)))
 
 (fn kind [m] (if m.holder m.holder.kind :none))
-
-(fn cancel? [m] (= true (?. m :holder :cancel?)))
 
 (fn of-type [outs typ]
   (icollect [_ o (ipairs outs)] (when (= o.type typ) o)))
@@ -37,7 +32,6 @@
 ;; through a request the scheduler starts.
 (local TURN {:type :offer-start :text "turn"})
 (local EXCL {:type :request-job :spec {} :start-now? true})
-(local REL {:type :release :hid :current})
 
 (fn offer [text ?opts]
   (let [o (or ?opts {})]
@@ -53,127 +47,6 @@
                     (assert.are.same (initial) m)
                     (assert.are.equal 0 (length m2.steer))
                     (assert.are.equal 1 (length m3.steer)))))
-            (it "never replaces a holder: work waits for the scheduler instead"
-                (fn []
-                  (let [(m outs) (run (initial) [TURN TURN EXCL])]
-                    (assert.are.equal :turn (kind m))
-                    (assert.are.equal 1 m.n)
-                    (assert.are.equal 1 (length (of-type outs :spawn)))
-                    (assert.are.same ["turn"] (texts m.steer)
-                                     "the second line steers the running turn")
-                    (assert.are.equal 1 (length m.jobs) "the job waits"))
-                  (let [(m outs) (run (initial) [EXCL TURN])]
-                    (assert.are.equal :exclusive (kind m))
-                    (assert.is_nil m.holder.n
-                                   "an exclusive holder has no turn number")
-                    (assert.are.equal 0 m.n "only turns consume a number")
-                    (assert.are.equal 1 (length (of-type outs :spawn)))
-                    (assert.is_true m.start?
-                                    "the line behind the job asks for a turn"))))
-            (it "a pending turn start goes before a requested exclusive job"
-                (fn []
-                  (let [(m outs) (run (initial) [(offer "go") EXCL])]
-                    (assert.are.equal :none (kind m))
-                    (assert.are.equal 1 (length m.jobs))
-                    (assert.are.equal 0 (length (of-type outs :spawn))))
-                  (let [(m _) (run (initial)
-                                   [(offer "go") EXCL {:type :next-job}])]
-                    (assert.are.equal :turn (kind m))
-                    (let [(m2 outs) (run m [REL {:type :next-job}])]
-                      (assert.are.equal :exclusive (kind m2))
-                      (assert.are.equal 0 (length m2.jobs))
-                      (assert.are.equal 1 (length (of-type outs :job-started)))))))
-            (it "a local line behind an exclusive job starts its turn when the job ends (e)"
-                (fn []
-                  (let [(m _) (run (initial)
-                                   [EXCL
-                                    (offer "typed during compaction")
-                                    (offer "explicit" {:follow-up? true})
-                                    REL
-                                    (offer "later prompt")
-                                    {:type :next-job}])]
-                    (assert.are.equal :turn (kind m))
-                    (assert.are.same ["explicit" "later prompt"]
-                                     (texts m.follow-up)
-                                     "the stranded line started first"))))
-            (it "release! with nil or a stale hid is a no-op (f)"
-                (fn []
-                  (let [(m outs) (run (initial)
-                                      [TURN
-                                       {:type :release :hid nil}
-                                       {:type :release :hid 99}])]
-                    (assert.are.equal :turn (kind m))
-                    (assert.are.equal 0 (length (of-type outs :released))))))
-            (it "offer-start starts the offered line in one step and marks it consumed"
-                (fn []
-                  (let [(m outs) (run (initial)
-                                      [(offer "left" {:follow-up? true})
-                                       {:type :offer-start
-                                        :text "typed"
-                                        :tag 3}])
-                        adm (. (of-type outs :admitted) 2)
-                        st (. (of-type outs :started) 1)]
-                    (assert.is_true adm.consumed?)
-                    (assert.are.equal "typed" st.item.text)
-                    (assert.are.equal 3 st.item.tag)
-                    (assert.are.equal :turn (kind m))
-                    (assert.are.same ["left"] (texts m.follow-up)))
-                  ;; an earlier start request wins; the new line stays queued
-                  (let [(_ outs) (run (initial)
-                                      [(offer "first" {:turn 0})
-                                       {:type :offer-start :text "second"}])
-                        adm (. (of-type outs :admitted) 2)]
-                    (assert.is_nil adm.consumed?)
-                    (assert.are.equal "first"
-                                      (. (of-type outs :started) 1 :item :text)))))
-            (it "keeps start? iff first-up is set, and first-up queued"
-                (fn []
-                  (let [(m _) (run (initial) [(offer "a") (offer "b")])]
-                    (assert.is_true m.start?)
-                    (assert.are.equal 1 m.first-up))
-                  (let [(m _) (run (initial)
-                                   [(offer "a")
-                                    {:type :clear :queue :follow-up}])]
-                    (assert.is_false m.start?)
-                    (assert.is_nil m.first-up))))
-            (it "routes offers by :turn, :follow-up?, and the holder"
-                (fn []
-                  ;; idle, local: follow-up + start request
-                  (let [(m _) (run (initial) [(offer "a")])]
-                    (assert.are.same ["a"] (texts m.follow-up))
-                    (assert.is_true m.start?))
-                  ;; turn holds: local steers; t = n steers; other t refused
-                  (let [(m outs) (run (initial)
-                                      [TURN
-                                       (offer "s1")
-                                       (offer "s2" {:turn 1})
-                                       (offer "stale" {:turn 2 :tag 7})
-                                       (offer "t0" {:turn 0 :tag 8})
-                                       (offer "f" {:follow-up? true})])
-                        refused (of-type outs :refused)]
-                    (assert.are.same ["s1" "s2"] (texts m.steer))
-                    (assert.are.same ["f"] (texts m.follow-up))
-                    (assert.is_false m.start?)
-                    (assert.are.same [7 8]
-                                     (icollect [_ r (ipairs refused)] r.tag))
-                    (assert.are.same [1 1]
-                                     (icollect [_ r (ipairs refused)] r.turn)))
-                  ;; exclusive holds: local queues and asks for the turn after the job
-                  (let [(m _) (run (initial) [EXCL (offer "x")])]
-                    (assert.are.same ["x"] (texts m.follow-up))
-                    (assert.are.same [] m.steer)
-                    (assert.is_true m.start?))
-                  ;; ... but an explicit follow-up still just waits
-                  (let [(m _) (run (initial)
-                                   [EXCL (offer "f" {:follow-up? true})])]
-                    (assert.is_false m.start?))
-                  ;; idle, t > 0: refused; t = 0: follow-up + start
-                  (let [(m outs) (run (initial)
-                                      [(offer "no" {:turn 1})
-                                       (offer "yes" {:turn 0})])]
-                    (assert.are.equal 1 (length (of-type outs :refused)))
-                    (assert.are.same ["yes"] (texts m.follow-up))
-                    (assert.is_true m.start?))))
             (it "never refuses a local offer, whatever holds"
                 (fn []
                   (each [_ prefix (ipairs [[] [TURN] [EXCL]])]
@@ -186,68 +59,6 @@
                                           (length (of-type outs :admitted))))))
                   (let [(_ outs) (run (initial) [(offer "")])]
                     (assert.are.equal 1 (length (of-type outs :rejected))))))
-            (it "issues increasing seqs and carries tags opaquely"
-                (fn []
-                  (let [(_ outs) (run (initial)
-                                      [TURN
-                                       (offer "a" {:tag 5})
-                                       (offer "b" {:tag 5})
-                                       (offer "c")])
-                        adm (of-type outs :admitted)]
-                    (assert.are.same [1 2 3 4]
-                                     (icollect [_ a (ipairs adm)] a.seq)
-                                     "TURN's own line is seq 1")
-                    (assert.are.same [5 5] (icollect [_ a (ipairs adm)] a.tag)))))
-            (it "release hands unread steering back with the turn number"
-                (fn []
-                  (let [(m outs) (run (initial)
-                                      [TURN
-                                       (offer "late" {:tag 3})
-                                       (offer "f" {:follow-up? true})
-                                       REL
-                                       (offer "idle")])
-                        rel (. (of-type outs :released) 1)]
-                    (assert.are.equal 1 rel.turn)
-                    (assert.are.same ["late"] (texts rel.items))
-                    (assert.are.equal 3 (. rel.items 1 :tag))
-                    (assert.are.equal :none (kind m))
-                    (assert.are.same [] m.steer)
-                    (assert.are.same ["f" "idle"] (texts m.follow-up)
-                                     "follow-ups survive the release"))))
-            (it "fences release on the holder id"
-                (fn []
-                  (let [(m outs) (run (initial)
-                                      [TURN
-                                       {:type :release :hid 1}
-                                       TURN
-                                       (offer "keep")
-                                       {:type :release :hid 1}])]
-                    (assert.are.equal :turn (kind m))
-                    (assert.are.equal 2 m.n)
-                    (assert.are.same ["keep"] (texts m.steer))
-                    (assert.are.equal 1 (length (of-type outs :released))))))
-            (it "fences cancel on the holder id, for turns and exclusive jobs"
-                (fn []
-                  (let [(m outs) (run (initial)
-                                      [{:type :cancel :hid 0}
-                                       TURN
-                                       {:type :cancel :hid 2}])]
-                    (assert.is_false (cancel? m))
-                    (assert.are.same [false false]
-                                     (icollect [_ o (ipairs (of-type outs
-                                                                     :cancel))]
-                                       o.accepted?)))
-                  (let [(m _) (run (initial) [TURN {:type :cancel :hid 1}])]
-                    (assert.is_true (cancel? m))
-                    (let [(m2 _) (run m [REL])]
-                      (assert.is_false (cancel? m2) "release clears cancel")))
-                  (let [(m _) (run (initial) [EXCL {:type :cancel :hid 1}])]
-                    (assert.is_true (cancel? m) "exclusive jobs cancel too"))
-                  ;; a fresh hid per acquire: the old one is stale for the next holder
-                  (let [(m _) (run (initial)
-                                   [EXCL REL TURN {:type :cancel :hid 1}])]
-                    (assert.are.equal 2 m.hid)
-                    (assert.is_false (cancel? m)))))
             (it "takes by mode, only while a turn holds"
                 (fn []
                   (let [(m outs) (run (initial)
@@ -330,36 +141,6 @@
                                        {:type :next-job}])]
                     (assert.are.equal 0 (length (of-type outs :started))
                                       "busy: :turn 0 refused, nothing starts"))))
-            (it "clear drops lines and, for follow-ups, the start request"
-                (fn []
-                  (let [(m outs) (run (initial)
-                                      [(offer "f")
-                                       {:type :clear :queue :follow-up}])]
-                    (assert.are.same [] m.follow-up)
-                    (assert.is_false m.start?)
-                    (assert.are.same ["f"]
-                                     (texts (. (of-type outs :cleared) 1 :items))))))
-            (it "keeps modes across turns, releases, and clears"
-                (fn []
-                  (let [(m _) (run (initial)
-                                   [{:type :set-mode
-                                     :queue :steering
-                                     :mode :all}
-                                    TURN
-                                    REL
-                                    {:type :clear}
-                                    TURN])]
-                    (assert.are.equal :all m.modes.steering))))
-            (it "keeps its invariants: steer only under a turn, start only idle with a follow-up"
-                (fn []
-                  (let [(m _) (run (initial)
-                                   [(offer "a")
-                                    {:type :next-job}
-                                    TURN
-                                    (offer "s")
-                                    REL])]
-                    (assert.are.same [] m.steer)
-                    (assert.is_false m.start?))))
             (it "rejects unknown inputs without changing state"
                 (fn []
                   (let [(m outs) (tasks.step (initial) {:type :bogus})]
