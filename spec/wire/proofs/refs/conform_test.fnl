@@ -64,8 +64,9 @@
                                             :tag item.tag}))))))
     nil))
 
-(fn replay-trace [path]
-  "Returns nil, or a mismatch description."
+(fn replay-trace [path same-text?]
+  "Returns nil, or a mismatch description. Line texts repeat: with
+   same-text? every line control says the same, else refs of equal parity do."
   (let [itf (with-open [f (assert (io.open path :r))]
               (json.decode (f:read :a)))
         states itf.states
@@ -151,7 +152,9 @@
       (case (. st "mbt::actionTaken")
         :parentLine (let [r (int (. states (- step-i 1) :nextRef))
                           kind (pick st :lk)
-                          text (if (pick st :empty) "" (.. "line " r))]
+                          text (if (pick st :empty) ""
+                                   same-text? "line"
+                                   (.. "line " (% r 2)))]
                       (tset wire-seq r (send! kind {: text})))
         :parentCtl (send! (pick st :ok) {})
         :bodyExit (do
@@ -266,9 +269,9 @@
                                                      :max-steps 14}
                                                     finally)
                         mismatches []]
-                    (each [_ path (ipairs paths)]
+                    (each [i path (ipairs paths)]
                       (tasks.reset!)
-                      (let [e (replay-trace path)]
+                      (let [e (replay-trace path (= (% i 2) 0))]
                         (when e (table.insert mismatches e))))
                     (tasks.reset!)
                     (print (string.format "refs conformance: %d traces, %d mismatches"
