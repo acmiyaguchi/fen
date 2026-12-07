@@ -5,7 +5,10 @@
 ;; request and the line it starts first (firstUp), holder id (hid), the
 ;; exclusive request (exReq: a job waits in the scheduler), cancel flag, and drain modes must equal the model's, and every
 ;; issued line's disposition (taken, started, released, refused, cleared) and
-;; the turn it is attributed to must equal the model's `why`/`whyN`.
+;; the turn it is attributed to must equal the model's `why`/`whyN`. Every
+;; line in the step's outputs (admitted, refused, started, taken, released,
+;; cleared) must carry the tag the model recorded for its seq (`tagOf`), and a
+;; cancel's `accepted?` must say whether it hit the current holder.
 ;; Every other trace sends an idle local offer immediately followed by its
 ;; turn start as one :offer-start (its `consumed?` must say whether the start
 ;; took the offered line), and an exclusive request immediately followed by
@@ -118,7 +121,22 @@
         (tset why (- item.seq 1) w)
         (tset why-n (- item.seq 1) turn)))
 
+    ;; [seq tag] of every line in this step's outputs, compared with tagOf.
+    (var out-tags [])
+
+    (fn tags! [items]
+      (each [_ item (ipairs (or items []))]
+        (table.insert out-tags [(- item.seq 1) (or item.tag 0)])))
+
     (fn record! [outs]
+      (each [_ o (ipairs outs)]
+        (case o.type
+          :admitted (tags! [o])
+          :refused (tags! [o])
+          :released (tags! o.items)
+          :taken (tags! o.items)
+          :started (tags! [o.item])
+          :cleared (tags! o.items)))
       (each [_ o (ipairs outs)]
         (case o.type
           :taken (dispose! o.items :taken o.turn)
@@ -170,9 +188,11 @@
                 q (int prev.nextSeq)
                 fuse-start? (and fuse? (= next-action :doStartTurn)
                                  (idle-start-offer? prev st))
+                g (pick st :g)
                 outs (run! {:type (if fuse-start? :offer-start :offer)
                             :text (.. "line" q)
-                            :tag (pick st :g)
+                            ;; Tag 0 is the model's absent tag.
+                            :tag (when (not= g 0) g)
                             :turn (when (not= t -1) t)
                             :follow-up? (pick st :f)})]
             (when fuse-start?
@@ -192,9 +212,16 @@
           :doTakeFollowUp
           (run! {:type :take :queue :follow-up})
           :doCancel
-          (let [target (pick st :m)]
-            ;; cancelHolder(m) fences on hid.
-            (run! {:type :cancel :hid target}))
+          (let [target (pick st :m)
+                ;; cancelHolder(m) fences on hid: only the current holder.
+                want (and (not= prev.kind :none) (= target (int prev.hid)))
+                got (?. (find-out (run! {:type :cancel :hid target}) :cancel)
+                        :accepted?)]
+            (when (not= want got)
+              (set err
+                   (string.format "%s step %d (doCancel %d): accepted? model %s, code %s"
+                                  path (- i 1) target (tostring want)
+                                  (tostring got)))))
           :doClearSteer
           (run! {:type :clear :queue :steering})
           :doClearFollowUp
@@ -226,6 +253,7 @@
                         [:steerMode (. MODE st.steerMode) m.modes.steering]
                         [:followMode (. MODE st.followMode) m.modes.follow-up]]
                 model-why (map-of st.why)
+                model-tag (map-of st.tagOf)
                 model-why-n (map-of st.whyN)]
             (when (not (same-list? (set-of st.steer) (seqs m.steer)))
               (table.insert checks
@@ -237,6 +265,9 @@
                             [:followUp
                              (show (set-of st.followUp))
                              (show (seqs m.follow-up))]))
+            (each [_ [q tag] (ipairs out-tags)]
+              (table.insert checks [(.. "tag[" q "]") (. model-tag q) tag]))
+            (set out-tags [])
             (for [q 0 (- (int st.nextSeq) 1)]
               (table.insert checks
                             [(.. "why[" q "]")
