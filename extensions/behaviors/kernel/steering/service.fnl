@@ -78,25 +78,6 @@
 ;; tags: steering queue agent
 (fn M.get-follow-up [] (tasks.take! :follow-up))
 
-;; Deprecated shims for a session started before the turn mailbox existed:
-;; its old `on-tick` and shutdown closures still call these after a /reload
-;; into this code. Steering in such a session falls back to follow-ups until
-;; fen restarts (the old run-state never opens mailbox turns).
-(fn M.install-runtime! [runtime]
-  (set M.legacy-runtime runtime)
-  (tasks.attach! (not= runtime nil)))
-
-(fn M.start-idle-follow-up! []
-  ;; Pops without holding (tasks.idle-tick!); the old runtime submits the
-  ;; text, which starts it through the scheduler. Never leaves an unowned hid.
-  (let [text (when (and M.legacy-runtime M.legacy-runtime.start-follow-up!)
-               (tasks.idle-tick!))]
-    (if text
-        (do
-          (M.legacy-runtime.start-follow-up! text)
-          true)
-        false)))
-
 (fn follow-up-line? [line]
   (= (string.sub (or line "") 1 1) ">"))
 

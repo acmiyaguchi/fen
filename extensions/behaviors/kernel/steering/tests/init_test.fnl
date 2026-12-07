@@ -200,30 +200,6 @@
                   (reset!)
                   (tasks.release! (. (tasks.holder) :hid))
                   (assert.is_false (. (steering.queue! :steering "late") :ok))))
-            (it "legacy runtime shims keep a pre-mailbox session's tick working"
-                (fn []
-                  (reset!)
-                  (tasks.release! (. (tasks.holder) :hid))
-                  (let [started []]
-                    (steering.install-runtime! {:start-follow-up! #(table.insert started
-                                                                                 $1)})
-                    (assert.is_true (. (tasks.offer! "x" {:turn 0}) :ok))
-                    (assert.is_true (steering.start-idle-follow-up!))
-                    (assert.are.same ["x"] started)
-                    (assert.is_false (steering.start-idle-follow-up!))
-                    (steering.install-runtime! nil))))
-            (it "the legacy idle shim never takes a holder, even when the old runtime refuses (b)"
-                (fn []
-                  (reset!)
-                  (tasks.release! (. (tasks.holder) :hid))
-                  ;; an old runtime that is busy and drops the start
-                  (steering.install-runtime! {:start-follow-up! (fn [_] nil)})
-                  (tasks.offer! "x" {:turn 0})
-                  (steering.start-idle-follow-up!)
-                  (assert.are.equal :none (. (tasks.holder) :kind))
-                  (assert.is_nil (tasks.current-job))
-                  (assert.is_nil (next (. (require :fen.core.tasks.state) :jobs)))
-                  (steering.install-runtime! nil)))
             (it "handle-input starts a turn when idle"
                 (fn []
                   (reset!)
