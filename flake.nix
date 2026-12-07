@@ -43,7 +43,7 @@
           # Override only busted (test-only) with unstable's 2.3.0, which ships
           # the fennel busted loader missing from 25.11's 2.2.0. busted is not in
           # checkPins and never enters a shipped artifact.
-          # quint (dev shell only, `make check-spec`) also comes from unstable:
+          # quint (test dependency and dev shell; see spec/README.md) also comes from unstable:
           # 25.11's 0.25.1 simulates about 13x slower than 0.32+.
           overlays = [
             (_final: prev: {

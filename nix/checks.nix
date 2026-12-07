@@ -11,6 +11,9 @@
 
 let
   fenBinaryRun = "${fenBinary}/bin/fen";
+  # The spec conformance replays (#spec, see spec/README.md) need quint, whose
+  # nixpkgs package does not evaluate on armv7l; the suite there runs without them.
+  hasQuint = (builtins.tryEval pkgs.quint.drvPath).success;
   # Only cross targets expose fenQemuSmoke; native targets have qemu = null and
   # should use fenSmoke / fenOverlaySmoke directly.
   fenQemuRun = assert qemu != null; "${pkgs.pkgsStatic.qemu-user}/bin/${qemu} ${fenBinary}/bin/fen";
@@ -186,7 +189,7 @@ EOF
   # static `buildPkgs`/`targetPkgs` set (which cannot produce shared objects).
   tests = pkgs.runCommand "fen-${version}-${artifactSystem}-tests"
     {
-      nativeBuildInputs = [
+      nativeBuildInputs = pkgs.lib.optional hasQuint pkgs.quint ++ [
         pkgs.coreutils
         pkgs.stdenv.cc
         pkgs.curl
@@ -208,6 +211,7 @@ EOF
       # scripts/test/fen-src; the few launcher tests that still need a built
       # binary read FEN_BIN, since `fen` is intentionally not on PATH here.
       export FEN_BIN=${fenBinaryRun}
+      ${pkgs.lib.optionalString (!hasQuint) "export BUSTED_ARGS=--exclude-tags=spec"}
       sh scripts/test/run-tests.sh
       touch "$out"
     '';
