@@ -5,7 +5,7 @@ Each model states what a subsystem is supposed to guarantee, checks the current 
 The goal is twofold: catch design bugs that live in interleavings (retries, cancels, reloads, two processes) rather than in any one function, and name the small core each subsystem actually needs.
 
 These are design artifacts, not runtime code.
-Quint is a dev-only dependency (in `nix develop`); nothing here ships in the binary.
+Quint is a test and development dependency (provided by `nix develop`); nothing here ships in the binary.
 
 ## Running
 
@@ -18,7 +18,7 @@ make check-spec SPECS=spec/core/turn
 make verify-spec     # Apalache proof obligations (verify.tsv); minutes
 ```
 
-Neither is part of `make check` or CI.
+`check-spec` and `verify-spec` are not part of `make check` or CI; the [conformance](#conformance) replays are.
 `check-spec` is the fast gate: about a minute on a 30-core machine, CPU-bound, so slower on fewer cores. It simulates with quint's Rust backend (bundled with the nixpkgs quint, so nothing is downloaded), 10000 traces per `holds` group (2000 for `fix<issue>` instances and for proof models, whose `holds` rows `verify-spec` proves), and treats a `violated` row whose invariant a witness refutes as confirmed by that witness.
 Run `check-spec-full` and `verify-spec` before merging a change to a model, a core primitive, or a proof model.
 
@@ -65,17 +65,31 @@ The fix PR adds a regular test of the correct behaviour in the same change that 
 ## Conformance
 
 A model that is never compared with the code drifts into a second, stale description.
-A domain may ship `conform.sh`, which `check-spec` runs alongside the domain's checks, together with `conform.sh --negative`, which compares against a deliberately wrong model and must fail:
+Each conformance harness is a Busted test tagged `#slow #spec` that replays Quint traces through the real code.
+`make test` skips them; `make test-all`, `make check`, and CI (the Nix `checks.tests` derivation) run them, as does any explicit selection such as `make test TESTS=spec/wire` (`BUSTED_ARGS=--tags=spec make test-all` runs only these).
+Each test generates its traces when it runs, with `quint run` (seed `0x5eed`) through `fen.testing.quint-traces`; a missing `quint` or a failed run fails the test.
 
-| Domain | Kind | What it compares |
+| Harness | What it compares | Wrong model for `--negative` |
 | --- | --- | --- |
-| [wire](wire/conform.qnt) | table | Every (state, control) and (state, event) pair of the model's `decide`/`advance` against `fen.util.wire_session` (`scripts/spec/conform-wire.fnl`). |
-| [wire](wire/lifecycle_test.fnl) | lifecycle replay | 300 model traces through the real rpc child (wire_session, cooperative loop, mock provider): every lifecycle event in order (acks, drop notices, result, exit) and spill files. Also fails when the code's tables have a state, control, or event the model lacks. |
-| [network](network/replay_test.fnl) | trace replay | 300 Quint traces of the `current` model, each event sequence fed through the real TUI ingest; the transcript must equal the model's. |
-| [network](network/producer_test.fnl) | producer replay | The same traces as scripted HTTP under the real turn_submit, agent, provider, and retry chain: the emitted events must equal the model's, and the TUI rows, open-row count, hosted and retrying flags must match after every model step. |
+| [tasks](core/tasks/conform_test.fnl) | `holderSpec` traces (with `--mbt` action labels) through the pure `fen.core.tasks.step`: holder, turn number, queued seqs, start and cancel flags, modes, and every line's disposition after every step, plus transitions the model forbids, which the code must refuse. | every body exit dropped (a leaked holder) |
+| [wire table](wire/table_test.fnl) | Every (state, control) and (state, event) pair of the model's `decide`/`advance` ([conform.qnt](wire/conform.qnt)) against `fen.util.wire_session`; every state, control, and event in the code's tables must be covered by the model. | one table row corrupted |
+| [wire lifecycle](wire/lifecycle_test.fnl) | Model traces through the real rpc child (wire_session, cooperative loop, mock provider): every lifecycle event in order (acks, drop notices, result, exit) and spill files. | `unfixed` traces |
+| [wire refs](wire/proofs/refs/conform_test.fnl) | `refs` traces from `initReady` through the real rpc child, `fen.core.tasks`, and `fen.turn_submit`: each line control's terminal notices, its ack status, and whether the child exited, after every step. | an agent that never drains its queues |
+| [network ingest](network/replay_test.fnl) | Traces of the `current` model, each event sequence fed through the real TUI ingest; the transcript must equal the model's. | `unfixed` traces |
+| [network producer](network/producer_test.fnl) | The same traces as scripted HTTP under the real turn_submit, agent, provider, and retry chain: the emitted events must equal the model's, and the TUI rows, open-row count, hosted and retrying flags must match after every model step. | `unfixed` traces |
+
+A domain's `conform.sh`, which `check-spec` runs, only sets environment variables and runs the domain's tests with more traces.
+`check-spec` also runs `conform.sh --negative`, which replays against the wrong model above and must fail, so a harness that cannot see a mismatch fails `check-spec`; for wire, both the table and the lifecycle comparison must fail.
+
+The tests read these environment variables:
+
+- `SPEC_REPLAY_TRACES` overrides the trace count (`SPEC_REPLAY_TRACES_NOCANCEL` the network's extra `stepNoCancel` batch), `SPEC_SEED` the seed, and `QUINT` the quint executable.
+- `SPEC_NETWORK_MAIN` and `SPEC_WIRE_MAIN` select the replayed model instance (default `current`).
+- `FEN_SPEC_CONFORM_CORRUPT=1` applies the deliberate corruption of the tasks, wire table, and refs harnesses.
+- `FEN_SPEC_ITF_INDEX` names a file listing existing ITF traces, one path per line, to replay instead of running quint.
 
 Conformance pins the model to today's code, bugs included.
-A fix therefore changes both sides in one PR: e.g. the network streaming-row fix flips `SPEC_NETWORK_MAIN` in `network/conform.sh` to `fixed` (today 113 of 200 `fixed` traces diverge from the code, as they should).
+A fix therefore changes both sides in one PR: e.g. the network streaming-row fixes #629 and #630 changed the code and the `current` instance the replays follow together.
 
 ## Conventions
 
