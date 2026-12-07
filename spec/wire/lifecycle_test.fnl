@@ -172,8 +172,7 @@
                 (tostring (and text (length text))) " bytes, truncated? "
                 (tostring result.truncated?) ")"))
           (let [want (when answered? "answer")]
-            (when (or (not= want text) result.final-text-path
-                      result.truncated?)
+            (when (or (not= want text) result.final-text-path result.truncated?)
               (.. "result final-text: model " (tostring want) ", code "
                   (tostring text))))))))
 

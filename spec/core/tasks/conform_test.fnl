@@ -176,8 +176,7 @@
           (let [now? (and fuse?
                           (or (= next-action :doStartExclusive)
                               (not= st.kind :none)
-                              (and st.start
-                                   (> (length (set-of st.followUp)) 0))))]
+                              (and st.start (> (length (set-of st.followUp)) 0))))]
             (run! {:type :request-job :spec {} :start-now? now?})
             (when (and now? (= next-action :doStartExclusive))
               (set fused-ahead? true)
@@ -201,8 +200,7 @@
               (set fused-ahead? true)
               (set skip-compare? true)
               ;; consumed?: the start took the offered line itself.
-              (let [consumed? (= true (?. (find-out outs :admitted)
-                                          :consumed?))]
+              (let [consumed? (= true (?. (find-out outs :admitted) :consumed?))]
                 (when (not= consumed? (= (int st.firstUp) q))
                   (set err
                        (string.format "%s step %d (offer-start): consumed? model %s, code %s"
@@ -220,10 +218,9 @@
                 got (?. (find-out (run! {:type :cancel :hid target}) :cancel)
                         :accepted?)]
             (when (not= want got)
-              (set err
-                   (string.format "%s step %d (doCancel %d): accepted? model %s, code %s"
-                                  path (- i 1) target (tostring want)
-                                  (tostring got)))))
+              (set err (string.format "%s step %d (doCancel %d): accepted? model %s, code %s"
+                                      path (- i 1) target (tostring want)
+                                      (tostring got)))))
           :doClearSteer
           (run! {:type :clear :queue :steering})
           :doClearFollowUp
@@ -290,8 +287,7 @@
             (when (not= st.kind :none)
               (each [_ [name input] (ipairs [[:next-job {:type :next-job}]
                                              [:offer-start
-                                              {:type :offer-start
-                                               :text :probe}]
+                                              {:type :offer-start :text :probe}]
                                              [:start-now
                                               {:type :request-job
                                                :spec {}

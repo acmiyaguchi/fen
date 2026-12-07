@@ -72,12 +72,12 @@
 
 (fn model-rows [tui-state]
   (icollect [_ row (ipairs tui-state.rows)]
-    (.. row.kind ":"
-        (if (= row.kind :info) SEARCH-ROW
-            (table.concat (icollect [_ tok (ipairs row.toks)]
-                            (tok-text (int tok.turn) (int tok.attempt)
-                                      (int tok.idx)))
-                          "")))))
+    (.. row.kind ":" (if (= row.kind :info) SEARCH-ROW
+                         (table.concat (icollect [_ tok (ipairs row.toks)]
+                                         (tok-text (int tok.turn)
+                                                   (int tok.attempt)
+                                                   (int tok.idx)))
+                                       "")))))
 
 (fn model-view [tui-state]
   {:rows (model-rows tui-state)
@@ -105,9 +105,9 @@
   (icollect [_ row (ipairs state.transcript)]
     (.. (or (. KIND row.type) (.. "?" (tostring row.type))) ":"
         (case row.type
-          :assistant-text (or (and row.text-chunks
-                                   (table.concat row.text-chunks ""))
-                              row.text "")
+          :assistant-text
+          (or (and row.text-chunks (table.concat row.text-chunks "")) row.text
+              "")
           :info (or row.text "")
           _ ""))))
 
@@ -331,8 +331,7 @@
 
 (fn describe-view [v]
   (.. "rows=" (table.concat v.rows " | ") " open=" v.open " hosted="
-      (tostring v.hosted) " label=" v.label " retrying="
-      (tostring v.retrying)))
+      (tostring v.hosted) " label=" v.label " retrying=" (tostring v.retrying)))
 
 (fn same-view? [a b]
   (and (= (table.concat a.rows "\n") (table.concat b.rows "\n"))

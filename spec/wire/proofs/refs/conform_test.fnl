@@ -132,8 +132,8 @@
                               (tostring st.exited) (tostring ctl.exited?))))
         (when (and (not err) st.exited (not= st.st ctl.exit-status))
           (set err
-               (string.format "%s step %d: exit status model=%s code=%s" path
-                              i st.st (tostring ctl.exit-status))))))
+               (string.format "%s step %d: exit status model=%s code=%s" path i
+                              st.st (tostring ctl.exit-status))))))
 
     (fn send! [typ ?payload]
       ;; An empty steer fails the schema: write it raw (the child rejects it).
