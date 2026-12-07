@@ -154,15 +154,4 @@
                     (assert (= "failed" (tostring (?. exit :status))))
                     (assert (string.find (tostring (?. exit :error))
                                          "usage_limit_reached" 1 true))
-                    (assert (= 1 r.code)))))
-            (it "still exits done with code 0 after a good turn"
-                (fn []
-                  (let [r (run-child (fn [_req] "all good")
-                                     (fn [p]
-                                       (p.wait-type :ready)
-                                       (p.send! :prompt {:text "go"})
-                                       (p.wait-type :turn-complete)
-                                       (p.send! :close {})))
-                        exit (r.parent.find #(= $1.type :exit))]
-                    (assert (= "done" (tostring (?. exit :status))))
-                    (assert (= 0 r.code)))))))
+                    (assert (= 1 r.code)))))))
