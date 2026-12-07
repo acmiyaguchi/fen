@@ -52,10 +52,7 @@ Each attempt gets a fresh parser and state, and the persisted assistant message 
 Confirmed against real ingest: deltas `"Hello wor"`, `:provider-retry`, `"Hello world."`, `:llm-end`, `:assistant-stream-end` render one row `"Hello worHello world."` while history holds `"Hello world."`.
 
 Witnesses: `reach629RetryDropsAttemptTest` (`witnesses.qnt`), and `reach629RetryDropsAttemptTest` in `proofs/stream-rows`.
-Regression tests:
-
-- `extensions/adapters/presenters/tui/tests/retry_drops_superseded_text_test.fnl`: drops attempt 1's text on retry so only attempt 2 is shown.
-- `extensions/adapters/providers/shared/tests/attempt_deltas_reach_bus_test.fnl`: the real `streaming.complete-streaming` and `retry.with-retry` over a stubbed HTTP backend. Delivers `:provider-retry` between attempts while the returned message holds only attempt 2's text.
+Regression coverage: the network replays (`replay_test.fnl`, `producer_test.fnl`; see spec/README.md#conformance) fail if either half of the fix is reverted.
 
 ### #630: After an error or cancel, the next turn's text joins the dead turn's row
 
@@ -66,7 +63,7 @@ The next turn's first delta for the same content index appended to the stale ope
 Confirmed against real ingest for both paths: before the fix, the transcript rendered `"Partial ansFresh answer."` above the error/cancelled row and the new user row. Since the fix, `finish-streaming-assistant!` closes the row on `:error` and `:cancelled`.
 
 Witnesses: `reach630CancelClosesRowTest`, `reach630NextTurnStartsFreshTest` (`witnesses.qnt`), and `reach630CancelNextTurnFreshTest`, `reach630ErrorClosesRowTest` in `proofs/stream-rows`.
-Regression test: `extensions/adapters/presenters/tui/tests/dead_turn_closes_streaming_row_test.fnl`.
+Regression coverage: the ingest replay (`replay_test.fnl`) fails if either path of the fix is reverted.
 
 ## Candidate fixes (named, `FIXES`)
 

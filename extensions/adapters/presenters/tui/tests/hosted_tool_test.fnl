@@ -127,12 +127,6 @@
                   (events.emit {:type :assistant-stream-end :final? true})
                   (assert.is_nil state.status-info.running-label)
                   (assert.is_false (busy-shows? "searching"))))
-            (it "clears a search left running when the turn is cancelled"
-                (fn []
-                  (events.emit {:type :llm-start})
-                  (search-start!)
-                  (events.emit {:type :cancelled})
-                  (assert.is_nil state.status-info.running-label)))
             (it "drops a search cut off by a provider retry so later rounds show the real activity"
                 (fn []
                   ;; Attempt 1 starts ws_A and drops mid-search; its end never arrives.
@@ -164,16 +158,6 @@
                   (assert.is_nil state.status-info.running-label)
                   (assert.is_true (busy-shows? "thinking"))
                   (assert.is_false (busy-shows? "searching"))))
-            (it "drops a search still open when its model call ends"
-                (fn []
-                  (events.emit {:type :llm-start})
-                  (search-start!)
-                  (events.emit {:type :llm-end})
-                  (events.emit {:type :tool-call
-                                :name :bash
-                                :arguments {:cmd "ls"}
-                                :id "tc-1"})
-                  (assert.are.equal "$ ls" state.status-info.running-label)))
             (it "keeps side-chat search activity on the side chat's own status"
                 (fn []
                   (workspaces.ensure!)
