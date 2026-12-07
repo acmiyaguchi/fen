@@ -13,8 +13,10 @@
 ;; Per trace it checks:
 ;; - the events the code emits, projected onto the model's alphabet, equal
 ;;   the model's `emitted` list;
-;; - after every model step, the real TUI state (rows, open streaming rows,
-;;   hosted-tool flag, retrying flag) equals the model's `tui`;
+;; - after every emitted event, the real TUI state (rows with info-row text,
+;;   open streaming rows, hosted-tool flag, busy-row running label, retrying
+;;   flag) equals the model's view after that event (`views`), and after
+;;   every model step it equals the model's `tui`;
 ;; - the assistant history equals the model's `history`.
 
 (local testing (require :fen.testing))
@@ -63,17 +65,25 @@
                                  (int e.value.idx)))
       e.tag))
 
+;; The scripted hosted tool is a web search for "q": its running label and
+;; done row.
+(local SEARCH-LABEL "searching the web")
+(local SEARCH-ROW "web search: q")
+
 (fn model-rows [tui-state]
   (icollect [_ row (ipairs tui-state.rows)]
-    (.. row.kind ":" (table.concat (icollect [_ tok (ipairs row.toks)]
-                                     (tok-text (int tok.turn) (int tok.attempt)
-                                               (int tok.idx)))
-                                   ""))))
+    (.. row.kind ":"
+        (if (= row.kind :info) SEARCH-ROW
+            (table.concat (icollect [_ tok (ipairs row.toks)]
+                            (tok-text (int tok.turn) (int tok.attempt)
+                                      (int tok.idx)))
+                          "")))))
 
 (fn model-view [tui-state]
   {:rows (model-rows tui-state)
    :open (if (>= (int tui-state.open) 0) 1 0)
    :hosted tui-state.hosted
+   :label (if tui-state.hosted SEARCH-LABEL "")
    :retrying tui-state.retrying})
 
 (fn model-history [history]
@@ -94,10 +104,12 @@
 (fn real-rows []
   (icollect [_ row (ipairs state.transcript)]
     (.. (or (. KIND row.type) (.. "?" (tostring row.type))) ":"
-        (if (= row.type :assistant-text)
-            (or (and row.text-chunks (table.concat row.text-chunks ""))
-                row.text "")
-            ""))))
+        (case row.type
+          :assistant-text (or (and row.text-chunks
+                                   (table.concat row.text-chunks ""))
+                              row.text "")
+          :info (or row.text "")
+          _ ""))))
 
 (fn real-view []
   (let [running (or state.status-info.running-tools {})]
@@ -106,6 +118,7 @@
              (+ n 1))
      :hosted (accumulate [h false key (pairs running)]
                (or h (= (string.sub (tostring key) 1 12) "hosted-tool:")))
+     :label (or state.status-info.running-label "")
      :retrying (= true state.status-info.retrying?)}))
 
 (fn project [ev]
@@ -318,7 +331,13 @@
 
 (fn describe-view [v]
   (.. "rows=" (table.concat v.rows " | ") " open=" v.open " hosted="
-      (tostring v.hosted) " retrying=" (tostring v.retrying)))
+      (tostring v.hosted) " label=" v.label " retrying="
+      (tostring v.retrying)))
+
+(fn same-view? [a b]
+  (and (= (table.concat a.rows "\n") (table.concat b.rows "\n"))
+       (= a.open b.open) (= a.hosted b.hosted) (= a.label b.label)
+       (= a.retrying b.retrying)))
 
 (fn trace-paths [finally]
   ;; `stepNoCancel` traces reach completed turns far more often.
@@ -343,16 +362,20 @@
         want-events (icollect [_ e (ipairs (field last :emitted))]
                       (model-event e))]
     (assert.are.same want-events real.events)
+    ;; Event by event: the model's view after its k-th emitted event.
+    (each [k v (ipairs (field last :views))]
+      (let [want (model-view v)
+            got (. real.views (+ k 1))]
+        (when (not (same-view? want got))
+          (error (.. "after event " k " (" (. want-events k) ")\n  model "
+                     (describe-view want) "\n  real  " (describe-view got))))))
     ;; Step by step: model state i shows the TUI after its first #emitted
     ;; events.
     (each [i st (ipairs states)]
       (let [k (length (field st :emitted))
             want (model-view (field st :tui))
             got (. real.views (+ k 1))]
-        (when (not (and (= (table.concat want.rows "\n")
-                           (table.concat got.rows "\n"))
-                        (= want.open got.open) (= want.hosted got.hosted)
-                        (= want.retrying got.retrying)))
+        (when (not (same-view? want got))
           (error (.. "state " i " (" (tostring (field st :lastAction))
                      ")\n  model " (describe-view want) "\n  real  "
                      (describe-view got))))))

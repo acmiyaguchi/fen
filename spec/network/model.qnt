@@ -101,6 +101,11 @@ module network {
   pure def emitAll(t: Tui, evs: List[Event]): Tui =
     evs.foldl(t, (acc, e) => ingest(acc, e))
 
+  // The TUI after each of evs in turn (conformance compares every one).
+  pure def trail(t: Tui, evs: List[Event]): List[Tui] =
+    evs.foldl([], (acc, e) =>
+      acc.append(ingest(if (acc.length() == 0) t else acc[acc.length() - 1], e)))
+
   // ---- state ----
   var phase: str          // "idle" | "streaming" | "backoff"
   var turn: int
@@ -113,12 +118,13 @@ module network {
   var tui: Tui
   var lastAction: str
   var emitted: List[Event] // ghost: every bus event, for trace replay
+  var views: List[Tui]     // ghost: the TUI after each emitted event
 
   action init = all {
     phase' = "idle", turn' = 0, attempt' = 0, buf' = [], hostedOpen' = false,
     visible' = false, history' = [], finalAttempt' = Map(),
     tui' = { rows: [], open: -1, hosted: false, retrying: false },
-    lastAction' = "init", emitted' = [],
+    lastAction' = "init", emitted' = [], views' = [],
   }
 
   action startTurn = all {
@@ -127,6 +133,7 @@ module network {
     hostedOpen' = false, visible' = false,
     history' = history, finalAttempt' = finalAttempt,
     tui' = tui.emitAll([User, LlmStart]), emitted' = emitted.concat([User, LlmStart]),
+    views' = views.concat(tui.trail([User, LlmStart])),
     lastAction' = "startTurn",
   }
 
@@ -136,6 +143,7 @@ module network {
     all {
       buf' = buf.append(tok), visible' = true,
       tui' = tui.ingest(TextDelta(tok)), emitted' = emitted.append(TextDelta(tok)),
+      views' = views.append(tui.ingest(TextDelta(tok))),
       phase' = phase, turn' = turn, attempt' = attempt, hostedOpen' = hostedOpen,
       history' = history, finalAttempt' = finalAttempt,
       lastAction' = "streamToken",
@@ -146,6 +154,7 @@ module network {
     phase == "streaming", hostedOpen != start, buf.length() == 0,
     hostedOpen' = start,
     tui' = tui.ingest(if (start) HostedStart else HostedEnd), emitted' = emitted.append(if (start) HostedStart else HostedEnd),
+    views' = views.append(tui.ingest(if (start) HostedStart else HostedEnd)),
     phase' = phase, turn' = turn, attempt' = attempt, buf' = buf,
     visible' = visible, history' = history, finalAttempt' = finalAttempt,
     lastAction' = if (start) "hostedStart" else "hostedEnd",
@@ -163,6 +172,7 @@ module network {
         phase' = "backoff", attempt' = attempt, buf' = buf,
         history' = history, finalAttempt' = finalAttempt,
         tui' = tui.ingest(ProviderRetry), emitted' = emitted.append(ProviderRetry),
+        views' = views.append(tui.ingest(ProviderRetry)),
       }
     else if (outcome == "complete")
       all {
@@ -170,6 +180,7 @@ module network {
         history' = history.append({ turn: turn, outcome: "ok", toks: buf }),
         finalAttempt' = finalAttempt.put(turn, attempt),
         tui' = tui.emitAll([LlmEnd, StreamEnd]), emitted' = emitted.concat([LlmEnd, StreamEnd]),
+        views' = views.concat(tui.trail([LlmEnd, StreamEnd])),
       }
     else
       all {
@@ -177,6 +188,7 @@ module network {
         history' = history.append({ turn: turn, outcome: "error", toks: [] }),
         finalAttempt' = finalAttempt.put(turn, attempt),
         tui' = tui.emitAll([LlmEnd, Error]), emitted' = emitted.concat([LlmEnd, Error]),
+        views' = views.concat(tui.trail([LlmEnd, Error])),
       }
   }
 
@@ -184,7 +196,7 @@ module network {
     phase == "backoff",
     phase' = "streaming", attempt' = attempt + 1, buf' = [], hostedOpen' = false,
     turn' = turn, visible' = visible, history' = history,
-    finalAttempt' = finalAttempt, tui' = tui, emitted' = emitted,
+    finalAttempt' = finalAttempt, tui' = tui, emitted' = emitted, views' = views,
     lastAction' = "backoffDone",
   }
 
@@ -196,6 +208,7 @@ module network {
     history' = history.append({ turn: turn, outcome: "aborted", toks: [] }),
     finalAttempt' = finalAttempt.put(turn, attempt),
     tui' = tui.ingest(Cancelled), emitted' = emitted.append(Cancelled),
+    views' = views.append(tui.ingest(Cancelled)),
     lastAction' = "cancel",
   }
 
