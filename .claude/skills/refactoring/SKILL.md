@@ -64,6 +64,7 @@ A refactoring that touches a modeled boundary is not done until both code and `s
 ```sh
 fennel scripts/test/fennel-check.fnl
 make test
+make test TESTS=spec/<domain>   # conformance replays (#slow #spec; skipped by plain `make test`)
 make check-spec SPECS="spec/<domain> spec/core/<primitive>"
 SPEC_MUTANTS=1 sh scripts/spec/check.sh spec/<domain>
 ```
@@ -79,7 +80,7 @@ make check
 
 Checklist before committing:
 
-- Did `conform.sh` and `conform.sh --negative` both pass?
+- Did the domain's conformance tests pass, and did `check-spec` report that `conform.sh --negative` detects the wrong model?
 - Do all mutants in `mutants.tsv` still get caught (`SPEC_MUTANTS=1`)?
 - Were `FINDINGS.md` "Would delete" / status notes updated to match the code?
 - Were `docs/graphs/*.dot` regenerated if any `require` edge changed?

@@ -69,13 +69,8 @@ Create the issue worktree yourself, then launch one background subagent per work
 Review each diff yourself, run the risk-appropriate checks from `fen-maintainer`, then push and open the PR from the parent session.
 Parallel subagents must touch disjoint files; include regenerated `docs/graphs/` output when module structure changes.
 
-For the different-model review, prefer a read-only fen run on another provider when its quota allows:
-
-```sh
-fen --provider openai-codex --model <worker> --tools read,grep,find,ls --no-session --print "$(cat review.md)"
-```
-
-Otherwise use a separate read-only Claude subagent that did not write the diff.
+Review with a separate read-only Claude subagent that did not write the diff.
+Bring in another provider (e.g. a read-only `fen --print` run on openai-codex) only when the user asks for it.
 
 ### fen driving its own subagents
 
