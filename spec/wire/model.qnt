@@ -19,8 +19,8 @@
 //        mirror!, idle?), init.fnl (drive!, maybe-finalize!, finish!,
 //        result-final-text, send-cancel!/arm-kill!).
 //
-// Abstractions: only `steer` is modelled among queued inputs (the in-tree
-// parent never sends `follow-up`); the steering service queue and the
+// Abstractions: only `steer` is sent among queued inputs (the in-tree
+// parent never sends `follow-up`, whose table rows `decide` still has); the steering service queue and the
 // presenter's `pending` ref FIFO are kept separately because they disagree
 // on empty text. Each child action is atomic (a whole poll batch, a whole
 // turn end); the parent reads 1..n new lines per poll. `long` = the answer
@@ -83,14 +83,15 @@ module wire {
     // fix: an empty steer can never be injected or matched to its ref
     else if (FIXES.contains("666") and empty and kind == "steer") REJ
     else if (st == "ready")
-      if (kind == "prompt" or kind == "steer") acc("start-turn", "running")
+      if (kind == "prompt" or kind == "steer" or kind == "follow-up") acc("start-turn", "running")
       // fix: a finalize that finds the turn already over keeps its answer
       else if (kind == "finalize")
         (if (FIXES.contains("665")) acc("finish", "done") else acc("start-finalize-turn", "finalizing"))
       else if (kind == "close") acc("finish", "done")
       else REJ
     else if (st == "running")
-      if (kind == "steer") acc("queue", "running")
+      if (kind == "steer") acc("queue-steering", "running")
+      else if (kind == "follow-up") acc("queue-follow-up", "running")
       else if (kind == "finalize") acc("interrupt-turn", "finalizing")
       else if (kind == "close") acc("none", "closing")
       else REJ
@@ -150,7 +151,8 @@ module wire {
   pure def perform(c: Child, act: str, ctl: Ctl): Child =
     if (act == "start-turn") startTurn(c, false)
     else if (act == "start-finalize-turn") startTurn(c, true)
-    else if (act == "queue")
+    // The parent never sends follow-up, so only queue-steering is reached.
+    else if (act == "queue-steering" or act == "queue-follow-up")
       val it = { ref: ctl.seq, empty: ctl.empty }
       { ...c, q: c.q.append(it), pending: c.pending.append(it),
               accepted: c.accepted.union(Set(ctl.seq)) }

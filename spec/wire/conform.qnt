@@ -5,7 +5,7 @@ module conform {
 
   pure val STATES = ["starting", "ready", "running", "closing", "finalizing",
                      "done", "cancelled", "failed", "timed-out"]
-  pure val KINDS = ["prompt", "steer", "finalize", "close", "cancel"]
+  pure val KINDS = ["prompt", "steer", "follow-up", "finalize", "close", "cancel"]
   pure val EVENTS = ["started", "turn-done", "final-turn-done", "deadline", "fatal"]
 
   type DRow = { st: str, kind: str, status: str, act: str, next: str }

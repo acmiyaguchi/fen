@@ -7,19 +7,10 @@
 (local json (require :fen.util.json))
 (local ws (require :fen.util.wire_session))
 
-;; The model folds follow-up into steer and both queue actions into "queue".
-(local CODE-KINDS {:steer [:steer :follow-up]})
-(local CODE-ACTS {:queue {:queue-steering true :queue-follow-up true}})
-
-(fn act-matches? [model-act code-act]
-  (let [alts (. CODE-ACTS model-act)]
-    (if alts (= true (. alts code-act)) (= model-act code-act))))
-
 (fn covered [rows field]
   (let [seen {}]
     (each [_ row (ipairs rows)]
-      (each [_ v (ipairs (or (. CODE-KINDS (. row field)) [(. row field)]))]
-        (tset seen v true)))
+      (tset seen (. row field) true))
     seen))
 
 (fn compare [state]
@@ -28,20 +19,19 @@
   (let [failures []
         fail! #(table.insert failures $1)]
     (each [_ row (ipairs state.decideRows)]
-      (each [_ kind (ipairs (or (. CODE-KINDS row.kind) [row.kind]))]
-        (set checked (+ checked 1))
-        (let [entry (ws.decide row.st kind)
-              where (.. "decide(" row.st ", " kind ")")]
-          (when (not= entry.status row.status)
-            (fail! (.. where " status: model " row.status ", code "
-                       (tostring entry.status))))
-          (when (and (not= row.status :rejected) (= entry.status row.status))
-            (when (not (act-matches? row.act (tostring entry.action)))
-              (fail! (.. where " action: model " row.act ", code "
-                         (tostring entry.action))))
-            (when (not= row.next entry.next)
-              (fail! (.. where " next: model " row.next ", code "
-                         (tostring entry.next))))))))
+      (set checked (+ checked 1))
+      (let [entry (ws.decide row.st row.kind)
+            where (.. "decide(" row.st ", " row.kind ")")]
+        (when (not= entry.status row.status)
+          (fail! (.. where " status: model " row.status ", code "
+                     (tostring entry.status))))
+        (when (and (not= row.status :rejected) (= entry.status row.status))
+          (when (not= row.act (tostring entry.action))
+            (fail! (.. where " action: model " row.act ", code "
+                       (tostring entry.action))))
+          (when (not= row.next entry.next)
+            (fail! (.. where " next: model " row.next ", code "
+                       (tostring entry.next)))))))
     (each [_ row (ipairs state.advanceRows)]
       (set checked (+ checked 1))
       (let [entry (ws.advance row.st row.ev)
@@ -53,7 +43,7 @@
             (not entry)
             (fail! (.. where ": model -> " row.next ", code has no transition"))
             (do
-              (when (not (act-matches? row.act (tostring entry.action)))
+              (when (not= row.act (tostring entry.action))
                 (fail! (.. where " action: model " row.act ", code "
                            (tostring entry.action))))
               (when (not= row.next entry.next)
