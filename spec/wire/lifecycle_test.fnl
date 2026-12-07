@@ -5,7 +5,11 @@
 ;; polls, and steps the child's turn exactly as far as the model's next child
 ;; action; after every step the child's lifecycle events (ready, control-ack
 ;; ref/status, turn-started, turn-complete, the drop notice with its refs,
-;; result, exit status) must equal the model's `c.out`, in order.
+;; result, exit status) must equal the model's `c.out`, in order. Once the
+;; model's child exits, `rpc.run` must return 0 exactly after `exit done`,
+;; and the result's final-text must be the last answer ("answer", or the
+;; spilled long answer cut to a prefix and marked truncated?), or absent when
+;; no turn answered.
 ;; See spec/README.md for running conformance.
 
 (local testing (require :fen.testing))
@@ -140,6 +144,38 @@
   (let [msg (wire.message :close RUN 999 nil)]
     (set msg.v (+ wire.VERSION 1))
     (json.encode msg)))
+
+(fn exit-code-mismatch [c code]
+  "rpc.run returns 0 after `exit done` and 1 after any other exit."
+  (let [status (accumulate [s nil _ e (ipairs c.out)]
+                 (if (= e.kind :exit) e.status s))
+        want (if (= status :done) 0 1)]
+    (when (not= want code)
+      (.. "exit " (tostring status) ": model exit code " want ", code "
+          (tostring code)))))
+
+(fn final-text-mismatch [c seen]
+  "The result's final-text is the last answer: the mock's \"answer\", or a
+   spilled long answer cut to fit the line (truncated?)."
+  (let [result (accumulate [r nil _ ev (ipairs seen)]
+                 (if (= ev.type :result) ev r))
+        answered? (accumulate [a false _ e (ipairs c.out)]
+                    (or a (= e.kind :answer)))
+        text (?. result :final-text)]
+    (when result
+      (if c.spilled
+          (when (not (and result.truncated? (= (type text) :string)
+                          (> (length text) 0)
+                          (< (length text) (length (long-text)))
+                          (= text (string.sub (long-text) 1 (length text)))))
+            (.. "spilled result: final-text is not a truncated prefix of the answer ("
+                (tostring (and text (length text))) " bytes, truncated? "
+                (tostring result.truncated?) ")"))
+          (let [want (when answered? "answer")]
+            (when (or (not= want text) result.final-text-path
+                      result.truncated?)
+              (.. "result final-text: model " (tostring want) ", code "
+                  (tostring text))))))))
 
 (fn replay [states]
   "Replay one trace; returns nil on agreement, or a mismatch description."
@@ -295,7 +331,7 @@
                                         (not state.wire-channel.exited?))
                                (set state.wire-channel.exited? true)))}}]
     (steering.clear-queues!)
-    (rpc.run ctx)
+    (local code (rpc.run ctx))
     (pump!)
     (wire.close-reader! reader)
     (os.remove control-path)
@@ -313,14 +349,17 @@
             (set spill-msg "spill file does not hold the full answer"))
           (when (not (. (sv (. states (length states)) :c) :spilled))
             (set spill-msg "the code spilled but the model did not")))))
-    (or mismatch.msg spill-msg
-        ;; the run's whole event stream, once the child is done
-        (let [last-c (sv (. states (length states)) :c)
-              want (model-events last-c)
-              got (real-events seen)]
-          (when (and last-c.exited (not (same? want got)))
-            (.. "at the end\n    model: " (table.concat want " | ")
-                "\n    code:  " (table.concat got " | ")))))))
+    (let [last-c (sv (. states (length states)) :c)]
+      (or mismatch.msg spill-msg
+          ;; the run's whole event stream, once the child is done
+          (let [want (model-events last-c)
+                got (real-events seen)]
+            (when (and last-c.exited (not (same? want got)))
+              (.. "at the end\n    model: " (table.concat want " | ")
+                  "\n    code:  " (table.concat got " | "))))
+          (when last-c.exited
+            (or (exit-code-mismatch last-c code)
+                (final-text-mismatch last-c seen)))))))
 
 (fn supported? [states]
   (let [last-c (sv (. states (length states)) :c)]
