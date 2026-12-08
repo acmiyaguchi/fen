@@ -8,7 +8,7 @@
 ;; reduction live here.
 ;;
 ;; Mirrors pi-mono's `packages/ai/src/providers/openai-responses-shared.ts`,
-;; simplified for fen's canonical types: no images, no
+;; simplified for fen's canonical types: images only as base64 data URLs, no
 ;; cost calculation, no service-tier pricing, no cross-provider id rewriting.
 
 (local types (require :fen.core.types))
@@ -80,6 +80,23 @@
 (fn truncated-output? [s]
   (contains? s "[fen: tool output truncated:"))
 
+(fn output-text [output]
+  "The text of a function_call_output.output: the string itself, or the
+   joined input_text parts of an array output (which may carry images)."
+  (if (= (type output) :string) output (= (type output) :table)
+      (let [parts []]
+        (each [_ p (ipairs output)]
+          (when (= (?. p :type) :input_text)
+            (table.insert parts (or p.text ""))))
+        (table.concat parts "")) nil))
+
+(fn output-image-count [output]
+  (var n 0)
+  (when (= (type output) :table)
+    (each [_ p (ipairs output)]
+      (when (= (?. p :type) :input_image) (set n (+ n 1)))))
+  n)
+
 (fn content-summary [parts]
   (let [out []]
     (each [_ p (ipairs (or parts []))]
@@ -101,11 +118,14 @@
     (when (?. item :arguments)
       (set out.arguments-length (text-len item.arguments)))
     (when (?. item :output)
-      (set out.output-length (text-len item.output))
-      (when (repaired-output? item.output)
-        (set out.output-sanitized? true))
-      (when (truncated-output? item.output)
-        (set out.output-truncated? true)))
+      (let [text (output-text item.output)
+            images (output-image-count item.output)]
+        (set out.output-length (text-len text))
+        (when (> images 0) (set out.output-images images))
+        (when (repaired-output? text)
+          (set out.output-sanitized? true))
+        (when (truncated-output? text)
+          (set out.output-truncated? true))))
     (when (?. item :encrypted_content) (set out.has-encrypted-content? true))
     (when (?. item :summary)
       (set out.summary-count (table-length item.summary)))
@@ -129,9 +149,10 @@
              :affected []}]
     (each [i item (ipairs (or items []))]
       (when (= (?. item :type) :function_call_output)
-        (let [len (text-len item.output)
-              sanitized? (repaired-output? item.output)
-              truncated? (truncated-output? item.output)]
+        (let [text (output-text item.output)
+              len (text-len text)
+              sanitized? (repaired-output? text)
+              truncated? (truncated-output? text)]
           (set out.count (+ out.count 1))
           (set out.cumulative-output-length
                (+ out.cumulative-output-length len))
@@ -300,9 +321,27 @@
         (values (string.sub s 1 (- sep 1)) (string.sub s (+ sep 1)))
         (values s nil))))
 
+(fn image-part [b]
+  "Canonical ImageContent → Responses input_image part with a data: URL."
+  {:type :input_image
+   :image_url (.. "data:" (tostring b.mime-type) ";base64," (tostring b.data))
+   :detail :auto})
+
+(fn has-image? [content]
+  (var found? false)
+  (when (= (type content) :table)
+    (each [_ b (ipairs content)]
+      (when (= b.type :image) (set found? true))))
+  found?)
+
 (fn convert-user-message [m]
-  {:role :user
-   :content [{:type :input_text :text (text-of-content m.content)}]})
+  (if (has-image? m.content)
+      {:role :user
+       :content (icollect [_ b (ipairs m.content)]
+                  (if (= b.type :text) {:type :input_text :text (or b.text "")}
+                      (= b.type :image) (image-part b)))}
+      {:role :user
+       :content [{:type :input_text :text (text-of-content m.content)}]}))
 
 (fn non-empty-string [x]
   ;; Keywords compile to Lua strings, so this also covers :api/:provider.
@@ -370,10 +409,22 @@
       nil))
 
 (fn convert-tool-result-message [m]
-  (let [text-result (text-of-content m.content)
-        repaired (text-util.scrub-tool-text text-result)
-        (call-id _) (split-compound-id m.tool-call-id)]
-    {:type :function_call_output :call_id call-id :output repaired.text}))
+  "A tool result as function_call_output. Text-only output stays a string;
+   output carrying images is the documented array of input_text and
+   input_image parts, in content order."
+  (let [(call-id _) (split-compound-id m.tool-call-id)]
+    (if (has-image? m.content)
+        {:type :function_call_output
+         :call_id call-id
+         :output (icollect [_ b (ipairs m.content)]
+                   (if (= b.type :text)
+                       {:type :input_text
+                        :text (. (text-util.scrub-tool-text (or b.text ""))
+                                 :text)}
+                       (= b.type :image)
+                       (image-part b)))}
+        (let [repaired (text-util.scrub-tool-text (text-of-content m.content))]
+          {:type :function_call_output :call_id call-id :output repaired.text}))))
 
 (fn pending-output [call-id]
   {:type :function_call_output

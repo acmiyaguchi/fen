@@ -11,6 +11,8 @@
 ;;   - Tool results live INSIDE a {role:user} message as
 ;;     {type:"tool_result", tool_use_id, content, is_error?} blocks.
 ;;     Consecutive tool results are batched into one user message.
+;;   - Images (user and tool-result content) are
+;;     {type:"image", source:{type:"base64", media_type, data}} blocks.
 ;;   - Auth header is `x-api-key`, plus `anthropic-version: 2023-06-01`.
 ;;
 ;; Extended thinking: pass `:thinking-budget N` in options to enable Claude's
@@ -71,27 +73,40 @@
       (table.insert out (block-to-wire b)))
     out))
 
+(fn image-to-wire [b]
+  "Canonical ImageContent → Anthropic base64 image block."
+  {:type :image :source {:type :base64 :media_type b.mime-type :data b.data}})
+
+(fn input-block-to-wire [b]
+  "A user or tool-result content block → Anthropic wire, or nil for kinds
+   those messages do not carry. Text keeps any cache marker."
+  (if (= b.type :text)
+      (let [block {:type :text :text (or b.text "")}]
+        (when b.cache_control
+          (set block.cache_control b.cache_control))
+        block)
+      (= b.type :image)
+      (image-to-wire b)))
+
+(fn input-blocks-to-wire [content ?out]
+  (let [out (or ?out [])]
+    (each [_ b (ipairs (or content []))]
+      (let [w (input-block-to-wire b)]
+        (when w (table.insert out w))))
+    out))
+
 (fn user-content-to-wire [content]
-  ;; Canonical UserMessage.content is string OR [TextContent]. Anthropic
-  ;; accepts either; pass strings through and convert block arrays.
+  ;; Canonical UserMessage.content is a string OR [TextContent|ImageContent].
+  ;; Anthropic accepts either; pass strings through and convert block arrays.
   (if (= (type content) :string)
       content
-      (let [out []]
-        (each [_ b (ipairs (or content []))]
-          (when (= b.type :text)
-            (table.insert out {:type :text :text (or b.text "")})))
-        out)))
+      (input-blocks-to-wire content)))
 
 (fn tool-result-block [m]
-  ;; Canonical ToolResultMessage → Anthropic tool_result block.
+  ;; Canonical ToolResultMessage → Anthropic tool_result block; images ride natively.
   (let [block {:type :tool_result
                :tool_use_id m.tool-call-id
-               :content (let [parts []]
-                          (each [_ b (ipairs (or m.content []))]
-                            (when (= b.type :text)
-                              (table.insert parts
-                                            {:type :text :text (or b.text "")})))
-                          parts)}]
+               :content (input-blocks-to-wire m.content)}]
     (when m.is-error? (set block.is_error true))
     block))
 
@@ -121,12 +136,7 @@
                       (if (= (type u.content) :string)
                           (table.insert blocks {:type :text :text u.content})
                           (= (type u.content) :table)
-                          (each [_ b (ipairs (or u.content []))]
-                            (when (= b.type :text)
-                              (let [block {:type :text :text (or b.text "")}]
-                                (when b.cache_control
-                                  (set block.cache_control b.cache_control))
-                                (table.insert blocks block))))))
+                          (input-blocks-to-wire u.content blocks)))
                     (table.insert out {:role :user :content blocks})))
               (set i j))
             (= m.role :assistant)

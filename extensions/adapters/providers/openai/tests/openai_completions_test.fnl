@@ -820,3 +820,80 @@
                                                    "m" resp emit)]
                       (assert.are.equal :stop asst.stop-reason)
                       (assert.are.equal :done (. events (length events) :type))))))))
+
+(local images (require :fen.testing.images))
+
+(describe "providers.openai_completions images"
+          (fn []
+            (let [B64 images.PNG-BASE64
+                  img (types.image-block "image/png" B64)
+                  url-part {:type :image_url
+                            :image_url {:url (.. "data:image/png;base64," B64)}}]
+              (it "sends user images as ordered text and image_url parts"
+                  (fn []
+                    (assert.are.same [{:role :user
+                                       :content [{:type :text :text "look"}
+                                                 url-part]}]
+                                     (oc.convert-messages [(types.user-message [(types.text-block "look")
+                                                                                img])]
+                                                          nil))))
+              (it "keeps text-only user content a string"
+                  (fn []
+                    (assert.are.same [{:role :user :content "a b"}]
+                                     (oc.convert-messages [(types.user-message [(types.text-block "a ")
+                                                                                (types.text-block "b")])]
+                                                          nil))))
+              (it "moves tool-result images into one user message after the parallel tool replies"
+                  (fn []
+                    (let [call (types.assistant-message {:content [(types.tool-call-block "c1"
+                                                                                          :read
+                                                                                          {:path "a.png"})
+                                                                   (types.tool-call-block "c2"
+                                                                                          :read
+                                                                                          {:path "b.txt"})]
+                                                         :stop-reason :tool-use})
+                          out (oc.convert-messages [call
+                                                    (types.tool-result-message {:tool-call-id "c1"
+                                                                                :tool-name :read
+                                                                                :content [(types.text-block "Read image a.png (image/png, 69 B)")
+                                                                                          img]})
+                                                    (types.tool-result-message {:tool-call-id "c2"
+                                                                                :tool-name :read
+                                                                                :content [(types.text-block "bee")]})
+                                                    (types.user-message "next")]
+                                                   nil)]
+                      (assert.are.equal 5 (length out))
+                      (assert.are.equal :assistant (. out 1 :role))
+                      (assert.are.same {:role :tool
+                                        :tool_call_id "c1"
+                                        :content "Read image a.png (image/png, 69 B)\n[image: image/png 69 B] (attached in the next user message)"}
+                                       (. out 2))
+                      (assert.are.same {:role :tool
+                                        :tool_call_id "c2"
+                                        :content "bee"}
+                                       (. out 3))
+                      (assert.are.same {:role :user
+                                        :content [{:type :text
+                                                   :text "Image output of tool call c1 (read):"}
+                                                  url-part]}
+                                       (. out 4))
+                      (assert.are.same {:role :user :content "next"} (. out 5)))))
+              (it "emits tool images after a synthesized orphan reply, at the end of history"
+                  (fn []
+                    (let [call (types.assistant-message {:content [(types.tool-call-block "c1"
+                                                                                          :read
+                                                                                          {})
+                                                                   (types.tool-call-block "c2"
+                                                                                          :read
+                                                                                          {})]
+                                                         :stop-reason :tool-use})
+                          out (oc.convert-messages [call
+                                                    (types.tool-result-message {:tool-call-id "c1"
+                                                                                :tool-name :read
+                                                                                :content [img]})]
+                                                   nil)]
+                      (assert.are.same [:assistant :tool :tool :user]
+                                       (icollect [_ m (ipairs out)] m.role))
+                      (assert.are.equal "c2" (. out 3 :tool_call_id))
+                      (assert.are.equal "[image: image/png 69 B] (attached in the next user message)"
+                                        (. out 2 :content))))))))

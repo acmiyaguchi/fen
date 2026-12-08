@@ -166,6 +166,40 @@
                                        :text "a.txt"
                                        :cache_control {:type :ephemeral}}]
                                      tool.content))))
+            (it "puts the cache breakpoint on a text part when images ride along"
+                (fn []
+                  (let [images (require :fen.testing.images)
+                        img (types.image-block "image/png" images.PNG-BASE64)
+                        url-part {:type :image_url
+                                  :image_url {:url (.. "data:image/png;base64,"
+                                                       images.PNG-BASE64)}}
+                        asst (types.assistant-message {:content [(types.tool-call-block "call-1"
+                                                                                        "read"
+                                                                                        {})]
+                                                       :stop-reason :tool-use})
+                        result (types.tool-result-message {:tool-call-id "call-1"
+                                                           :tool-name "read"
+                                                           :content [(types.text-block "Read image a.png")
+                                                                     img]})
+                        user-body (request-body "anthropic/claude-sonnet-5"
+                                                {:messages [(types.user-message [(types.text-block "look")
+                                                                                 img])]})
+                        tool-body (request-body "anthropic/claude-sonnet-5"
+                                                {:messages [(types.user-message "go")
+                                                            asst
+                                                            result]})]
+                    (assert.are.same [{:type :text
+                                       :text "look"
+                                       :cache_control {:type :ephemeral}}
+                                      url-part]
+                                     (. user-body.messages 1 :content))
+                    ;; The synthetic image message is the latest user message.
+                    (assert.are.same [{:type :text
+                                       :text "Image output of tool call call-1 (read):"
+                                       :cache_control {:type :ephemeral}}
+                                      url-part]
+                                     (. tool-body.messages 4 :content))
+                    (assert.are.equal :tool (. tool-body.messages 3 :role)))))
             (it "marks the latest user message for Google models"
                 (fn []
                   (let [body (request-body "google/gemini-3.8-flash"

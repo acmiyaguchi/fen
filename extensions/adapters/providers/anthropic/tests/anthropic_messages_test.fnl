@@ -712,3 +712,53 @@
                                                    "claude" resp emit)]
                       (assert.are.equal :stop asst.stop-reason)
                       (assert.are.equal :done (. events (length events) :type))))))))
+
+(local images (require :fen.testing.images))
+
+(describe "providers.anthropic_messages images"
+          (fn []
+            (let [B64 images.PNG-BASE64
+                  img (types.image-block "image/png" B64)
+                  wire-img {:type :image
+                            :source {:type :base64
+                                     :media_type "image/png"
+                                     :data B64}}
+                  call (types.assistant-message {:content [(types.tool-call-block "t1"
+                                                                                  :read
+                                                                                  {:path "a.png"})]
+                                                 :stop-reason :tool-use})]
+              (it "sends a user image as a base64 source block after its text"
+                  (fn []
+                    (assert.are.same [{:role :user
+                                       :content [{:type :text :text "look"}
+                                                 wire-img]}]
+                                     (am.convert-messages [(types.user-message [(types.text-block "look")
+                                                                                img])]
+                                                          nil))))
+              (it "keeps images when batching consecutive user messages"
+                  (fn []
+                    (assert.are.same [{:role :user
+                                       :content [{:type :text :text "first"}
+                                                 {:type :text :text "look"}
+                                                 wire-img
+                                                 wire-img]}]
+                                     (am.convert-messages [(types.user-message "first")
+                                                           (types.user-message [(types.text-block "look")
+                                                                                img
+                                                                                img])]
+                                                          nil))))
+              (it "carries tool-result images natively inside tool_result.content"
+                  (fn []
+                    (let [out (am.convert-messages [call
+                                                    (types.tool-result-message {:tool-call-id "t1"
+                                                                                :tool-name :read
+                                                                                :content [(types.text-block "Read image a.png")
+                                                                                          img]})]
+                                                   nil)]
+                      (assert.are.same {:role :user
+                                        :content [{:type :tool_result
+                                                   :tool_use_id "t1"
+                                                   :content [{:type :text
+                                                              :text "Read image a.png"}
+                                                             wire-img]}]}
+                                       (. out 2))))))))

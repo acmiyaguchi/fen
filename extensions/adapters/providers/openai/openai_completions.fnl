@@ -12,6 +12,7 @@
 
 (local types (require :fen.core.types))
 (local json (require :fen.util.json))
+(local image (require :fen.util.image))
 (local log (require :fen.util.log))
 (local stream-chunks (require :fen.util.stream_chunks))
 (local streaming (require :fen.extensions.provider_shared.streaming))
@@ -66,6 +67,42 @@
           (when (= block.type :text)
             (table.insert parts (or block.text ""))))
         (table.concat parts ""))))
+
+(fn image-part [b]
+  "Canonical ImageContent → Chat Completions image_url part with a data: URL."
+  {:type :image_url
+   :image_url {:url (.. "data:" (tostring b.mime-type) ";base64,"
+                        (tostring b.data))}})
+
+(fn images-of [content]
+  (let [out []]
+    (when (= (type content) :table)
+      (each [_ b (ipairs content)]
+        (when (= b.type :image) (table.insert out b))))
+    out))
+
+(fn user-content [content]
+  "A string, or for content carrying images an ordered array of text and
+   image_url parts. Text-only block arrays stay a joined string."
+  (if (= (length (images-of content)) 0)
+      (text-of-content content)
+      (let [parts []]
+        (each [_ b (ipairs content)]
+          (if (= b.type :text)
+              (table.insert parts {:type :text :text (or b.text "")})
+              (= b.type :image)
+              (table.insert parts (image-part b))))
+        parts)))
+
+(fn tool-content [content]
+  "The tool role is text-only: each image becomes a label saying it follows
+   in the next user message."
+  (let [text (text-of-content content)
+        labels (icollect [_ b (ipairs (images-of content))]
+                 (.. (image.label b) " (attached in the next user message)"))]
+    (if (= (length labels) 0) text
+        (= text "") (table.concat labels "\n")
+        (.. text "\n" (table.concat labels "\n")))))
 
 (fn known-reasoning-field? [field]
   (var known? false)
@@ -124,7 +161,7 @@
 
 (fn convert-message [m echo-reasoning? echo-details?]
   (if (= m.role :user)
-      {:role :user :content (text-of-content m.content)}
+      {:role :user :content (user-content m.content)}
       (= m.role :assistant)
       (let [text (text-of-content m.content)
             tool-calls (extract-tool-calls m.content)
@@ -146,7 +183,7 @@
       (= m.role :tool-result)
       {:role :tool
        :tool_call_id m.tool-call-id
-       :content (text-of-content m.content)}
+       :content (tool-content m.content)}
       (error (.. "openai_completions: unhandled message role: "
                  (tostring m.role)))))
 
@@ -168,6 +205,24 @@
   (while (> (length pending) 0)
     (table.remove pending)))
 
+(fn flush-tool-images! [out tool-images]
+  "Emit the images of a finished run of tool messages as one synthetic user
+   message, after the run's last tool message: the tool role cannot carry
+   images, and nothing may sit between parallel tool replies."
+  (when (> (length tool-images) 0)
+    (let [parts []]
+      (each [_ entry (ipairs tool-images)]
+        (table.insert parts
+                      {:type :text
+                       :text (.. "Image output of tool call "
+                                 (tostring entry.tool-call-id) " ("
+                                 (tostring entry.tool-name) "):")})
+        (each [_ b (ipairs entry.images)]
+          (table.insert parts (image-part b))))
+      (table.insert out {:role :user :content parts}))
+    (while (> (length tool-images) 0)
+      (table.remove tool-images))))
+
 (fn remember-tool-calls! [pending m]
   (each [_ block (ipairs (or m.content []))]
     (when (= block.type :tool-call)
@@ -181,18 +236,29 @@
    `:reasoning-details?` echoes captured `reasoning_details` unchanged."
   (let [out []
         pending []
+        tool-images []
         echo-reasoning? (or (?. compat :echoReasoningFields)
                             (?. compat :thinkingFormat))
         echo-details? (?. ?flavor :reasoning-details?)]
     (when (and system-prompt (not= system-prompt ""))
       (table.insert out {:role :system :content system-prompt}))
     (each [_ m (ipairs (or messages []))]
-      (when (and (> (length pending) 0) (not= m.role :tool-result))
-        (flush-pending! out pending))
+      (when (not= m.role :tool-result)
+        (flush-pending! out pending)
+        (flush-tool-images! out tool-images))
       (table.insert out (convert-message m echo-reasoning? echo-details?))
       (if (= m.role :assistant) (remember-tool-calls! pending m)
-          (= m.role :tool-result) (remove-pending! pending m.tool-call-id)))
+          (= m.role :tool-result)
+          (do
+            (remove-pending! pending m.tool-call-id)
+            (let [images (images-of m.content)]
+              (when (> (length images) 0)
+                (table.insert tool-images
+                              {:tool-call-id m.tool-call-id
+                               :tool-name m.tool-name
+                               : images}))))))
     (flush-pending! out pending)
+    (flush-tool-images! out tool-images)
     out))
 
 (fn convert-tools [tools]

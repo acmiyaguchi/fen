@@ -791,6 +791,55 @@
                     (assert.are.equal "call_t" (. stats :affected 2 :call-id))
                     (assert.is_true (. stats :affected 2 :truncated?)))))))
 
+(describe "providers.openai_responses_shared images"
+          (fn []
+            (let [images (require :fen.testing.images)
+                  B64 images.PNG-BASE64
+                  img (types.image-block "image/png" B64)
+                  wire-img {:type :input_image
+                            :image_url (.. "data:image/png;base64," B64)
+                            :detail :auto}
+                  call (types.assistant-message {:content [(types.tool-call-block "call_1|fc_1"
+                                                                                  :read
+                                                                                  {:path "a.png"})]
+                                                 :stop-reason :tool-use})
+                  result (types.tool-result-message {:tool-call-id "call_1|fc_1"
+                                                     :tool-name :read
+                                                     :content [(types.text-block "Read image a.png")
+                                                               img]})]
+              (it "sends user images as input_text and input_image parts"
+                  (fn []
+                    (assert.are.same [{:role :user
+                                       :content [{:type :input_text
+                                                  :text "look"}
+                                                 wire-img]}]
+                                     (shared.convert-messages [(types.user-message [(types.text-block "look")
+                                                                                    img])]))))
+              (it "sends tool-result images as an array function_call_output"
+                  (fn []
+                    (let [out (shared.convert-messages [call result])
+                          item (. out (length out))]
+                      (assert.are.same {:type :function_call_output
+                                        :call_id "call_1"
+                                        :output [{:type :input_text
+                                                  :text "Read image a.png"}
+                                                 wire-img]}
+                                       item))))
+              (it "summarizes array outputs by text length and image count, never the payload"
+                  (fn []
+                    (let [body {:model "gpt-5.5"
+                                :input (shared.convert-messages [call result])}
+                          summary (shared.summarize-body body)
+                          entry (. summary.input (length summary.input))
+                          encoded (json.encode summary)]
+                      (assert.are.equal (length "Read image a.png")
+                                        entry.output-length)
+                      (assert.are.equal 1 entry.output-images)
+                      (assert.are.equal 1 summary.function-call-outputs.count)
+                      (assert.are.equal (length "Read image a.png")
+                                        summary.function-call-outputs.max-output-length)
+                      (assert.is_nil (string.find encoded B64 1 true))))))))
+
 (describe "providers.openai_responses_shared.map-stop-reason"
           (fn []
             (it "maps Responses status to canonical StopReason"
