@@ -21,13 +21,13 @@
                    :variants [:UserMessage
                               :AssistantMessage
                               :ToolResultMessage]}
-         :UserMessage {:summary "Single user turn. Content is either a plain string or an array of TextContent blocks."
+         :UserMessage {:summary "Single user turn. Content is a plain string when text-only, or an ordered array of TextContent and ImageContent blocks when images are attached."
                        :fields {:role {:const :user
                                        :required true
                                        :summary "Message role discriminator for user-authored turns."}
-                                :content {:type "string|[TextContent]"
+                                :content {:type "string|[TextContent|ImageContent]"
                                           :required true
-                                          :summary "Visible user input as plain text or canonical text content blocks."}
+                                          :summary "User input as plain text, or ordered text and image content blocks."}
                                 :timestamp {:type "number"
                                             :required true
                                             :summary "Milliseconds since epoch."}}}
@@ -65,7 +65,7 @@
                                       :tool-name {:type "string"
                                                   :required true
                                                   :summary "Tool name that produced the result, copied from the originating call."}
-                                      :content {:type "[TextContent]"
+                                      :content {:type "[TextContent|ImageContent]"
                                                 :required true
                                                 :summary "Tool output blocks returned to the provider on the next turn."}
                                       :is-error? {:type "boolean"
@@ -83,6 +83,16 @@
                                 :text {:type "string"
                                        :required true
                                        :summary "Visible UTF-8 text payload."}}}
+         :ImageContent {:summary "Inline image block in user or tool-result content; built by `fen.core.types.image-block`. Providers convert it to their wire image shape; display, compaction, and wire events show `fen.util.image.label` instead of the payload."
+                        :fields {:type {:const :image
+                                        :required true
+                                        :summary "Content-block discriminator for images."}
+                                 :mime-type {:type "string"
+                                             :required true
+                                             :summary "image/png, image/jpeg, image/gif, or image/webp."}
+                                 :data {:type "string"
+                                        :required true
+                                        :summary "Padded standard base64 of the image bytes."}}}
          :ThinkingContent {:summary "Reasoning/extended-thinking block. Surfaces both Anthropic extended thinking and OpenAI reasoning items."
                            :fields {:type {:const :thinking
                                            :required true
@@ -149,9 +159,9 @@
                                         :required true
                                         :summary "Runtime callback that executes the tool with decoded arguments."}}}
          :AgentToolResult {:summary "Outcome of a tool execution."
-                           :fields {:content {:type "[TextContent]"
+                           :fields {:content {:type "[TextContent|ImageContent]"
                                               :required true
-                                              :summary "Text content returned to the provider as the tool observation."}
+                                              :summary "Text and image content returned to the provider as the tool observation."}
                                     :details {:type "any"
                                               :summary "Opaque presenter payload (UI-only)."}
                                     :is-error? {:type "boolean"

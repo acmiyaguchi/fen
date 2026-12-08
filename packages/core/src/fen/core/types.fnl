@@ -36,10 +36,18 @@
 (fn tool-call-block [id name args]
   {:type :tool-call : id : name :arguments args})
 
+;; @doc fen.core.types.image-block
+;; kind: function
+;; signature: (image-block mime-type data) -> ImageContent
+;; summary: Build a {:type :image :mime-type :data} block. data is padded standard base64; mime-type is image/png, image/jpeg, image/gif, or image/webp. Allowed in user and tool-result content.
+;; tags: types content-block image
+;; see-also: type:ImageContent
+(fn image-block [mime-type data] {:type :image : mime-type : data})
+
 ;; @doc fen.core.types.user-message
 ;; kind: function
 ;; signature: (user-message content) -> UserMessage
-;; summary: Build a {:role :user :content :timestamp} message. content is a string or [TextContent].
+;; summary: Build a {:role :user :content :timestamp} message. content is a string when text-only, or an ordered array of TextContent and ImageContent blocks.
 ;; tags: types message
 ;; see-also: type:UserMessage
 (fn user-message [content]
@@ -158,6 +166,7 @@
 
 {: now-ms
  : text-block
+ : image-block
  : thinking-block
  : tool-call-block
  : user-message

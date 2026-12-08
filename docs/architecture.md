@@ -170,8 +170,10 @@ Field naming is kebab-case in Fennel (`:tool-call-id`, `:stop-reason`,
 `:is-error?`), semantically identical to pi-mono's camelCase; wire shapes stay
 snake_case for JSON over HTTP.
 
+ImageContent (`types.image-block`) is kept for user prompts (`@path` references) and tool results (`read` on an image file); it carries base64 inline, and display, compaction, and wire events show a `[image: <mime> <size>]` label instead.
+
 Deliberately skipped vs pi-mono (added back only when a feature needs them):
-ImageContent, `response-id` / `textSignature` / `thoughtSignature`, `usage.cost`,
+`response-id` / `textSignature` / `thoughtSignature`, `usage.cost`,
 `executionMode` / `signal` / `onUpdate` on tools, and `prepareArguments` / TypeBox
 schema validation. ThinkingContent is kept — both Anthropic extended thinking and
 OpenAI reasoning models surface it.
