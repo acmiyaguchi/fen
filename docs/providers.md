@@ -60,7 +60,7 @@ fen --provider openrouter
 
 The catalog is curated: fen fetches OpenRouter's `GET /models` but offers only its shipped list of tool-capable models that are live there, never the full catalog.
 `/model` shows that list; the first entry is the default, and an off-list `--model` fails headless validation like any other catalog provider.
-OpenRouter ids contain a slash, so pass either the canonical `--model openrouter/anthropic/claude-sonnet-5` or `--provider openrouter --model anthropic/claude-sonnet-5`; an explicit `--provider` that differs from the prefix keeps the whole value as the model id.
+OpenRouter ids contain a slash, so pass either the canonical `--model openrouter/anthropic/claude-sonnet-5.5` or `--provider openrouter --model anthropic/claude-sonnet-5.5`; an explicit `--provider` that differs from the prefix keeps the whole value as the model id.
 A prefix equal to the provider is always read as the canonical form, so ids that start with `openrouter/` are spelled `openrouter/openrouter/auto`.
 
 Add or replace models with a `models.json` provider that uses the same api.
@@ -73,7 +73,7 @@ Its `models` list is offered in full and in order, including ids missing from th
       "api": "openrouter-completions",
       "baseUrl": "https://openrouter.ai/api/v1",
       "apiKey": "OPENROUTER_API_KEY",
-      "models": [{"id": "anthropic/claude-sonnet-5"}, {"id": "x-ai/grok-4.7"}]
+      "models": [{"id": "anthropic/claude-sonnet-5.5"}, {"id": "x-ai/grok-4.7"}]
     }
   }
 }

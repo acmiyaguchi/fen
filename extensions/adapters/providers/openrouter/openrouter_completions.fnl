@@ -39,8 +39,8 @@
 ;; is the provider default when no `--model` / saved model is given. Users
 ;; extend or replace this list through a models.json provider with
 ;; `"api": "openrouter-completions"` instead of seeing the full catalog.
-(local MODELS [{:id "google/gemini-3.8-flash"}
-               {:id "anthropic/claude-sonnet-5"}
+(local MODELS [{:id "anthropic/claude-sonnet-5.5"}
+               {:id "google/gemini-3.8-flash"}
                {:id "deepseek/deepseek-v4.1-flash"}
                {:id "qwen/qwen3.8-flash"}])
 

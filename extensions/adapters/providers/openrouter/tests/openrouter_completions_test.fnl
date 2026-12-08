@@ -148,7 +148,7 @@
                                                            :tool-name "ls"
                                                            :content [(types.text-block "a.txt")]
                                                            :is-error? false})
-                        body (request-body "anthropic/claude-sonnet-5"
+                        body (request-body "anthropic/claude-sonnet-5.5"
                                            {:system-prompt "be terse"
                                             :messages [(types.user-message "list")
                                                        asst
@@ -181,10 +181,10 @@
                                                            :tool-name "read"
                                                            :content [(types.text-block "Read image a.png")
                                                                      img]})
-                        user-body (request-body "anthropic/claude-sonnet-5"
+                        user-body (request-body "anthropic/claude-sonnet-5.5"
                                                 {:messages [(types.user-message [(types.text-block "look")
                                                                                  img])]})
-                        tool-body (request-body "anthropic/claude-sonnet-5"
+                        tool-body (request-body "anthropic/claude-sonnet-5.5"
                                                 {:messages [(types.user-message "go")
                                                             asst
                                                             result]})]
@@ -260,7 +260,7 @@
                                               :total_tokens 105
                                               :prompt_tokens_details {:cached_tokens 60
                                                                       :cache_write_tokens 30}}})
-                        asst (stream-complete "anthropic/claude-sonnet-5"
+                        asst (stream-complete "anthropic/claude-sonnet-5.5"
                                               {:messages [(types.user-message "list")]}
                                               payload)
                         thinking (. (types.assistant-thinking asst) 1)
@@ -285,7 +285,7 @@
                                                              :tool-name "ls"
                                                              :content [(types.text-block "a.txt")]
                                                              :is-error? false})
-                          body (request-body "anthropic/claude-sonnet-5"
+                          body (request-body "anthropic/claude-sonnet-5.5"
                                              {:messages [(types.user-message "list")
                                                          asst
                                                          result]})
@@ -393,8 +393,8 @@
                          (fn [opts]
                            (set captured.opts opts)
                            (catalog-response ["zz/unlisted"
-                                              "anthropic/claude-sonnet-5"
                                               "google/gemini-3.8-flash"
+                                              "anthropic/claude-sonnet-5.5"
                                               "other/model"])))
                     (let [models (openrouter.list-models {:api-key "sk-or-test"})]
                       (set http.request old-request)
@@ -402,16 +402,16 @@
                                         captured.opts.url)
                       (assert.are.equal "Bearer sk-or-test"
                                         captured.opts.headers.authorization)
-                      (assert.are.same [{:id "google/gemini-3.8-flash"
+                      (assert.are.same [{:id "anthropic/claude-sonnet-5.5"
                                          :context-window 1000000
                                          :reasoning? true}
-                                        {:id "anthropic/claude-sonnet-5"
+                                        {:id "google/gemini-3.8-flash"
                                          :context-window 1000000
                                          :reasoning? true}]
                                        models)))))
             (it "keeps every id a models.json override declares, in declared order"
                 (fn []
-                  (let [models (with-catalog (catalog-response ["anthropic/claude-sonnet-5"
+                  (let [models (with-catalog (catalog-response ["anthropic/claude-sonnet-5.5"
                                                                 "x-ai/grok-4.7"
                                                                 "qwen/qwen3.8-flash"])
                                  #(openrouter.list-models {:models [{:id "x-ai/grok-4.7"}
@@ -541,7 +541,7 @@
                     (set http.request
                          (fn [opts]
                            (set seen.auth opts.headers.authorization)
-                           (catalog-response ["anthropic/claude-sonnet-5"
+                           (catalog-response ["anthropic/claude-sonnet-5.5"
                                               "x-ai/grok-4.7"])))
                     (let [refs (models-mod.available-models {})]
                       (set http.request old-request)

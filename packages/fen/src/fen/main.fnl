@@ -405,7 +405,7 @@
    values whose provider or id half is empty) pass through untouched. An
    explicit --provider that disagrees with the prefix wins and keeps the whole
    value as its model id, because gateway ids such as OpenRouter's
-   `anthropic/claude-sonnet-5` contain slashes; the provider's catalog
+   `anthropic/claude-sonnet-5.5` contain slashes; the provider's catalog
    validation still rejects an id it does not know. A prefix equal to the
    provider always reads as the canonical form, so an upstream id that itself
    starts with the provider name (OpenRouter's `openrouter/auto`) is spelled
