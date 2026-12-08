@@ -27,10 +27,17 @@
   (let [(ok? s) (pcall json.encode v)]
     (if ok? s (tostring v))))
 
+;; @doc fen.util.tokens.IMAGE-TOKENS
+;; kind: constant
+;; signature: number
+;; summary: Fixed per-image token estimate (roughly a 1000x1000 image on Anthropic); never derived from the base64 length.
+;; tags: tokens images
+(set M.IMAGE-TOKENS 1600)
+
 ;; @doc fen.util.tokens.content-tokens
 ;; kind: function
 ;; signature: (content-tokens content) -> number
-;; summary: Estimate tokens for canonical message content, including text, thinking blocks, and tool-call names/arguments.
+;; summary: Estimate tokens for canonical message content, including text, thinking blocks, tool-call names/arguments, and a fixed IMAGE-TOKENS per image block.
 ;; tags: tokens messages
 (fn M.content-tokens [content]
   (if (= content nil)
@@ -52,7 +59,9 @@
               (= block.type :tool-call)
               (set n
                    (+ n (M.approx-tokens block.name)
-                      (M.approx-tokens (M.safe-json (or block.arguments {})))))))
+                      (M.approx-tokens (M.safe-json (or block.arguments {})))))
+              (= block.type :image)
+              (set n (+ n M.IMAGE-TOKENS))))
         n)))
 
 (fn context-message? [msg]

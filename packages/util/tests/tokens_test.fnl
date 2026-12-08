@@ -20,6 +20,24 @@
                                        0))
                     (assert.are.equal (tokens.estimated-context-tokens agent)
                                       (. agent.context-token-ledger :total)))))
+            (it "counts each image block at the fixed estimate, not its base64 length"
+                (fn []
+                  (let [small {:type :image
+                               :mime-type "image/png"
+                               :data "AAAA"}
+                        big {:type :image
+                             :mime-type "image/jpeg"
+                             :data (string.rep "A" 400000)}]
+                    (assert.are.equal tokens.IMAGE-TOKENS
+                                      (tokens.content-tokens [small]))
+                    (assert.are.equal (+ 2 (* 2 tokens.IMAGE-TOKENS))
+                                      (tokens.content-tokens [{:type :text
+                                                               :text "abcd"}
+                                                              small
+                                                              {:type :text
+                                                               :text "abcd"}
+                                                              big]))
+                    (assert.are.equal 1600 tokens.IMAGE-TOKENS))))
             (it "includes encrypted thinking signatures and active tool schemas in fallback estimates"
                 (fn []
                   (let [base {:system-prompt "sys" :messages [] :tools []}
