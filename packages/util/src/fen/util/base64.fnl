@@ -50,37 +50,56 @@
 (fn char-at [index]
   (string.sub CHARS (+ index 1) (+ index 1)))
 
-(fn encode-standard [bytes]
-  "Encode a raw byte string as standard base64 with `=` padding."
-  (let [out []
-        len (length bytes)
-        full (math.floor (/ len 3))]
-    (for [block 0 (- full 1)]
-      (let [i (+ (* block 3) 1)
-            b1 (string.byte bytes i)
-            b2 (string.byte bytes (+ i 1))
-            b3 (string.byte bytes (+ i 2))
+;; Two output characters per 12-bit value, so a 3-byte group encodes with two lookups.
+(local PAIRS {})
+(for [v 0 4095]
+  (tset PAIRS v (.. (char-at (math.floor (/ v 64))) (char-at (% v 64)))))
+
+;; Raw bytes per chunk: a multiple of 3, so only the final chunk can need padding.
+(local CHUNK-BYTES (* 3 4096))
+
+(fn encode-groups [bytes from to]
+  "Encode the full 3-byte groups of bytes[from..to] (to - from + 1 is a
+   multiple of 3) as one base64 string."
+  (let [out []]
+    (for [i from (- to 2) 3]
+      (let [(b1 b2 b3) (string.byte bytes i (+ i 2))
             n (+ (* b1 65536) (* b2 256) b3)]
-        (table.insert out (char-at (math.floor (/ n 262144))))
-        (table.insert out (char-at (% (math.floor (/ n 4096)) 64)))
-        (table.insert out (char-at (% (math.floor (/ n 64)) 64)))
-        (table.insert out (char-at (% n 64)))))
-    (let [rem (- len (* full 3))]
-      (when (= rem 1)
-        (let [b1 (string.byte bytes (+ (* full 3) 1))
-              n (* b1 65536)]
-          (table.insert out (char-at (math.floor (/ n 262144))))
-          (table.insert out (char-at (% (math.floor (/ n 4096)) 64)))
-          (table.insert out "==")))
-      (when (= rem 2)
-        (let [b1 (string.byte bytes (+ (* full 3) 1))
-              b2 (string.byte bytes (+ (* full 3) 2))
-              n (+ (* b1 65536) (* b2 256))]
-          (table.insert out (char-at (math.floor (/ n 262144))))
-          (table.insert out (char-at (% (math.floor (/ n 4096)) 64)))
-          (table.insert out (char-at (% (math.floor (/ n 64)) 64)))
-          (table.insert out "="))))
+        (table.insert out (. PAIRS (math.floor (/ n 4096))))
+        (table.insert out (. PAIRS (% n 4096)))))
     (table.concat out)))
+
+(fn encode-tail [bytes start rem]
+  "Encode the final 1 or 2 bytes at `start` with `=` padding."
+  (if (= rem 1)
+      (let [n (* (string.byte bytes start) 65536)]
+        (.. (. PAIRS (math.floor (/ n 4096))) "=="))
+      (let [n (+ (* (string.byte bytes start) 65536)
+                 (* (string.byte bytes (+ start 1)) 256))]
+        (.. (. PAIRS (math.floor (/ n 4096)))
+            (char-at (% (math.floor (/ n 64)) 64)) "="))))
+
+;; @doc fen.util.base64.encode-standard
+;; kind: function
+;; signature: (encode-standard bytes ?yield-fn) -> string
+;; summary: Encode a raw byte string as standard base64 with `=` padding. Works in bounded 3-byte-aligned chunks joined with table.concat; ?yield-fn, when given, is called between chunks so large inputs (images) stay cooperative.
+;; tags: util base64
+(fn encode-standard [bytes ?yield-fn]
+  "Encode a raw byte string as standard base64 with `=` padding."
+  (let [len (length bytes)
+        full-end (* 3 (math.floor (/ len 3)))
+        chunks []]
+    (var from 1)
+    (while (<= from full-end)
+      (let [to (math.min full-end (+ from CHUNK-BYTES -1))]
+        (table.insert chunks (encode-groups bytes from to))
+        (set from (+ to 1))
+        (when (and ?yield-fn (<= from full-end))
+          (?yield-fn))))
+    (let [rem (- len full-end)]
+      (when (> rem 0)
+        (table.insert chunks (encode-tail bytes (+ full-end 1) rem))))
+    (table.concat chunks)))
 
 (fn encode-url [bytes]
   "Encode a raw byte string as base64url: standard alphabet with `+`→`-`,
