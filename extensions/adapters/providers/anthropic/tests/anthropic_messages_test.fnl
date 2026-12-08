@@ -510,16 +510,16 @@
                     (assert.are.same {:type :none} body.tool_choice))))
             (it "keeps tool_choice none alongside extended thinking"
                 (fn []
-                  (let [body (am.build-body "claude-haiku-4-5"
+                  (let [body (am.build-body "claude-haiku-5-5"
                                             {:messages []
                                              :tools [{:name "ls"
                                                       :description "list"
                                                       :parameters {:type :object}}]}
                                             4096
                                             {:tool-choice :none
-                                             :thinking-budget 2048})]
+                                             :thinking-level :high})]
                     (assert.are.same {:type :none} body.tool_choice)
-                    (assert.are.equal :enabled (. body.thinking :type)))))
+                    (assert.are.equal :adaptive (. body.thinking :type)))))
             (it "honors options.parallel-tool-calls=false"
                 (fn []
                   (let [body (am.build-body "m"
@@ -529,31 +529,11 @@
                                                       :parameters {:type :object}}]}
                                             1024 {:parallel-tool-calls false})]
                     (assert.is_true (. body.tool_choice
-                                       :disable_parallel_tool_use)))))
-            (it "enables extended thinking when :thinking-budget is given in options"
-                (fn []
-                  (let [body (am.build-body "claude-haiku-4-5"
-                                            {:messages [] :tools []} 1024
-                                            {:thinking-budget 2048})]
-                    (assert.are.equal :enabled (. body.thinking :type))
-                    (assert.are.equal 2048 (. body.thinking :budget_tokens)))
-                  (let [body (am.build-body "claude-x" {:messages [] :tools []}
-                                            1024 nil)]
-                    (assert.is_nil body.thinking))))
-            (it "bumps max_tokens when thinking-budget is greater than or equal to max-tokens"
-                (fn []
-                  (let [body (am.build-body "claude-haiku-4-5"
-                                            {:messages [] :tools []} 16384
-                                            {:thinking-budget 16384})]
-                    (assert.are.equal :enabled (. body.thinking :type))
-                    (assert.are.equal 16384 (. body.thinking :budget_tokens))
-                    (assert.is_true (> body.max_tokens
-                                       body.thinking.budget_tokens))
-                    (assert.are.equal 20480 body.max_tokens))))))
+                                       :disable_parallel_tool_use)))))))
 
-(fn thinking-body [model options]
-  (let [body (am.build-body model {:messages [] :tools []} 16384
-                            (or options {}))]
+(fn thinking-body [options]
+  (let [body (am.build-body "claude-haiku-5-5" {:messages [] :tools []} 16384
+                            options)]
     {:thinking body.thinking
      :output_config body.output_config
      :max_tokens body.max_tokens}))
@@ -570,79 +550,21 @@
                     (assert.are.same {:thinking {:type :adaptive}
                                       :output_config {: effort}
                                       :max_tokens 16384}
-                                     (thinking-body "claude-haiku-5-5"
-                                                    {:thinking-level level})))))
-            (it "clamps xhigh to high on the 4.6 models"
+                                     (thinking-body {:thinking-level level})))))
+            (it "sends no thinking fields for off or no level"
                 (fn []
-                  (each [_ model (ipairs ["claude-opus-4-6"
-                                          "claude-sonnet-4-6"
-                                          "claude-sonnet-4-6-20260217"])]
-                    (assert.are.same {:thinking {:type :adaptive}
-                                      :output_config {:effort :high}
-                                      :max_tokens 16384}
-                                     (thinking-body model
-                                                    {:thinking-level :xhigh})))
-                  (assert.are.same {:effort :xhigh}
-                                   (. (thinking-body "claude-opus-4-7"
-                                                     {:thinking-level :xhigh})
-                                      :output_config))))
-            (it "keeps budget_tokens on budget-only models"
-                (fn []
-                  (assert.are.same {:thinking {:type :enabled
-                                               :budget_tokens 2048}
-                                    :max_tokens 16384}
-                                   (thinking-body "claude-haiku-4-5"
-                                                  {:thinking-level :low}))
-                  (each [_ model (ipairs ["claude-haiku-4-5-20251001"
-                                          "claude-sonnet-4-5"
-                                          "claude-opus-4-1"
-                                          "claude-sonnet-4-20250514"
-                                          "claude-3-7-sonnet-latest"])]
-                    (assert.are.same {:type :enabled :budget_tokens 8192}
-                                     (. (thinking-body model
-                                                       {:thinking-level :high})
-                                        :thinking)))
-                  (assert.are.same {:thinking {:type :enabled
-                                               :budget_tokens 3000}
-                                    :max_tokens 16384}
-                                   (thinking-body "claude-haiku-4-5"
-                                                  {:thinking-level :high
-                                                   :thinking-budget 3000}))))
-            (it "sends nothing for off or no level"
-                (fn []
+                  (assert.are.same {:max_tokens 16384} (thinking-body {}))
                   (assert.are.same {:max_tokens 16384}
-                                   (thinking-body "claude-haiku-5-5" {}))
-                  (assert.are.same {:max_tokens 16384}
-                                   (thinking-body "claude-haiku-4-5" {}))
-                  (assert.are.same {:max_tokens 16384}
-                                   (thinking-body "claude-opus-5-5" nil))))
-            (it "defaults unknown and future model ids to adaptive"
-                (fn []
-                  (each [_ model (ipairs ["claude-opus-7"
-                                          "claude-x"
-                                          "claude-haiku-4-50"])]
-                    (assert.are.same {:thinking {:type :adaptive}
-                                      :output_config {:effort :medium}
-                                      :max_tokens 16384}
-                                     (thinking-body model
-                                                    {:thinking-level :medium})))))
-            (it "rejects an exact thinking budget on adaptive models"
-                (fn []
-                  (let [(ok? err) (pcall thinking-body "claude-haiku-5-5"
-                                         {:thinking-budget 4096})]
-                    (assert.is_false ok?)
-                    (assert.truthy (string.find (tostring err)
-                                                "--thinking-budget is not supported by claude-haiku-5-5"
-                                                1 true))
-                    (assert.truthy (string.find (tostring err)
-                                                "--thinking LEVEL" 1 true)))))
-            (it "turns a rejected thinking budget into an error message without a request"
+                                   (thinking-body {:thinking-level :off}))
+                  (assert.are.same {:max_tokens 16384} (thinking-body nil))))
+            (it "returns an error message for a thinking budget without sending a request"
                 (fn []
                   (let [old-request http.request
                         events []]
                     (var requested? false)
                     (set http.request
-                         (fn [_] (set requested? true)
+                         (fn [_]
+                           (set requested? true)
                            {:status 200 :headers {} :body "{}"}))
                     (let [(ok? asst) (pcall am.complete "claude-haiku-5-5"
                                             {:messages []}
@@ -654,7 +576,7 @@
                       (assert.are.equal :error asst.stop-reason)
                       (assert.are.equal 1
                                         (string.find asst.error-message
-                                                     "--thinking-budget is not supported"
+                                                     "--thinking-budget is not supported by Anthropic models"
                                                      1 true))
                       (assert.are.same [:start :error]
                                        (icollect [_ e (ipairs events)] e.type))))))))

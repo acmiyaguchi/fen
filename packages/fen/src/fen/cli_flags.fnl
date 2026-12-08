@@ -111,19 +111,19 @@
          :parse {:action :set-value :dest :thinking}
          :help {:top-short "off | minimal | low | medium | high | xhigh"
                 :top-all ["Provider-neutral thinking level: off | minimal | low |"
-                          "medium | high | xhigh. Maps to Anthropic effort or"
-                          "budgets, or OpenAI reasoning effort."]
+                          "medium | high | xhigh. Maps to Anthropic or OpenAI"
+                          "effort."]
                 :goal "off | minimal | low | medium | high | xhigh"}}
         {:name "--thinking-budget"
          :arg :value
          :placeholder "N"
-         :description "Anthropic extended-thinking token budget"
+         :description "OpenRouter reasoning token budget"
          :group :advanced
          :applies-to [:top :goal :session-send]
          :parse {:action :set-value :dest :thinking-budget :value-kind :number}
-         :help {:top-all ["Anthropic budget-only models (Haiku 4.5 and older):"
-                          "think with N tokens (exact override; wins over --thinking)"]
-                :goal "Anthropic extended-thinking token budget"}}
+         :help {:top-all ["OpenRouter: reasoning.max_tokens N (exact override;"
+                          "wins over --thinking)"]
+                :goal "OpenRouter reasoning token budget"}}
         {:name "--reasoning-effort"
          :arg :value
          :placeholder "E"
