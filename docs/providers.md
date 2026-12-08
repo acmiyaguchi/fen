@@ -271,11 +271,13 @@ When neither variable is set, fen leaves CA discovery to libcurl.
 
 Use `--thinking LEVEL` for provider-neutral thinking control.
 Accepted levels are `off`, `minimal`, `low`, `medium`, `high`, and `xhigh`.
-Anthropic maps levels to coarse `thinking-budget` token buckets; OpenAI Responses, Codex Responses, and Chat Completions map levels to `reasoning-effort` / `reasoning_effort`.
+Anthropic models that take adaptive thinking (every model except Haiku 4.5 and older budget-only models such as Sonnet 4.5 and Opus 4.5) get `thinking: {type: "adaptive"}` plus `output_config.effort`: `minimal` and `low` send `low`, and `medium`, `high`, and `xhigh` send their own name (`xhigh` becomes `high` on Opus 4.6 and Sonnet 4.6).
+Budget-only Anthropic models get coarse `budget_tokens` buckets instead; unknown and new model ids are treated as adaptive.
+OpenAI Responses, Codex Responses, and Chat Completions map levels to `reasoning-effort` / `reasoning_effort`.
 Every provider also receives any level other than `off` as the `:thinking-level` option, so an adapter that owns its mapping, such as [OpenRouter](#openrouter), needs no per-API table in core.
 `off` sends no thinking option at all, leaving the model default.
 
-`--thinking-budget N` remains the exact Anthropic escape hatch and wins over `--thinking`.
+`--thinking-budget N` is the exact escape hatch for budget-only Anthropic models and wins over `--thinking`; on adaptive models it is an error, since they reject `budget_tokens`.
 `--reasoning-effort E` remains the exact OpenAI escape hatch and wins over `--thinking`.
 Use `/thinking` in an interactive run to inspect the current level and provider materialization.
 Use `/thinking LEVEL` to change the level for the current session and persist it as `defaultThinking` in `~/.config/fen/settings.json`.

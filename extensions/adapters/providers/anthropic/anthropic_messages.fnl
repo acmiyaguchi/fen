@@ -15,10 +15,14 @@
 ;;     {type:"image", source:{type:"base64", media_type, data}} blocks.
 ;;   - Auth header is `x-api-key`, plus `anthropic-version: 2023-06-01`.
 ;;
-;; Extended thinking: pass `:thinking-budget N` in options to enable Claude's
-;; reasoning blocks. Returned blocks are surfaced as canonical
+;; Extended thinking: `thinking-config` maps the neutral `:thinking-level`
+;; (or an exact `:thinking-budget N`) to the wire. Models on BUDGET-ONLY-MODELS
+;; get `thinking {type: enabled, budget_tokens}`; every other model, including
+;; unknown and future ids, gets `thinking {type: adaptive}` plus
+;; `output_config {effort}`. Returned blocks are surfaced as canonical
 ;; ThinkingContent and must be echoed back on the next turn (with their
-;; opaque `signature`) — convert-messages preserves them.
+;; opaque `signature`, even when the thinking text is omitted) —
+;; convert-messages preserves them.
 
 (local types (require :fen.core.types))
 (local json (require :fen.util.json))
@@ -301,10 +305,73 @@
                          :input_schema {:type :object}}))
     out))
 
+;; Models that reject adaptive thinking and take only `budget_tokens`. Every
+;; id not listed here gets adaptive thinking.
+(local BUDGET-ONLY-MODELS
+       ["^claude%-3%f[%D]"
+        "^claude%-haiku%-4%-5%f[%D]"
+        "^claude%-sonnet%-4%-5%f[%D]"
+        "^claude%-opus%-4%-5%f[%D]"
+        "^claude%-opus%-4%-1%f[%D]"
+        "^claude%-sonnet%-4%-0%f[%D]"
+        "^claude%-opus%-4%-0%f[%D]"
+        "^claude%-sonnet%-4$"
+        "^claude%-opus%-4$"
+        "^claude%-sonnet%-4%-%d%d%d%d%d%d%d%d"
+        "^claude%-opus%-4%-%d%d%d%d%d%d%d%d"])
+
+;; Adaptive models that do not accept `xhigh` effort.
+(local NO-XHIGH-MODELS ["^claude%-opus%-4%-6%f[%D]"
+                        "^claude%-sonnet%-4%-6%f[%D]"])
+
+(local LEVEL-BUDGETS {:minimal 1024
+                      :low 2048
+                      :medium 4096
+                      :high 8192
+                      :xhigh 16384})
+
+(local LEVEL-EFFORTS {:minimal :low
+                      :low :low
+                      :medium :medium
+                      :high :high
+                      :xhigh :xhigh})
+
+(fn model-matches? [model patterns]
+  (let [id (tostring (or model ""))]
+    (accumulate [hit? false _ pattern (ipairs patterns) &until hit?]
+      (not= nil (string.find id pattern)))))
+
+;; @doc fen.extensions.provider_anthropic.anthropic_messages.thinking-config
+;; kind: function
+;; signature: (thinking-config model options) -> {:thinking table? :output-config table? :budget number?}
+;; summary: Map `:thinking-budget` / `:thinking-level` to Anthropic thinking fields: budget-only models get `budget_tokens` (exact budget wins over the level's bucket); adaptive models get `{type: adaptive}` plus effort (xhigh clamped to high on 4.6) and reject an exact budget. No level and no budget sends nothing.
+;; tags: provider anthropic request thinking
+(fn thinking-config [model options]
+  (let [level (?. options :thinking-level)
+        exact (?. options :thinking-budget)]
+    (if (model-matches? model BUDGET-ONLY-MODELS)
+        (let [budget (or exact (and level (. LEVEL-BUDGETS level)))]
+          (if budget
+              {:thinking {:type :enabled :budget_tokens budget} : budget}
+              {}))
+        exact
+        (error (.. "--thinking-budget is not supported by " (tostring model)
+                   ", which uses adaptive thinking; use --thinking LEVEL"
+                   " (minimal, low, medium, high, xhigh) instead")
+               0)
+        (let [effort (and level (. LEVEL-EFFORTS level))
+              effort (if (and (= effort :xhigh)
+                              (model-matches? model NO-XHIGH-MODELS))
+                         :high
+                         effort)]
+          (if effort
+              {:thinking {:type :adaptive} :output-config {: effort}}
+              {})))))
+
 ;; @doc fen.extensions.provider_anthropic.anthropic_messages.build-body
 ;; kind: function
 ;; signature: (build-body model context max-tokens options) -> table
-;; summary: Build an Anthropic Messages request body with system prompt/cache markers, tools, parallel-tool policy, `options.tool-choice :none` (tool_choice {type: none}), and optional thinking budget. Tool-less requests whose history contains tool blocks get inert stub tools with tool_choice none.
+;; summary: Build an Anthropic Messages request body with system prompt/cache markers, tools, parallel-tool policy, `options.tool-choice :none` (tool_choice {type: none}), and thinking fields from `thinking-config`. Tool-less requests whose history contains tool blocks get inert stub tools with tool_choice none.
 ;; tags: provider anthropic request cache
 (fn build-body [model context max-tokens options]
   (let [;; Prompt-cache markers: opt out via options.no-cache? for tests
@@ -312,7 +379,8 @@
         cache? (not (and options options.no-cache?))
         wire-messages (convert-messages context.messages context.system-prompt)
         raw-max (or max-tokens 16384)
-        budget (and options options.thinking-budget)
+        thinking (thinking-config model options)
+        budget thinking.budget
         effective-max (if (and budget (>= budget raw-max))
                           (+ budget 4096)
                           raw-max)
@@ -343,9 +411,10 @@
           (set body.tool_choice {:type :none}))))
     (when cache?
       (mark-last-message-cache! wire-messages))
-    (when (and options options.thinking-budget)
-      (set body.thinking
-           {:type :enabled :budget_tokens options.thinking-budget}))
+    (when thinking.thinking
+      (set body.thinking thinking.thinking))
+    (when thinking.output-config
+      (set body.output_config thinking.output-config))
     body))
 
 (fn request-headers [api-key version streaming?]
@@ -637,18 +706,26 @@
        otherwise.
      - `?on-event` nil → non-streaming POST. Cooperative when ?yield-fn is
        given, blocking otherwise.
-   Returns a canonical AssistantMessage in every case; on transport or
-   HTTP failure the message has stop-reason :error with error-message set."
-  (streaming.complete {:provider PROVIDER
-                       :model model
-                       :context context
-                       :options options
-                       :on-event ?on-event
-                       :yield-fn ?yield-fn
-                       :build-request-opts build-request-opts
-                       :make-stream-pipeline make-stream-pipeline
-                       :finalize-stream finalize-stream
-                       :response->assistant response->assistant}))
+   Returns a canonical AssistantMessage in every case; on invalid thinking
+   options, transport, or HTTP failure the message has stop-reason :error
+   with error-message set."
+  (let [(ok? err) (pcall thinking-config model options)]
+    (if ok?
+        (streaming.complete {:provider PROVIDER
+                             :model model
+                             :context context
+                             :options options
+                             :on-event ?on-event
+                             :yield-fn ?yield-fn
+                             :build-request-opts build-request-opts
+                             :make-stream-pipeline make-stream-pipeline
+                             :finalize-stream finalize-stream
+                             :response->assistant response->assistant})
+        (let [asst (types.assistant-error API PROVIDER model err)]
+          (when ?on-event
+            (?on-event {:type :start})
+            (?on-event {:type :error :message asst}))
+          asst))))
 
 ;; @doc fen.extensions.provider_anthropic.anthropic_messages.api
 ;; kind: data
@@ -683,5 +760,6 @@
  : finalize-stream-state
  : finalize-stream
  : build-body
+ : thinking-config
  : list-models
  : complete}

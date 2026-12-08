@@ -7,14 +7,11 @@
                   (assert.are.equal :medium (thinking.normalize-level "medium"))
                   (assert.are.equal :xhigh (thinking.normalize-level "XHIGH"))
                   (assert.is_nil (thinking.normalize-level "nope"))))
-            (it "maps Anthropic levels to thinking budgets"
+            (it "leaves the Anthropic mapping to its adapter"
                 (fn []
-                  (let [opts (thinking.level->provider-options :high
-                                                               :anthropic-messages)]
-                    (assert.are.equal 8192 opts.thinking-budget))
-                  (let [opts (thinking.level->provider-options :off
-                                                               :anthropic-messages)]
-                    (assert.is_nil opts.thinking-budget))))
+                  (assert.are.same {:thinking-level :high}
+                                   (thinking.level->provider-options :high
+                                                                     :anthropic-messages))))
             (it "maps OpenAI-compatible levels to reasoning effort"
                 (fn []
                   (let [opts (thinking.level->provider-options :medium

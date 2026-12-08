@@ -1,16 +1,10 @@
-;; Provider-agnostic thinking levels; budgets are coarse buckets, --thinking-budget is the exact-control escape hatch.
+;; Provider-agnostic thinking levels. OpenAI APIs get a reasoning effort here;
+;; every other adapter (Anthropic included) maps the neutral :thinking-level itself.
 
 (local LEVELS [:off :minimal :low :medium :high :xhigh])
 (local LEVEL-SET {})
 (each [_ level (ipairs LEVELS)]
   (tset LEVEL-SET level true))
-
-(local ANTHROPIC-BUDGETS {:off 0
-                          :minimal 1024
-                          :low 2048
-                          :medium 4096
-                          :high 8192
-                          :xhigh 16384})
 
 (local OPENAI-EFFORT {:minimal :minimal
                       :low :low
@@ -37,9 +31,7 @@
       (= api :openai-completions)))
 
 (fn api-options [l provider-api]
-  (if (= provider-api :anthropic-messages)
-      {:thinking-budget (. ANTHROPIC-BUDGETS l)}
-      (openai-api? provider-api)
+  (if (openai-api? provider-api)
       (let [effort (. OPENAI-EFFORT l)]
         (if effort {:reasoning-effort effort} {}))
       {}))
