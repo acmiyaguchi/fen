@@ -1,0 +1,56 @@
+wire lifecycle: 97 of 150 traces replayed (0 spilled; scenarios cancel,deadline,empty,error,external,fatal,long,none), 18 diverge
+FAIL /tmp/tmp.RswPVLYzel/run1_0.itf.json: after step 12 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted | injected 3
+FAIL /tmp/tmp.RswPVLYzel/run1_100.itf.json: at the end
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | turn-complete | dropped [2,3] | exit failed
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2 | dropped [3] | turn-complete | exit failed
+FAIL /tmp/tmp.RswPVLYzel/run1_102.itf.json: at the end
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | turn-complete | dropped [2] | exit timed-out
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | injected 2 | turn-complete | exit timed-out
+FAIL /tmp/tmp.RswPVLYzel/run1_108.itf.json: at the end
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | turn-complete | dropped [2,3] | exit failed
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2 | dropped [3] | turn-complete | exit failed
+FAIL /tmp/tmp.RswPVLYzel/run1_124.itf.json: at the end
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | turn-complete | dropped [2] | exit timed-out
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | injected 2 | turn-complete | exit timed-out
+FAIL /tmp/tmp.RswPVLYzel/run1_19.itf.json: after step 12 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted | injected 3
+FAIL /tmp/tmp.RswPVLYzel/run1_20.itf.json: after step 10 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2
+FAIL /tmp/tmp.RswPVLYzel/run1_29.itf.json: after step 12 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted | injected 3
+FAIL /tmp/tmp.RswPVLYzel/run1_31.itf.json: after step 8 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 rejected
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 rejected | injected 2
+FAIL /tmp/tmp.RswPVLYzel/run1_32.itf.json: after step 8 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2
+FAIL /tmp/tmp.RswPVLYzel/run1_44.itf.json: after step 11 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2 | injected 3
+FAIL /tmp/tmp.RswPVLYzel/run1_49.itf.json: after step 9 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2
+FAIL /tmp/tmp.RswPVLYzel/run1_57.itf.json: after step 10 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | turn-complete | ack 2 accepted | turn-started | ack 3 accepted | injected 3
+FAIL /tmp/tmp.RswPVLYzel/run1_69.itf.json: after step 6 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | injected 2
+FAIL /tmp/tmp.RswPVLYzel/run1_84.itf.json: at the end
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2 | turn-complete | dropped [3] | exit timed-out
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2 | dropped [3] | turn-complete | exit timed-out
+FAIL /tmp/tmp.RswPVLYzel/run1_87.itf.json: after step 7 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | ack 3 accepted | injected 2
+FAIL /tmp/tmp.RswPVLYzel/run1_89.itf.json: after step 11 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | injected 2
+FAIL /tmp/tmp.RswPVLYzel/run1_8.itf.json: after step 9 (childToolCall)
+    model: ready | ack 1 accepted | turn-started | ack 2 accepted
+    code:  ready | ack 1 accepted | turn-started | ack 2 accepted | injected 2
+-

@@ -1,0 +1,190 @@
+diff --git a/spec/wire/lifecycle_test.fnl b/spec/wire/lifecycle_test.fnl
+index 6d4811bb..9f8c4461 100644
+--- a/spec/wire/lifecycle_test.fnl
++++ b/spec/wire/lifecycle_test.fnl
+@@ -22,22 +22,21 @@
+ (local json (require :fen.util.json))
+ (local wire (require :fen.util.wire))
+ (local mock (require :fen.extensions.provider_mock.mock_provider))
+-(local steering (require :fen.extensions.steering.service))
++(local tasks (require :fen.core.tasks))
++(local turn-submit (require :fen.turn_submit))
+ (local rpc (require :fen.extensions.rpc))
+ 
+ (local MAIN (or (os.getenv :SPEC_WIRE_MAIN) :current))
+ (local NS (.. MAIN "::wire::"))
+ (local RUN "run-1")
+ (local MAX-TICKS 5000)
++(local KEEP-DIR (os.getenv :LC_KEEP))
+ (local STEP-TICKS 200)
+ 
+ ;; Model actions the replay cannot reproduce deterministically in one
+-;; process: provider errors and throwing turns, process death (crash, kill,
+-;; death at the result line), and steering injection (the real agent drains
+-;; its queue at its own loop points, which the model abstracts to one
+-;; nondeterministic inject).
+-(local UNSUPPORTED {:childInject true
+-                    :childTurnError true
++;; process: provider errors and throwing turns, and process death (crash,
++;; kill, death at the result line).
++(local UNSUPPORTED {:childTurnError true
+                     :childTurnThrow true
+                     :childCrash true
+                     :envCrashAtResult true
+@@ -196,12 +195,16 @@
+                                      :api-key :test
+                                      :tools [(gate-tool ctl)]
+                                      :on-event (fn [ev] (events.emit ev))
++                                     ;; As the interactive runtime: tagged
++                                     ;; mailbox items.
+                                      :get-steering (fn []
+-                                                     (steering.get-steering))
++                                                     (let [(_ items) (tasks.take! :steering)]
++                                                       items))
+                                      :get-follow-up (fn []
+-                                                      (steering.get-follow-up))
++                                                      (let [(_ items) (tasks.take! :follow-up)]
++                                                        items))
+                                      :provider-options {:mock-script script-fn}})
+-        state {: agent :opts {}}
++        state {: agent :opts {} :mailbox? true}
+         reader (wire.line-reader event-path)
+         receiver (wire.receiver :event)
+         sender (wire.sender :control RUN)
+@@ -218,17 +221,20 @@
+                   (let [f (assert (io.open control-path :a))]
+                     (f:write line "\n")
+                     (f:close)))
++        ;; The interactive runtime's tick (fen.interactive), with the turn
++        ;; resumed only while the replay allows it to run.
+         on-tick (fn []
+-                  (when (and ctl.allow state.turn)
+-                    (let [(ok? value) (coroutine.resume state.turn)]
+-                      (when (or (not ok?)
+-                                (= (coroutine.status state.turn) :dead))
+-                        (if ok? (set state.turn-result value)
+-                            (set state.turn-error value))
+-                        (set state.busy? false)
+-                        (set state.turn nil)
+-                        (set state.cancel-requested? false)
+-                        (turn-lifecycle.emit-complete! state ok? value)))))
++                  (let [idle-at-start? (and (not state.busy?) (not state.turn))]
++                    (when (and ctl.allow state.turn)
++                      (let [(ok? value done?) (tasks.resume-current! state.turn)]
++                        (when done?
++                          (if ok? (set state.turn-result value)
++                              (set state.turn-error value))
++                          (turn-submit.drop! state)
++                          (turn-lifecycle.emit-complete! state ok? value))))
++                    (when (and idle-at-start? (not state.busy?)
++                               (not state.turn))
++                      (turn-submit.start-queued! state agent-mod.step))))
+         mismatch {:msg nil}
+         ticks {:n 0}
+         exited? (fn []
+@@ -242,8 +248,11 @@
+                     (while (and (not (done?)) (not (exited?)) (< n STEP-TICKS))
+                       (set n (+ n 1))
+                       (coroutine.yield))
+-                    (assert (or (done?) (exited?))
+-                            "replay: the child did not reach the model's step"))
++                    (when (not (or (done?) (exited?)))
++                      (set mismatch.msg
++                           (.. "step " mismatch.step
++                               ": the child did not reach the model's step\n    code:  "
++                               (table.concat (real-events seen) " | ")))))
+         turn-ended? (fn [k]
+                       (fn []
+                         (pump!)
+@@ -254,6 +263,7 @@
+                  (var prev nil)
+                  (var started? false)
+                  (each [i st (ipairs states) &until mismatch.msg]
++                   (set mismatch.step (.. i " (" (sv st :lastAction) ")"))
+                    (let [action (sv st :lastAction)
+                          c (sv st :c)
+                          p (sv st :p)]
+@@ -295,6 +305,34 @@
+                                                                 (run-until (turn-ended? k))
+                                                                 (set ctl.allow
+                                                                      false))
++                       ;; The real agent drains steering at the top of its loop: let
++                       ;; it finish what it is doing with a tool call, so it
++                       ;; comes back to the loop top, takes the queue head,
++                       ;; and stops at the next model call's yield.
++                       :childInject (let [k (+ 1
++                                               (accumulate [m 0 _ ev (ipairs seen)]
++                                                 (if (= ev.type
++                                                        :steering-injected)
++                                                     (+ m 1)
++                                                     m)))]
++                                      (set ctl.tool-ids (+ ctl.tool-ids 1))
++                                      (set ctl.decision
++                                           {:tool-call {:id (.. "g"
++                                                                ctl.tool-ids)
++                                                        :name :gate}})
++                                      ;; a tool already running ends, and so does the
++                                      ;; next one, so the agent reaches a loop top
++                                      (set ctl.released (+ ctl.started 1))
++                                      (set ctl.allow true)
++                                      (run-until (fn []
++                                                   (pump!)
++                                                   (>= (accumulate [m 0 _ ev (ipairs seen)]
++                                                         (if (= ev.type
++                                                                :steering-injected)
++                                                             (+ m 1)
++                                                             m))
++                                                       k)))
++                                      (set ctl.allow false))
+                        :childDeadline (do
+                                         (set state.wire-channel.deadline 0)
+                                         (coroutine.yield))
+@@ -302,7 +340,7 @@
+                                      (append! (fatal-line))
+                                      (coroutine.yield))
+                        _ nil)
+-                     (when started?
++                     (when (and started? (not mismatch.msg))
+                        (pump!)
+                        (let [want (model-events c)
+                              got (real-events seen)]
+@@ -330,8 +368,9 @@
+                              (when (and (= (coroutine.status co) :dead)
+                                         (not state.wire-channel.exited?))
+                                (set state.wire-channel.exited? true)))}}]
+-    (steering.clear-queues!)
++    (tasks.reset!)
+     (local code (rpc.run ctx))
++    (turn-submit.drop! state)
+     (pump!)
+     (wire.close-reader! reader)
+     (os.remove control-path)
+@@ -362,12 +401,8 @@
+                 (final-text-mismatch last-c seen)))))))
+ 
+ (fn supported? [states]
+-  (let [last-c (sv (. states (length states)) :c)]
+-    (and (accumulate [ok true _ st (ipairs states)]
+-           (and ok (not (. UNSUPPORTED (sv st :lastAction)))))
+-         ;; a steer queued mid-turn is injected at the agent's own loop
+-         ;; points; only traces whose steers start turns are replayed
+-         (= 0 (length (set-items last-c.accepted))))))
++  (accumulate [ok true _ st (ipairs states)]
++    (and ok (not (. UNSUPPORTED (sv st :lastAction))))))
+ 
+ (describe (.. "wire lifecycle replay (" MAIN ") #slow #spec")
+           (fn []
+@@ -394,6 +429,7 @@
+                             (set spilled (+ spilled 1)))
+                           (let [msg (replay states)]
+                             (when msg
++                              (when KEEP-DIR (os.execute (.. "cp " file " " KEEP-DIR "/")))
+                               (table.insert failures (.. file ": " msg)))))))
+                     (let [names (icollect [k _ (pairs scenarios)] k)]
+                       (table.sort names)
+@@ -404,4 +440,5 @@
+                     ;; About a third of `current` traces are supported.
+                     (assert.is_true (>= replayed (// (length files) 6))
+                                     (.. "only " replayed " traces replayable"))
++                    (each [_ f (ipairs failures)] (print (.. "FAIL " f)))
+                     (assert.are.same [] [(. failures 1)]))))))
