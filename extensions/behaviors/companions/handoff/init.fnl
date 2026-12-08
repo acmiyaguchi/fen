@@ -6,6 +6,7 @@
 
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))
+(local image (require :fen.util.image))
 (local steering (require :fen.extensions.steering.service))
 (local tasks (require :fen.core.tasks))
 
@@ -64,17 +65,6 @@
                     :model state.agent.model
                     :thinking-status state.agent.thinking-status}}))
 
-(fn content-text [content]
-  (if (= (type content) :string)
-      content
-      (= (type content) :table)
-      (let [parts []]
-        (each [_ block (ipairs content)]
-          (when (and (= (?. block :type) :text) block.text)
-            (table.insert parts block.text)))
-        (table.concat parts ""))
-      ""))
-
 (fn summarize-for-handoff [agent direction ?yield!]
   (let [msgs []]
     (each [_ m (ipairs (or agent.messages []))]
@@ -109,7 +99,7 @@
     ;; after the first assistant reply in the new session.
     (when (and state.session-backend state.session)
       (state.session-backend.append state.session msg))
-    (api.emit {:type :user :text (content-text msg.content)})
+    (api.emit {:type :user :text (image.content-text msg.content)})
     (api.emit {:type :assistant-text
                :text (.. "✓ Handoff complete. Started a new session seeded with:\n\n"
                          summary)})))

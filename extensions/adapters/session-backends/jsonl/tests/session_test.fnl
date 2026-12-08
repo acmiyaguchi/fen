@@ -67,6 +67,28 @@
                       (assert.are.equal session-mod.VERSION header.version)
                       (assert.are.equal "/some/cwd" header.cwd)
                       (assert.are.equal s.id header.id)))))
+            (it "round-trips image blocks in user and tool-result messages"
+                (fn []
+                  (let [images (require :fen.testing.images)
+                        img (types.image-block "image/png" images.PNG-BASE64)
+                        user (types.user-message [(types.text-block "look @a.png")
+                                                  img])
+                        call (types.assistant-message {:content [(types.tool-call-block "c1"
+                                                                                        :read
+                                                                                        {:path "a.png"})]
+                                                       :stop-reason :tool-use})
+                        result (types.tool-result-message {:tool-call-id "c1"
+                                                           :tool-name :read
+                                                           :content [(types.text-block "Read image a.png")
+                                                                     img]})
+                        s (session-mod.open "/img")]
+                    (each [_ m (ipairs [user call result])]
+                      (session-mod.append s m))
+                    (session-mod.close s)
+                    (let [loaded (session-mod.load s.path)]
+                      (assert.are.equal 3 (length loaded))
+                      (assert.are.same user.content (. loaded 1 :content))
+                      (assert.are.same result.content (. loaded 3 :content))))))
             (it "durably creates and exactly resolves a header-only session"
                 (fn []
                   (let [s (session-mod.create "/machine")]

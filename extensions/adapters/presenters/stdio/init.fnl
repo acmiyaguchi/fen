@@ -1,6 +1,7 @@
 ;; Line-mode stdin/stdout presenter: no termbox2, no cursor addressing, no redraw loop.
 
 (local safe-json (. (require :fen.util.tokens) :safe-json))
+(local image (require :fen.util.image))
 
 (local M {})
 
@@ -57,10 +58,10 @@
       content
       (let [parts []]
         (each [_ block (ipairs content)]
-          (if (= block.type :text)
-              (table.insert parts (or block.text ""))
-              (= block.type :thinking)
-              (table.insert parts (or block.thinking ""))
+          (if (= block.type :text) (table.insert parts (or block.text ""))
+              (= block.type :thinking) (table.insert parts
+                                                     (or block.thinking ""))
+              (= block.type :image) (table.insert parts (image.label block))
               (table.insert parts (safe-json block))))
         (table.concat parts "\n"))))
 

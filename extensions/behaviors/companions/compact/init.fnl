@@ -17,6 +17,7 @@
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))
 (local tokens (require :fen.util.tokens))
+(local image (require :fen.util.image))
 (local tasks (require :fen.core.tasks))
 (local decide-compaction (require :fen.extensions.decide.compaction))
 (local ext-state (require :fen.core.extensions.state))
@@ -93,7 +94,9 @@
           (when (= block.type :thinking)
             (table.insert parts (or block.thinking "")))
           (when (= block.type :tool-call)
-            (table.insert parts (.. "[tool-call " (tostring block.name) "]"))))
+            (table.insert parts (.. "[tool-call " (tostring block.name) "]")))
+          (when (= block.type :image)
+            (table.insert parts (image.label block))))
         (table.concat parts "\n"))
       ""))
 

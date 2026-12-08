@@ -10,6 +10,7 @@
 (local types (require :fen.core.types))
 (local json (require :fen.util.json))
 (local text (require :fen.util.text))
+(local image (require :fen.util.image))
 
 (local M {})
 
@@ -41,7 +42,7 @@
                    :false "Work is mid-flight: an edit awaits validation, a failing check is being iterated, or the assistant announced an immediate next step."}})
 
 (fn content-text [content]
-  "Message text as the summarizer sees it: text, thinking, and tool-call names."
+  "Message text as the summarizer sees it: text, thinking, tool-call names, and image labels."
   (if (= (type content) :string)
       content
       (= (type content) :table)
@@ -52,7 +53,9 @@
           (when (= block.type :thinking)
             (table.insert parts (or block.thinking "")))
           (when (= block.type :tool-call)
-            (table.insert parts (.. "[tool-call " (tostring block.name) "]"))))
+            (table.insert parts (.. "[tool-call " (tostring block.name) "]")))
+          (when (= block.type :image)
+            (table.insert parts (image.label block))))
         (table.concat parts "\n"))
       ""))
 

@@ -2,6 +2,7 @@
 
 (local state (require :fen.extensions.web.state))
 (local json (require :fen.util.json))
+(local image (require :fen.util.image))
 
 (local M {})
 
@@ -27,8 +28,10 @@
       (let [parts []]
         (each [_ item (ipairs content)]
           (if (= (type item) :string) (table.insert parts item)
-              (and (= (type item) :table) item.text) (table.insert parts
-                                                                   (tostring item.text))))
+              (and (= (type item) :table) item.text)
+              (table.insert parts (tostring item.text))
+              (and (= (type item) :table) (= item.type :image))
+              (table.insert parts (image.label item))))
         (table.concat parts "\n")) (tostring (or content ""))))
 
 (fn copy-event [ev]

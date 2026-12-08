@@ -196,6 +196,27 @@
 
 (describe "fen.util.wire display normalization"
           (fn []
+            (it "labels tool-result images instead of carrying base64"
+                (fn []
+                  (let [images (require :fen.testing.images)
+                        result {:content [{:type :text
+                                           :text "Read image a.png"}
+                                          {:type :image
+                                           :mime-type "image/png"
+                                           :data images.PNG-BASE64}]
+                                :is-error? false}
+                        ev (wire.normalize {:type :tool-result
+                                            :name :read
+                                            :id "c1"
+                                            : result})]
+                    (assert.are.same [{:type :text :text "Read image a.png"}
+                                      {:type :text
+                                       :text "[image: image/png 69 B]"}]
+                                     ev.result.content)
+                    (assert.is_nil (string.find (json.encode ev)
+                                                images.PNG-BASE64 1 true))
+                    ;; The bus event itself is untouched.
+                    (assert.are.equal :image (. result.content 2 :type)))))
             (it "copies run metadata onto normalized events"
                 (fn []
                   (let [ev (wire.normalize {:type :user :text "hi"}

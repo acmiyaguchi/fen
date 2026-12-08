@@ -185,6 +185,34 @@
                       (assert.are.equal 2 done.messages-kept)
                       (assert.are.equal "focus files" done.guidance)
                       (assert.are.equal :manual done.trigger)))))
+            (it "labels images in the summarized prefix and keeps image blocks in the retained suffix"
+                (fn []
+                  (let [images (require :fen.testing.images)
+                        img (types.image-block "image/png" images.PNG-BASE64)
+                        prompt {:text nil}
+                        seen (fresh (fn [_agent messages]
+                                      (set prompt.text
+                                           (. messages (length messages)
+                                              :content))
+                                      (make-assistant "summary text")))
+                        state (make-state)
+                        old (. state.agent.messages 1)
+                        recent (. state.agent.messages 3)]
+                    (set old.content [(types.text-block (large-text)) img])
+                    (set recent.content [(types.text-block "recent user") img])
+                    (command-registry.dispatch "/compact" state)
+                    (while (not= :dead (coroutine.status state.turn))
+                      (let [(ok? err) (coroutine.resume state.turn)]
+                        (assert.is_true ok? err)))
+                    (let [p (if (= (type prompt.text) :string) prompt.text
+                                (. prompt.text 1 :text))]
+                      (assert.is_not_nil (string.find p
+                                                      "[image: image/png 69 B]"
+                                                      1 true))
+                      (assert.is_nil (string.find p images.PNG-BASE64 1 true)))
+                    (assert.are.same [(types.text-block "recent user") img]
+                                     (. state.agent.messages 2 :content))
+                    (assert.is_not_nil (last-event seen :compaction-summary)))))
             (it "registers an agent-callable compact tool that persists compaction"
                 (fn []
                   (let [seen (fresh (fn [_agent

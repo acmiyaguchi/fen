@@ -5,6 +5,7 @@
 ;; path so scripts and muscle memory still work.
 
 (local path-util (require :fen.util.path))
+(local image (require :fen.util.image))
 (local tasks (require :fen.core.tasks))
 (local types (require :fen.core.types))
 (local steering (require :fen.extensions.steering.service))
@@ -62,17 +63,6 @@
   (steering.clear-queues!)
   (when state.update-queue-status (state.update-queue-status)))
 
-(fn content-text [content]
-  (if (= (type content) :string)
-      content
-      (= (type content) :table)
-      (let [parts []]
-        (each [_ block (ipairs content)]
-          (when (and (= (?. block :type) :text) block.text)
-            (table.insert parts block.text)))
-        (table.concat parts ""))
-      ""))
-
 (fn replay-assistant-message! [api msg]
   (var last-visible nil)
   (each [i block (ipairs (or msg.content []))]
@@ -100,7 +90,7 @@
 (fn replay-history! [api msgs]
   (each [_ msg (ipairs (or msgs []))]
     (if (= msg.role :user)
-        (api.emit {:type :user :text (content-text msg.content)})
+        (api.emit {:type :user :text (image.content-text msg.content)})
         (= msg.role :assistant)
         (replay-assistant-message! api msg)
         (= msg.role :tool-result)

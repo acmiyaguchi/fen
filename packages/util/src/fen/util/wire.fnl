@@ -13,6 +13,7 @@
 (local json (require :fen.util.json))
 (local json-schema (require :fen.util.json_schema))
 (local text (require :fen.util.text))
+(local image (require :fen.util.image))
 
 (local M {})
 
@@ -104,6 +105,24 @@
   (when (not (absent? value))
     (tset out key (bounded-copy value budget 0))))
 
+(fn labeled-result [result]
+  "RESULT with each image block in its content replaced by a text label, so a
+   wire event never carries base64."
+  (let [content (?. result :content)]
+    (var image? false)
+    (when (= (type content) :table)
+      (each [_ b (ipairs content)]
+        (when (= (?. b :type) :image) (set image? true))))
+    (if (not image?)
+        result
+        (let [out {}]
+          (each [k v (pairs result)] (tset out k v))
+          (set out.content (icollect [_ b (ipairs content)]
+                             (if (= (?. b :type) :image)
+                                 {:type :text :text (image.label b)}
+                                 b)))
+          out))))
+
 (fn keep-text! [out key value budget]
   (keep-payload! out key (opt-str value) budget))
 
@@ -134,9 +153,9 @@
           (set out.duration-seconds (opt-num ev.duration-seconds))
           (set out.is-error?
                (not (not (or ev.is-error? (?. ev :result :is-error?)))))
-          (keep-payload! out :result ev.result budget)
-          (set out.summary
-               (summarize (or (?. ev :result :content) (?. ev :result)))))
+          (let [result (labeled-result ev.result)]
+            (keep-payload! out :result result budget)
+            (set out.summary (summarize (or (?. result :content) result)))))
         (or (= typ :assistant-text) (= typ :assistant-thinking))
         (do
           (set out.final? (not (not ev.final?)))
