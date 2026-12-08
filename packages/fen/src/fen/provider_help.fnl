@@ -40,7 +40,7 @@
         :anthropic {:title "Anthropic API key"
                     :summary "Anthropic Messages provider."
                     :requires ["ANTHROPIC_API_KEY"]
-                    :models ["default: claude-haiku-4-5"]
+                    :models ["default: claude-haiku-5-5"]
                     :setup ["export ANTHROPIC_API_KEY=sk-ant-..."
                             "fen --provider anthropic"]
                     :notes ["Use `--thinking LEVEL` or `/thinking LEVEL` for extended thinking controls."]}

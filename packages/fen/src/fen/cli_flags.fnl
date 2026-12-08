@@ -37,7 +37,7 @@
                 :top-all ["Model id (default: saved setting when present;"
                           "otherwise gpt-5.4-nano for openai and"
                           "openai-responses, gpt-5.5 for openai-codex,"
-                          "claude-haiku-4-5 for anthropic, the first curated"
+                          "claude-haiku-5-5 for anthropic, the first curated"
                           "model for openrouter, fugu-ultra for sakana; or"
                           "the first model declared for a custom provider)."
                           "Accepts PROVIDER/MODEL canonical ids and"
