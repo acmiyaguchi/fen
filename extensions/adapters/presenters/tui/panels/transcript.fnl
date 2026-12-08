@@ -3,6 +3,7 @@
 
 (local state (require :fen.extensions.tui.state))
 (local json (require :fen.util.json))
+(local image (require :fen.util.image))
 (local tokens (require :fen.util.tokens))
 (local md (require :fen.extensions.tui.markdown))
 (local tb (require :termbox2))
@@ -55,12 +56,9 @@
         (if ok? s "{}"))))
 
 (fn M.content->text [content]
-  "Concatenate text blocks of an AgentToolResult content list."
-  (if (= content nil) "" (let [parts []]
-                           (each [_ b (ipairs content)]
-                             (when (= b.type :text)
-                               (table.insert parts (or b.text ""))))
-                           (table.concat parts ""))))
+  "Concatenate text blocks of an AgentToolResult content list, plus one
+   `[image: ...]` label line per image block."
+  (if (= content nil) "" (image.content-text content)))
 
 ;; @doc fen.extensions.tui.panels.transcript.truncate
 ;; kind: function

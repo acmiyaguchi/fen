@@ -119,6 +119,7 @@ Input history is local to the TUI session.
 Up and Down move through wrapped input rows first, then fall back to history at the top or bottom of the current input.
 Alt-P and Alt-N provide unconditional history navigation for terminals where arrow modifiers are unreliable.
 
+A one-line paste that names an existing image file (plain, quoted, shell-escaped, or a `file://` URI, as terminals deliver dropped files) inserts an `@{path}` image reference instead; see [Image input](providers.md#image-input).
 Large pastes are compacted into markers instead of flooding the editor.
 The marker expands back to the original paste text on submit.
 This keeps the TUI responsive on slow terminals while preserving the user's content.

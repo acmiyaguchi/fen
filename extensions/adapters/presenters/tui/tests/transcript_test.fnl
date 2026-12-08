@@ -299,6 +299,22 @@
                                                                         80)))
                     (assert.are.equal 12 result.body-bytes)
                     (assert.are.equal 2 result.body-lines))))
+            (it "labels tool-result images instead of dropping them"
+                (fn []
+                  (let [images (require :fen.testing.images)]
+                    (ingest.append-event {:type :tool-call
+                                          :id "call-1"
+                                          :name "read"
+                                          :arguments {:path "a.png"}})
+                    (ingest.append-event {:type :tool-result
+                                          :id "call-1"
+                                          :result {:content [{:type :text
+                                                              :text "Read image a.png (image/png, 69 B)"}
+                                                             {:type :image
+                                                              :mime-type "image/png"
+                                                              :data images.PNG-BASE64}]}})
+                    (assert.are.equal "Read image a.png (image/png, 69 B)\n[image: image/png 69 B]"
+                                      (. state.transcript 2 :body-pretty)))))
             (it "includes error and duration metadata in collapsed tool-result summaries"
                 (fn []
                   (ingest.append-event {:type :tool-call

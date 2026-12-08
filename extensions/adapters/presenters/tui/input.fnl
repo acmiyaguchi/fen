@@ -11,6 +11,7 @@
 (local workspaces (require :fen.extensions.tui.workspaces))
 (local side-chat (require :fen.extensions.tui.side_chat))
 (local clipboard (require :fen.extensions.tui.clipboard))
+(local image (require :fen.util.image))
 
 (local M {})
 
@@ -314,12 +315,39 @@
       (set out (out:gsub (marker-pattern p.marker) (fn [] p.text)))))
   out)
 
+(fn percent-decode [s]
+  (pick-values 1 (s:gsub "%%(%x%x)" (fn [hex] (string.char (tonumber hex 16))))))
+
+(fn unwrap-pasted-path [text]
+  "A dropped or pasted file path as the terminal delivered it: a file://
+   URI (percent-encoded), a quoted path, or a shell-escaped path. Returns
+   the plain path, or nil when TEXT is not one line."
+  (let [s (string.match text "^%s*(.-)%s*$")]
+    (when (and (not= s "") (not (string.find s "\n" 1 true)))
+      (if (= (string.sub s 1 7) "file://")
+          (percent-decode (string.gsub (string.sub s 8) "^localhost/" "/"))
+          (string.match s "^'(.*)'$")
+          (string.match s "^'(.*)'$")
+          (string.match s "^\"(.*)\"$")
+          (string.match s "^\"(.*)\"$")
+          (pick-values 1 (string.gsub s "\\(.)" "%1"))))))
+
+(fn paste-image-ref [text]
+  "`@{<path>} ` when a one-line paste names an existing image file, else nil."
+  (let [raw (unwrap-pasted-path text)
+        p (when raw (image.resolve-path raw nil))]
+    (when (and p (image.probe p))
+      (.. "@{" p "} "))))
+
 (fn handle-paste [text]
   (let [clean (filter-paste (normalize-paste (or text "")))
         lines (paste-line-count clean)
-        chars (length clean)]
+        chars (length clean)
+        image-ref (when (> chars 0) (paste-image-ref clean))]
     (when (> chars 0)
-      (if (or (> lines LARGE-PASTE-LINES) (> chars LARGE-PASTE-CHARS))
+      (if image-ref
+          (insert-text image-ref)
+          (or (> lines LARGE-PASTE-LINES) (> chars LARGE-PASTE-CHARS))
           (do
             (set state.paste-counter (+ (or state.paste-counter 0) 1))
             (let [id state.paste-counter
@@ -329,6 +357,13 @@
               (tset state.pastes id {:marker marker :text clean})
               (insert-text marker)))
           (insert-text clean)))))
+
+;; @doc fen.extensions.tui.input.handle-paste
+;; kind: function
+;; signature: (handle-paste text) -> nil
+;; summary: Insert bracketed-paste text into the draft: a one-line paste naming an existing image file (plain, quoted, shell-escaped, or a file:// URI) becomes `@{<path>} `; a large paste becomes a `[paste #n ...]` marker; anything else is inserted as is.
+;; tags: tui input paste images
+(set M.handle-paste handle-paste)
 
 (fn delete-back []
   (when (> state.input-cursor 0)
