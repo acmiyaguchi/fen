@@ -219,6 +219,28 @@ from wire shape at the boundary and absorbs these differences:
   provider's `parse-response` JSON-decodes the wire arguments before building the
   canonical `:tool-call` block, so a tool's `execute` receives a ready-to-use Lua
   table.
+- **Images.** Canonical image blocks (see [Image input](#image-input)) become Anthropic `{type:"image", source:{type:"base64", media_type, data}}` blocks, in user messages and natively inside `tool_result.content`.
+  OpenAI Chat Completions (and OpenRouter) send user images as `image_url` parts with a `data:` URL; the `tool` role is text-only, so a tool result keeps an `[image: ...]` label and the images follow in one synthetic user message after the last tool reply of that group.
+  OpenAI Responses (including Codex and Sakana) sends `input_image` parts with a `data:` URL, in user messages and as an array `function_call_output.output`.
+
+## Image input
+
+The model can see local PNG, JPEG, GIF, and WebP images; the file's magic bytes decide, not its name.
+Two entry points produce the same canonical image block (base64 inline in the message, so a resumed session keeps the image even if the file is gone):
+
+- **`@path` in a prompt.** A `@path` or `@{path with spaces}` reference that resolves to an existing image file (`~` expanded, relative paths against the session cwd) attaches the image after the prompt text, which keeps the reference as typed.
+  Anything else, such as `@user` in prose or a missing file, stays literal.
+  Expansion happens where a line becomes a user message, so it works for idle prompts, steering, `>` follow-ups, and every presenter.
+  In the TUI, dropping or pasting an image file path inserts the `@{path}` reference.
+- **`read` on an image file** returns the image (see [tools.md](tools.md)).
+
+One image may be at most 3.75 MB raw, so its base64 stays under Anthropic's 5 MB per-image limit.
+`read` reports a bigger image as a tool error; a too-big `@path` reference stays literal and a note naming the cap is appended to the prompt and shown to the user.
+Downscale such images first, for example with `bash`.
+Transcripts, compaction summaries, and wire events show an `[image: image/png 412 KB]` label instead of the data.
+
+There is no model capability check.
+A text-only model rejects a request that carries an image, and keeps rejecting later requests because the image stays in history: switch to a vision-capable model with `/model` to continue the conversation.
 
 ## HTTP transport and TLS trust
 

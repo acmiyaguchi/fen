@@ -42,8 +42,8 @@
 
 ;; @doc fen.core.agent.make-agent
 ;; kind: function
-;; signature: (make-agent {:provider-name :model :system :tools :api-key :on-event :max-tokens :convert-to-llm :provider-options}) -> Agent
-;; summary: Construct an Agent record with empty messages, ready for repeated step calls. :api-key and :max-tokens are auto-injected into provider-options. :convert-to-llm projects custom AgentMessages onto canonical Messages before each provider call.
+;; signature: (make-agent {:provider-name :model :system :tools :api-key :on-event :max-tokens :convert-to-llm :user-content :provider-options}) -> Agent
+;; summary: Construct an Agent record with empty messages, ready for repeated step calls. :api-key and :max-tokens are auto-injected into provider-options. :convert-to-llm projects custom AgentMessages onto canonical Messages before each provider call. :user-content `(fn [line ?yield-fn] content)` turns each user line (the step's prompt, injected steering and follow-up lines) into UserMessage content, a string or [TextContent|ImageContent]; the default keeps the line as is. Hosts use it to attach images; core does no filesystem I/O.
 ;; tags: agent loop
 (fn make-agent [opts]
   (let [provider-name (or (. opts :provider-name) (. opts :provider-api))
@@ -54,6 +54,7 @@
         on-event (. opts :on-event)
         max-tokens (. opts :max-tokens)
         convert-to-llm (. opts :convert-to-llm)
+        user-content (. opts :user-content)
         provider-options (. opts :provider-options)
         get-steering (. opts :get-steering)
         get-follow-up (. opts :get-follow-up)
@@ -74,6 +75,8 @@
      :on-event (or on-event (fn [_] nil))
      ;; Seam for custom AgentMessage projections; default identity.
      :convert-to-llm (or convert-to-llm (fn [msgs] msgs))
+     ;; Seam for host-built user content (image references); default keeps the line.
+     :user-content (or user-content (fn [line] line))
      ;; Queue callbacks return raw user lines; wrapped as UserMessages at safe injection boundaries.
      :get-steering (or get-steering (fn [] []))
      :get-follow-up (or get-follow-up (fn [] []))
@@ -150,6 +153,23 @@
      :messages (agent.convert-to-llm msgs)
      :tools (tools-mod.descriptors (visible-tools agent))}))
 
+(fn user-message [agent line]
+  "Build the UserMessage for one raw user line through the agent's
+   :user-content hook. In cooperative mode the hook may yield (large image
+   encoding); a plain yield, so a cancel is seen at the loop's next checked
+   yield rather than losing a line that has already left its queue. A
+   hook that raises keeps the line as typed, so it is never lost."
+  (types.user-message (if (= (type line) :string)
+                          (let [(ok? content) (pcall agent.user-content line
+                                                     (when (in-coroutine?)
+                                                       coroutine.yield))]
+                            (if ok? content
+                                (do
+                                  (log.warn (.. "agent: user-content hook failed: "
+                                                (tostring content)))
+                                  line)))
+                          line)))
+
 (fn inject-user-lines! [agent lines event-type]
   "Append queued raw user lines as canonical messages and emit an event for
    the live UI. A line is a string or a mailbox item {:text :tag}; the tag
@@ -160,7 +180,7 @@
     (let [line (if (= (type entry) :table) entry.text entry)
           tag (when (= (type entry) :table) entry.tag)]
       (when (and line (not= line ""))
-        (append-message! agent (types.user-message line))
+        (append-message! agent (user-message agent line))
         (emit agent {:type event-type :text line : tag})
         (set n (+ n 1)))))
   n)
@@ -780,7 +800,7 @@
         coop? (in-coroutine?)
         yield! (when coop? (make-yield ?cancel-fn))]
     (set agent.emitted-tool-calls {})
-    (append-message! agent (types.user-message user-msg))
+    (append-message! agent (user-message agent user-msg))
     (let [(ok? result status err) (xpcall #(step-loop agent yield! tool-choice)
                                           #(if (= $1 CANCEL-MARKER)
                                                $1

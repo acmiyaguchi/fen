@@ -58,6 +58,21 @@
         (when (. known (tostring name))
           (tset active-tool-names (tostring name) true))))))
 
+;; @doc fen.interactive.user-content
+;; kind: function
+;; signature: (user-content line ?yield-fn) -> string|[TextContent|ImageContent]
+;; summary: The host's agent :user-content hook: expands `@path` image references (fen.prompt_images.expand) against the session cwd and shows any oversize note as an :info event.
+;; tags: runtime agent images
+(fn M.user-content [line ?yield-fn]
+  "Resolved at call time so /reload picks up an edited expander."
+  (let [prompt-images (require :fen.prompt_images)
+        (content notes) (prompt-images.expand line
+                                              {:cwd #(session-lifecycle.cwd)
+                                               :yield-fn ?yield-fn})]
+    (each [_ note (ipairs notes)]
+      (events.emit {:type :info :text note}))
+    content))
+
 (fn M.make-agent-from-opts [resolve-provider-config opts on-event extra]
   "Resolve the provider config (re-reads models.json each call so /reload
    picks up edits), then construct an Agent. The api-key, base-url, and
@@ -101,6 +116,7 @@
                 :active-tool-names active-tool-names
                 : provider-options
                 :thinking-status (thinking-status provider-options)
+                :user-content M.user-content
                 : on-event}]
       (each [k v (pairs (or extra {}))]
         (tset spec k v))

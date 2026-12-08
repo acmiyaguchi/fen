@@ -45,9 +45,9 @@ digraph fen_subsystems {
   "extension.todo" [fillcolor="lightyellow", label="extension: todo\n2 modules", style="filled"];
   "extension.tui" [fillcolor="lightyellow", label="extension: tui\n20 modules", style="filled"];
   "extension.web" [fillcolor="lightyellow", label="extension: web\n6 modules", style="filled"];
-  "other" [fillcolor="white", label="other\n29 modules", style="filled"];
-  "testing" [fillcolor="white", label="testing\n7 modules", style="filled"];
-  "util" [fillcolor="white", label="util\n47 modules", style="filled"];
+  "other" [fillcolor="white", label="other\n30 modules", style="filled"];
+  "testing" [fillcolor="white", label="testing\n8 modules", style="filled"];
+  "util" [fillcolor="white", label="util\n48 modules", style="filled"];
   "util.http" [fillcolor="white", label="util.http\n3 modules", style="filled"];
   "cli" -> "core";
   "cli" -> "core.extensions";
