@@ -78,7 +78,7 @@
                 (fn []
                   (tset store (settings.config-path)
                         "{\"theme\":\"dark\",\"defaultProvider\":\"openai\"}")
-                  (settings.set-defaults! :anthropic :claude-sonnet-4-6)
+                  (settings.set-defaults! :anthropic :claude-sonnet-5-5)
                   (let [raw (. store (settings.config-path))]
                     (assert.is_truthy (string.find raw "\"theme\":\"dark\"" 1
                                                    true)))

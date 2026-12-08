@@ -186,7 +186,7 @@
 
             (fn sample-models []
               [{:provider :openai :id :gpt-5.5}
-               {:provider :anthropic :id :claude-sonnet-4-6}
+               {:provider :anthropic :id :claude-sonnet-5-5}
                {:provider :ollama :id "llama3.1:8b"}
                {:provider :local :id "llama3.1:8b"}])
 
@@ -263,7 +263,7 @@
                     (assert.are.equal :anthropic result.model.provider))))
             (it "resolves a unique fuzzy model query for command-mode switching"
                 (fn []
-                  (let [result (models-mod.resolve-model "snt46"
+                  (let [result (models-mod.resolve-model "snt55"
                                                          (sample-models))]
                     (assert.are.equal :ok result.status)
                     (assert.are.equal :anthropic result.model.provider))))
@@ -395,14 +395,14 @@
                             (register.register :provider
                                                {:name :anthropic
                                                 :api :anthropic-messages
-                                                :default-model :claude-sonnet-4-6
+                                                :default-model :claude-sonnet-5-5
                                                 :api-key-var :ANTHROPIC_API_KEY
                                                 :complete (fn [])}
                                                :provider_anthropic)
                             (let [available (models-mod.available-models {})
                                   result (models-mod.resolve-model "openai/gpt-5.4-nano"
                                                                    available)
-                                  anthropic (models-mod.resolve-model "anthropic/claude-sonnet-4-6"
+                                  anthropic (models-mod.resolve-model "anthropic/claude-sonnet-5-5"
                                                                       available)]
                               (assert.are.equal :ok result.status)
                               (assert.is_true result.model.builtin?)

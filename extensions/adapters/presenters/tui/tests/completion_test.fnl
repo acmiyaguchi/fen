@@ -182,13 +182,13 @@
                                   {:name :pickmodel
                                    :handler (fn [])
                                    :complete (fn [_arg _ctx]
-                                               [{:label "anthropic/claude-haiku-4-5"}
-                                                {:label "anthropic/claude-sonnet-4-6"}
+                                               [{:label "anthropic/claude-haiku-5-5"}
+                                                {:label "anthropic/claude-sonnet-5-5"}
                                                 {:label "openai/gpt-5.5"}])})
                     (set-buf! "/pickmodel snt")
                     (completion.refresh! {})
                     (assert.is_true (completion.active?))
-                    (assert.are.same ["anthropic/claude-sonnet-4-6"]
+                    (assert.are.same ["anthropic/claude-sonnet-5-5"]
                                      (icollect [_ it (ipairs state.completion.items)]
                                        it.label))
                     (command-registry.unregister-by-owner :completion-fuzzy-test))))
@@ -321,13 +321,13 @@
                                   {:name :pickmodel
                                    :handler (fn [])
                                    :complete (fn [_arg _ctx]
-                                               [{:label "anthropic/claude-haiku-4-5"}
-                                                {:label "anthropic/claude-sonnet-4-6"}
+                                               [{:label "anthropic/claude-haiku-5-5"}
+                                                {:label "anthropic/claude-sonnet-5-5"}
                                                 {:label "openai/gpt-5.5"}])})
                     (set-buf! "/pickmodel snt")
                     (completion.refresh! {})
                     (assert.is_true (completion.active?))
-                    (assert.are.same ["anthropic/claude-sonnet-4-6"]
+                    (assert.are.same ["anthropic/claude-sonnet-5-5"]
                                      (icollect [_ it (ipairs state.completion.items)]
                                        it.label))
                     ;; First Enter accepts the completion; the next Enter must submit, not reopen completion.
@@ -336,7 +336,7 @@
                                       nil
                                       (fn []
                                         false))
-                    (assert.are.equal "/pickmodel anthropic/claude-sonnet-4-6 "
+                    (assert.are.equal "/pickmodel anthropic/claude-sonnet-5-5 "
                                       state.input-buf)
                     (assert.are.same [] submitted)
                     (assert.is_false (completion.active?))
@@ -345,7 +345,7 @@
                                       nil
                                       (fn []
                                         false))
-                    (assert.are.same ["/pickmodel anthropic/claude-sonnet-4-6 "]
+                    (assert.are.same ["/pickmodel anthropic/claude-sonnet-5-5 "]
                                      submitted)
                     (assert.are.equal "" state.input-buf)
                     (assert.is_false (completion.active?))

@@ -136,12 +136,12 @@
             (it "leaves an existing default provider untouched on adoption"
                 (fn []
                   (write-file (.. tmp "/fen/settings.json")
-                              "{\"defaultProvider\":\"anthropic\",\"defaultModel\":\"claude-haiku-4-5\"}")
+                              "{\"defaultProvider\":\"anthropic\",\"defaultModel\":\"claude-haiku-5-5\"}")
                   (assert.is_false (settings.adopt-default-if-unset! :openai-codex
                                                                      :gpt-5.5))
                   (let [out (settings.load)]
                     (assert.are.equal "anthropic" out.default-provider)
-                    (assert.are.equal "claude-haiku-4-5" out.default-model))))
+                    (assert.are.equal "claude-haiku-5-5" out.default-model))))
             (it "writes default thinking atomically and can read it back"
                 (fn []
                   (settings.set-thinking-default! :high)
@@ -152,13 +152,13 @@
                 (fn []
                   (write-file (.. tmp "/fen/settings.json")
                               "{\"theme\":\"dark\",\"defaultProvider\":\"openai\"}")
-                  (settings.set-defaults! :anthropic :claude-sonnet-4-6)
+                  (settings.set-defaults! :anthropic :claude-sonnet-5-5)
                   (let [raw (read-file (.. tmp "/fen/settings.json"))]
                     (assert.is_truthy (string.find raw "\"theme\":\"dark\"" 1
                                                    true)))
                   (let [out (settings.load)]
                     (assert.are.equal :anthropic out.default-provider)
-                    (assert.are.equal :claude-sonnet-4-6 out.default-model))))
+                    (assert.are.equal :claude-sonnet-5-5 out.default-model))))
             (it "preserves provider/model when saving default thinking"
                 (fn []
                   (write-file (.. tmp "/fen/settings.json")
@@ -192,7 +192,7 @@
                 (fn []
                   (write-file (.. tmp "/fen/settings.json")
                               "{\"extensions\":{\"decide\":{\"enabled\":true,\"model\":\"m1\"}}}")
-                  (settings.set-defaults! :anthropic :claude-sonnet-4-6)
+                  (settings.set-defaults! :anthropic :claude-sonnet-5-5)
                   (assert.are.same {:decide {:enabled true :model "m1"}}
                                    (. (settings.load) :extensions))))
             (it "returns one extension's settings without the enabled flag"

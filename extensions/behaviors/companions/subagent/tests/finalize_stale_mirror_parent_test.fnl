@@ -117,7 +117,7 @@
 
 (local scout-cfg {:name "scout"
                   :description "Recon"
-                  :model "claude-haiku-4-5"
+                  :model "claude-haiku-5-5"
                   :tools ["read" "grep" "find" "ls"]
                   :body "You are a scout."})
 

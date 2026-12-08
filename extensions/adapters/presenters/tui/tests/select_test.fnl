@@ -42,12 +42,12 @@
             (it "matches ordered fuzzy characters and ranks best matches first"
                 (fn []
                   (let [s (make [{:label "openai/gpt-5.5"}
-                                 {:label "anthropic/claude-sonnet-4-6"}
-                                 {:label "anthropic/claude-haiku-4-5"}])]
+                                 {:label "anthropic/claude-sonnet-5-5"}
+                                 {:label "anthropic/claude-haiku-5-5"}])]
                     (set s.filter-text "snt")
                     (let [matches (select.filtered s)]
                       (assert.are.equal 1 (length matches))
-                      (assert.are.equal "anthropic/claude-sonnet-4-6"
+                      (assert.are.equal "anthropic/claude-sonnet-5-5"
                                         (. matches 1 :label))))))
             (it "replaces choices while preserving the highlighted label"
                 (fn []

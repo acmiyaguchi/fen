@@ -260,7 +260,7 @@
 
 (local scout-cfg {:name "scout"
                   :description "Recon"
-                  :model "claude-haiku-4-5"
+                  :model "claude-haiku-5-5"
                   :provider nil
                   :timeout-seconds nil
                   :tools ["read" "grep" "find" "ls"]
@@ -365,7 +365,7 @@
                            [{:name :anthropic
                              :available? true
                              :catalog {:status :ok}
-                             :models [{:id "claude-haiku-4-5" :default? true}]}
+                             :models [{:id "claude-haiku-5-5" :default? true}]}
                             {:name :openai
                              :available? false
                              :catalog {:status :ok}
@@ -379,7 +379,7 @@
                           out (first-text r.content)]
                       (assert.are.equal 1 (. r.details :model-count))
                       (assert.is_truthy (contains? out
-                                                   "anthropic/claude-haiku-4-5"))
+                                                   "anthropic/claude-haiku-5-5"))
                       (assert.is_truthy (contains? out "catalog refresh failed"))
                       (assert.is_nil (string.find out "gpt-hidden" 1 true))))))
             ;; ---- launch over the wire ----
@@ -409,7 +409,7 @@
                       (assert.is_false (argv-flag? argv "--print"))
                       (assert.is_true (argv-flag? argv "--system-file"))
                       (assert.is_true (argv-has? argv "--model"
-                                                 "claude-haiku-4-5"))
+                                                 "claude-haiku-5-5"))
                       (assert.is_true (argv-has? argv "--tools"
                                                  "read,grep,find,ls")))
                     (assert.are.equal "subagent-1"
@@ -447,7 +447,7 @@
                   (fresh)
                   (let [r (execute-tool {:prompt "You are a one-off helper."
                                          :task "say hi"
-                                         :model "claude-haiku-4-5"
+                                         :model "claude-haiku-5-5"
                                          :provider "anthropic"})
                         argv (. children 1 :argv)]
                     (assert.is_false r.is-error?)
@@ -593,58 +593,58 @@
                 (fn []
                   (install-mocks (simple "ok") (fn [_] {:name "a" :body "b"}))
                   (fresh)
-                  ;; Passing model="anthropic/claude-sonnet-4-6" with parent provider="openai-codex"
+                  ;; Passing model="anthropic/claude-sonnet-5-5" with parent provider="openai-codex"
                   (let [r (execute-tool {:agent :a
                                          :task "cross"
-                                         :model "anthropic/claude-sonnet-4-6"}
+                                         :model "anthropic/claude-sonnet-5-5"}
                                         {:agent {:provider-name "openai-codex"
                                                  :model "gpt-5.4"}})
                         argv (. children 1 :argv)]
                     (assert.are.equal "anthropic" (. r.details :provider))
-                    (assert.are.equal "claude-sonnet-4-6" (. r.details :model))
+                    (assert.are.equal "claude-sonnet-5-5" (. r.details :model))
                     (assert.are.equal :frontmatter
                                       (. r.details :provider-source))
                     (assert.are.equal :frontmatter (. r.details :model-source))
                     (assert.is_true (argv-has? argv "--provider" "anthropic"))
                     (assert.is_true (argv-has? argv "--model"
-                                               "anthropic/claude-sonnet-4-6"))
+                                               "anthropic/claude-sonnet-5-5"))
                     (assert.is_false (argv-has? argv "--model"
-                                                "openai-codex/anthropic/claude-sonnet-4-6"))
+                                                "openai-codex/anthropic/claude-sonnet-5-5"))
                     (assert.is_false (argv-has? argv "--model"
-                                                "anthropic/anthropic/claude-sonnet-4-6")))
+                                                "anthropic/anthropic/claude-sonnet-5-5")))
                   ;; Explicit provider matching model prefix
                   (fresh)
                   (set children [])
                   (let [r (execute-tool {:agent :a
                                          :task "match"
                                          :provider "anthropic"
-                                         :model "anthropic/claude-sonnet-4-6"}
+                                         :model "anthropic/claude-sonnet-5-5"}
                                         {:agent {:provider-name "openai-codex"
                                                  :model "gpt-5.4"}})
                         argv (. children 1 :argv)]
                     (assert.are.equal "anthropic" (. r.details :provider))
-                    (assert.are.equal "claude-sonnet-4-6" (. r.details :model))
+                    (assert.are.equal "claude-sonnet-5-5" (. r.details :model))
                     (assert.is_true (argv-has? argv "--provider" "anthropic"))
                     (assert.is_true (argv-has? argv "--model"
-                                               "anthropic/claude-sonnet-4-6"))
+                                               "anthropic/claude-sonnet-5-5"))
                     (assert.is_false (argv-has? argv "--model"
-                                                "anthropic/anthropic/claude-sonnet-4-6")))
+                                                "anthropic/anthropic/claude-sonnet-5-5")))
                   ;; Explicit gateway provider preserving slash-containing model
                   (fresh)
                   (set children [])
                   (let [r (execute-tool {:agent :a
                                          :task "gw"
                                          :provider "openrouter"
-                                         :model "anthropic/claude-3-opus"}
+                                         :model "anthropic/claude-opus-5-5"}
                                         {:agent {:provider-name "openai-codex"
                                                  :model "gpt-5.4"}})
                         argv (. children 1 :argv)]
                     (assert.are.equal "openrouter" (. r.details :provider))
-                    (assert.are.equal "anthropic/claude-3-opus"
+                    (assert.are.equal "anthropic/claude-opus-5-5"
                                       (. r.details :model))
                     (assert.is_true (argv-has? argv "--provider" "openrouter"))
                     (assert.is_true (argv-has? argv "--model"
-                                               "openrouter/anthropic/claude-3-opus")))))
+                                               "openrouter/anthropic/claude-opus-5-5")))))
             (it "infers provider for bare model when not on inherited provider"
                 (fn []
                   (install-mocks (simple "ok") (fn [_] {:name "a" :body "b"}))
@@ -654,7 +654,7 @@
                         saved-openai-codex (. state.providers "openai-codex")]
                     (tset state.providers "anthropic"
                           {:name "anthropic"
-                           :models [{:id "claude-sonnet-4-6"}]
+                           :models [{:id "claude-sonnet-5-5"}]
                            :__owner :test})
                     (tset state.providers "openai-codex"
                           {:name "openai-codex"
@@ -662,18 +662,18 @@
                            :__owner :test})
                     (let [r (execute-tool {:agent :a
                                            :task "infer"
-                                           :model "claude-sonnet-4-6"}
+                                           :model "claude-sonnet-5-5"}
                                           {:agent {:provider-name "openai-codex"
                                                    :model "gpt-5.4"}})
                           argv (. children 1 :argv)]
                       (tset state.providers "anthropic" saved-anthropic)
                       (tset state.providers "openai-codex" saved-openai-codex)
                       (assert.are.equal "anthropic" (. r.details :provider))
-                      (assert.are.equal "claude-sonnet-4-6"
+                      (assert.are.equal "claude-sonnet-5-5"
                                         (. r.details :model))
                       (assert.is_true (argv-has? argv "--provider" "anthropic"))
                       (assert.is_true (argv-has? argv "--model"
-                                                 "anthropic/claude-sonnet-4-6"))))))
+                                                 "anthropic/claude-sonnet-5-5"))))))
             (it "propagates thinking level from parent, frontmatter, and inline args"
                 (fn []
                   (install-mocks (simple "ok") (fn [_] {:name "a" :body "b"}))

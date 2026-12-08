@@ -68,7 +68,7 @@
                   (let [models [{:provider :openai
                                  :id :gpt-5.5
                                  :api :responses}
-                                {:provider :anthropic :id :claude-sonnet-4-6}]
+                                {:provider :anthropic :id :claude-sonnet-5-5}]
                         api {:register (fn [_kind spec] (set command spec))
                              :models {:list (fn [opts]
                                               (assert.are.equal :openai
@@ -82,7 +82,7 @@
                                                     {:state {:opts {:provider :openai}
                                                              :agent {:model :gpt-5.5}}})]
                       (assert.are.equal 2 (length choices))
-                      (assert.are.equal "anthropic/claude-sonnet-4-6"
+                      (assert.are.equal "anthropic/claude-sonnet-5-5"
                                         (. choices 1 :value))
                       (assert.are.equal "openai/gpt-5.5" (. choices 2 :value))
                       (assert.is_truthy (string.find (. choices 2 :description)
@@ -91,8 +91,8 @@
                 (fn []
                   (var command nil)
                   (var select-opts nil)
-                  (let [models [{:provider :anthropic :id :claude-sonnet-4-6}
-                                {:provider :anthropic :id :claude-haiku-4-5}]
+                  (let [models [{:provider :anthropic :id :claude-sonnet-5-5}
+                                {:provider :anthropic :id :claude-haiku-5-5}]
                         api {:register (fn [_kind spec] (set command spec))
                              :emit (fn [_ev] nil)
                              :models {:list (fn [_opts] models)
@@ -110,7 +110,7 @@
                     (model-command.register api)
                     (command.handler "snt"
                                      {:opts {:provider :anthropic}
-                                      :agent {:model :claude-haiku-4-5}})
+                                      :agent {:model :claude-haiku-5-5}})
                     (assert.are.equal "snt" select-opts.initial-query)
                     (assert.are.equal 2 (length select-opts.choices)))))
             (it "/model inline completion refreshes from the shared background catalog"
@@ -197,7 +197,7 @@
                 (fn []
                   (var command nil)
                   (var selected? false)
-                  (let [models [{:provider :anthropic :id :claude-sonnet-4-6}]
+                  (let [models [{:provider :anthropic :id :claude-sonnet-5-5}]
                         api {:register (fn [_kind spec] (set command spec))
                              :emit (fn [_ev] nil)
                              :settings {:set-defaults! (fn [_provider _model]
@@ -220,14 +220,14 @@
                                                        {:model opts.model
                                                         :messages []})}]
                     (model-command.register api)
-                    (command.handler "claude-sonnet-4-6" state)
+                    (command.handler "claude-sonnet-5-5" state)
                     (assert.is_false selected?)
                     (assert.are.equal :anthropic state.opts.provider)
-                    (assert.are.equal :claude-sonnet-4-6 state.agent.model))))
+                    (assert.are.equal :claude-sonnet-5-5 state.agent.model))))
             (it "/model keeps fuzzy resolution non-interactive without a UI"
                 (fn []
                   (var command nil)
-                  (let [model {:provider :anthropic :id :claude-sonnet-4-6}
+                  (let [model {:provider :anthropic :id :claude-sonnet-5-5}
                         api {:register (fn [_kind spec] (set command spec))
                              :emit (fn [_ev] nil)
                              :settings {:set-defaults! (fn [_provider _model]
@@ -252,7 +252,7 @@
                     (model-command.register api)
                     (command.handler "snt" state)
                     (assert.are.equal :anthropic state.opts.provider)
-                    (assert.are.equal :claude-sonnet-4-6 state.agent.model))))
+                    (assert.are.equal :claude-sonnet-5-5 state.agent.model))))
             (it "/thinking sets effort, clears exact overrides, rebuilds, persists, and refreshes status"
                 (fn []
                   (let [tmp (h.make-tmpdir)]

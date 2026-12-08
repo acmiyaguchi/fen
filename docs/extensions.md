@@ -1021,7 +1021,7 @@ Format:
 ---
 name: scout
 description: Fast read-only recon
-model: claude-haiku-4-5
+model: claude-haiku-5-5
 provider: anthropic
 timeout-seconds: 2700
 max-turns: 4
@@ -1099,7 +1099,7 @@ system prompt directly:
 ```fennel
 (subagent {:prompt "You are a one-off reviewer. Answer briefly and stop."
            :task "summarize the risk in the current diff"
-           :model "claude-haiku-4-5"   ; optional inline routing
+           :model "claude-haiku-5-5"   ; optional inline routing
            :provider "anthropic"        ; optional inline routing
            :timeout-seconds 120})       ; optional per-call budget
 ```
