@@ -65,7 +65,7 @@
                                       :tool-name {:type "string"
                                                   :required true
                                                   :summary "Tool name that produced the result, copied from the originating call."}
-                                      :content {:type "[TextContent]"
+                                      :content {:type "[TextContent|ImageContent]"
                                                 :required true
                                                 :summary "Tool output blocks returned to the provider on the next turn."}
                                       :is-error? {:type "boolean"
@@ -83,6 +83,16 @@
                                 :text {:type "string"
                                        :required true
                                        :summary "Visible UTF-8 text payload."}}}
+         :ImageContent {:summary "Image block in tool output (e.g. a screenshot). Providers that take image input send it; others leave it out."
+                        :fields {:type {:const :image
+                                        :required true
+                                        :summary "Content-block discriminator for an image."}
+                                 :data {:type "string"
+                                        :required true
+                                        :summary "Base64-encoded image bytes."}
+                                 :mime-type {:type "string"
+                                             :required true
+                                             :summary "Image media type, e.g. image/png."}}}
          :ThinkingContent {:summary "Reasoning/extended-thinking block. Surfaces both Anthropic extended thinking and OpenAI reasoning items."
                            :fields {:type {:const :thinking
                                            :required true
@@ -149,9 +159,9 @@
                                         :required true
                                         :summary "Runtime callback that executes the tool with decoded arguments."}}}
          :AgentToolResult {:summary "Outcome of a tool execution."
-                           :fields {:content {:type "[TextContent]"
+                           :fields {:content {:type "[TextContent|ImageContent]"
                                               :required true
-                                              :summary "Text content returned to the provider as the tool observation."}
+                                              :summary "Content returned to the provider as the tool observation: text, and images where the provider takes them."}
                                     :details {:type "any"
                                               :summary "Opaque presenter payload (UI-only)."}
                                     :is-error? {:type "boolean"

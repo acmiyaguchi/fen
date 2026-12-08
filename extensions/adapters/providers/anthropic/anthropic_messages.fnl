@@ -82,15 +82,25 @@
             (table.insert out {:type :text :text (or b.text "")})))
         out)))
 
+(fn image-to-wire [b]
+  {:type :image
+   :source {:type :base64
+            :media_type (or b.mime-type :image/png)
+            :data (or b.data "")}})
+
 (fn tool-result-block [m]
   ;; Canonical ToolResultMessage → Anthropic tool_result block.
+  ;; Text and image blocks pass through; tool_result content takes both.
   (let [block {:type :tool_result
                :tool_use_id m.tool-call-id
                :content (let [parts []]
                           (each [_ b (ipairs (or m.content []))]
-                            (when (= b.type :text)
-                              (table.insert parts
-                                            {:type :text :text (or b.text "")})))
+                            (if (= b.type :text)
+                                (table.insert parts
+                                              {:type :text
+                                               :text (or b.text "")})
+                                (= b.type :image)
+                                (table.insert parts (image-to-wire b))))
                           parts)}]
     (when m.is-error? (set block.is_error true))
     block))
