@@ -80,8 +80,11 @@ They mirror pi-mono's workspace tools with this POSIX-only stance:
 - **`grep`/`find` shell out to system `grep(1)`/`find(1)`.** No `rg`/
   `fd` dependency, no `.gitignore` awareness. Path/pattern/glob inputs
   pass through `shellquote`.
-- **`read` has no image base64 and no syntax highlighting.** Optional
+- **`read` has no syntax highlighting.** Optional
   `offset`/`limit` slice file lines (1-indexed); default is full slurp.
+  A full read of a file whose magic bytes identify PNG, JPEG, GIF, or WebP returns a short `Read image <path> (<mime>, <size>)` text block plus an image block (the file name does not matter); an image over the size cap is a tool error.
+  In batched reads, image blocks keep their place among the files' text.
+  See [Image input](providers.md#image-input) for how providers carry them.
   Prefer the batch shape `paths` when several independent files are known up
   front; entries may be path strings or `{path, offset, limit}` objects.
 - **`edit` is exact-match only.** No fuzzy fallback, no unified-diff
