@@ -295,7 +295,8 @@
     (when (or (< resp.status 200) (>= resp.status 300))
       (error {:reason (if (or (= resp.status 401) (= resp.status 403))
                           :authentication-failed
-                          :request-failed)}))
+                          :request-failed)
+              :status resp.status}))
     (let [(ok? decoded) (pcall json.decode (or resp.body ""))]
       (when (or (not ok?) (not= (type decoded) :table))
         (error {:reason :request-failed}))

@@ -271,6 +271,14 @@
                  :reachable false
                  :reason reason}))))))
 
+(fn describe-list-error [err]
+  "Render a list-models error: strings as-is; structured errors as reason plus HTTP status only (other fields may hold secrets)."
+  (if (and (= (type err) :table) err.reason)
+      (.. (tostring err.reason) (if (= (type err.status) :number)
+                                    (.. " (HTTP " err.status ")")
+                                    ""))
+      (tostring err)))
+
 (fn dynamic-provider-models [provider opts]
   "Return a cached dynamic model list and source status, or nil to use static provider metadata."
   (when (= (type provider.list-models) :function)
@@ -288,14 +296,12 @@
                   (tset dynamic-model-cache key
                         {:ok? true :models models-or-err})
                   (values models-or-err :dynamic))
-                (do
-                  (tset dynamic-model-cache key
-                        {:ok? false
-                         :error (when (not ok?)
-                                  (tostring models-or-err))})
-                  (when (not ok?)
+                (let [err (when (not ok?)
+                            (describe-list-error models-or-err))]
+                  (tset dynamic-model-cache key {:ok? false :error err})
+                  (when err
                     (log.warn (.. "models: dynamic list for " key " failed: "
-                                  (tostring models-or-err))))
+                                  err)))
                   (values nil :failed))))))))
 
 (fn add-one-model! [out provider builtin? i m source]

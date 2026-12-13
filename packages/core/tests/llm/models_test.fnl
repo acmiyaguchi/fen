@@ -544,7 +544,29 @@
                                                 result.model.model-source)
                               (assert.are.equal :failed
                                                 (. cache :sakana :status))
-                              (assert.is_true (. cache :sakana :has-error?))))))))
+                              (assert.is_true (. cache :sakana :has-error?)))))
+                      (it "renders structured list-models errors readably without extra fields"
+                          (fn []
+                            (local log (require :fen.util.log))
+                            (tset fake-env "SAKANA_API_KEY" "sk-test")
+                            (register.register :provider
+                                               {:name :sakana
+                                                :api :openai-responses
+                                                :api-key-var :SAKANA_API_KEY
+                                                :models [{:id :fugu-ultra}]
+                                                :list-models (fn [_]
+                                                               (error {:reason :authentication-failed
+                                                                       :status 401
+                                                                       :detail "sk-secret-detail"}))
+                                                :complete (fn [])}
+                                               :provider_sakana)
+                            (let [since (log.cursor)
+                                  _ (models-mod.available-models {})
+                                  warnings (icollect [_ rec (ipairs (log.list-recent since))]
+                                             (when (= rec.level :warn)
+                                               rec.message))]
+                              (assert.are.same ["models: dynamic list for sakana failed: authentication-failed (HTTP 401)"]
+                                               warnings)))))))
 
 (describe "core.llm.models.resolve-cli-model"
           (fn []
