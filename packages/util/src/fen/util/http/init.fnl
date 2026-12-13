@@ -45,7 +45,9 @@
 
    Returns one of:
      {:status N :body string :headers table}
-                                  transport success (any HTTP status)
+                                  transport success (any HTTP status). A
+                                  transport with no status line omits
+                                  :status; callers infer it from the body.
      {:error string :curl-code number?}
                                   transport failure (DNS/TLS/timeout/etc.);
                                   native libcurl failures include CURLE code

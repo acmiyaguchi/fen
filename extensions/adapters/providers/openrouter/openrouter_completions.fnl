@@ -24,7 +24,7 @@
        (require :fen.extensions.provider_openai.openai_model_catalog))
 
 (local json (require :fen.util.json))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 
 (local API :openrouter-completions)
 (local PROVIDER :openrouter)
@@ -282,14 +282,14 @@
   (let [opts (or opts {})
         declared? (and opts.models (> (length opts.models) 0))
         wanted (if declared? opts.models MODELS)
-        resp (http.request {:method :GET
-                            :url (model-catalog.models-url (or opts.base-url
-                                                               DEFAULT-BASE-URL))
-                            :headers (catalog-headers opts.api-key)
-                            :timeout-ms (or opts.timeout-ms 30000)
-                            :connect-timeout-ms (or opts.connect-timeout-ms
-                                                    10000)
-                            :yield opts.yield})]
+        resp (provider-http.request {:method :GET
+                                     :url (model-catalog.models-url (or opts.base-url
+                                                                        DEFAULT-BASE-URL))
+                                     :headers (catalog-headers opts.api-key)
+                                     :timeout-ms (or opts.timeout-ms 30000)
+                                     :connect-timeout-ms (or opts.connect-timeout-ms
+                                                             10000)
+                                     :yield opts.yield})]
     (when resp.error
       (error {:reason :request-failed}))
     (when (or (< resp.status 200) (>= resp.status 300))

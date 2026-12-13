@@ -1201,6 +1201,16 @@
             asst (types.assistant-error api provider model msg)]
         (when on-event (on-event {:type :error :message asst}))
         asst)
+      ;; The HTTP error wins over a parser error the error body may have caused.
+      (or (< resp.status 200) (>= resp.status 300))
+      (let [path (write-failure-diagnostic! api provider model resp
+                                            ?request-opts :http)
+            err (.. "HTTP " resp.status ": " resp.body)
+            msg (if path (.. err "\nDiagnostic: " path) err)
+            asst (types.assistant-error api provider model msg)]
+        (log.error (.. "http " resp.status ": " resp.body))
+        (when on-event (on-event {:type :error :message asst}))
+        asst)
       (not= parser-error.message nil)
       (let [diag-resp {:status resp.status
                        :body resp.body
@@ -1212,15 +1222,6 @@
                              path)
                     parser-error.message)
             asst (types.assistant-error api provider model msg)]
-        (when on-event (on-event {:type :error :message asst}))
-        asst)
-      (or (< resp.status 200) (>= resp.status 300))
-      (let [path (write-failure-diagnostic! api provider model resp
-                                            ?request-opts :http)
-            err (.. "HTTP " resp.status ": " resp.body)
-            msg (if path (.. err "\nDiagnostic: " path) err)
-            asst (types.assistant-error api provider model msg)]
-        (log.error (.. "http " resp.status ": " resp.body))
         (when on-event (on-event {:type :error :message asst}))
         asst)
       ;; A 2xx whose stream closed without any terminal event

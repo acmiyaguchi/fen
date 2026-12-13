@@ -7,7 +7,7 @@
 (local types (require :fen.core.types))
 (local json (require :fen.util.json))
 (local log (require :fen.util.log))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 (local sse (require :fen.util.sse))
 (local retry (require :fen.extensions.provider_shared.retry))
 
@@ -108,17 +108,20 @@
         (let [asst (types.assistant-error api provider model resp.error)]
           (when on-event (on-event {:type :error :message asst}))
           asst)
-        (and parser-error (not= parser-error.message nil))
-        (let [asst (types.assistant-error api provider model
-                                          parser-error.message)]
-          (when on-event (on-event {:type :error :message asst}))
-          asst)
+        ;; The HTTP error wins over a parser error: an error body (possibly
+        ;; behind a 200 or no status, see response.normalize) was fed to the
+        ;; stream parser too.
         (or (not resp) (< resp.status 200) (>= resp.status 300))
         (let [body (or (and resp resp.body) "")
               status (or (and resp resp.status) "?")
               asst (types.assistant-error api provider model
                                           (.. "HTTP " status ": " body))]
           (log.error (.. "http " status ": " body))
+          (when on-event (on-event {:type :error :message asst}))
+          asst)
+        (and parser-error (not= parser-error.message nil))
+        (let [asst (types.assistant-error api provider model
+                                          parser-error.message)]
           (when on-event (on-event {:type :error :message asst}))
           asst)
         (not state.saw-terminal?)
@@ -154,7 +157,7 @@
                      (set latest.parser-error parser-error)
                      (set latest.request-opts req-opts)
                      (set req-opts.yield yield-fn)
-                     (let [raw (http.request req-opts)
+                     (let [raw (provider-http.request req-opts)
                            resp (if config.process-response
                                     (config.process-response raw)
                                     raw)]
@@ -193,7 +196,7 @@
                            (set latest.parser parser)
                            (set latest.parser-error parser-error)
                            (set req-opts.yield yield-fn)
-                           (let [resp (http.request req-opts)]
+                           (let [resp (provider-http.request req-opts)]
                              ;; Flush a terminal event the parser buffered (one
                              ;; whose trailing blank line never arrived) before
                              ;; judging completeness, so a complete-but-
@@ -212,7 +215,7 @@
                        (let [req-opts (config.build-request-opts model context
                                                                  options nil)]
                          (set req-opts.yield yield-fn)
-                         (http.request req-opts)))
+                         (provider-http.request req-opts)))
                      yield-fn)]
           (config.response->assistant model resp)))))
 

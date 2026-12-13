@@ -819,7 +819,55 @@
                           asst (oc.finalize-stream state parser {:message nil}
                                                    "m" resp emit)]
                       (assert.are.equal :stop asst.stop-reason)
-                      (assert.are.equal :done (. events (length events) :type))))))))
+                      (assert.are.equal :done (. events (length events) :type))))))
+            (it "reports the HTTP error over a parser error its body caused"
+                (fn []
+                  (let [state (oc.new-stream-state "m")
+                        parser {:finish (fn [] nil)}
+                        resp {:status 401 :body "{\"error\":{}}" :headers {}}
+                        asst (oc.finalize-stream state parser
+                                                 {:message "bad JSON frame"} "m"
+                                                 resp nil)]
+                    (assert.are.equal "HTTP 401: {\"error\":{}}"
+                                      asst.error-message))))))
+
+(describe "providers.openai_completions.complete error bodies without an HTTP status"
+          (fn []
+            (fn run [body]
+              (let [old-request http.request]
+                (var calls 0)
+                (set http.request (fn [opts]
+                                    (set calls (+ calls 1))
+                                    (opts.on-chunk body)
+                                    {: body}))
+                (let [(ok? asst) (pcall oc.complete "m"
+                                        {:messages [] :tools []}
+                                        {:retry-base-delay-ms 0
+                                         :retry-max-delay-ms 0}
+                                        (fn [_]))]
+                  (set http.request old-request)
+                  (assert.is_true ok? (tostring asst))
+                  (values asst calls))))
+
+            (it "derives 401 from an invalid_api_key envelope and does not retry"
+                (fn []
+                  (let [(asst calls) (run (json.encode {:error {:message "Incorrect API key provided"
+                                                                :type :invalid_request_error
+                                                                :code :invalid_api_key}}))]
+                    (assert.are.equal 1 calls)
+                    (assert.are.equal :error asst.stop-reason)
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "HTTP 401: " 1 true))
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "Incorrect API key provided"
+                                                   1 true)))))
+            (it "retries a rate_limit_exceeded envelope as a 429"
+                (fn []
+                  (let [(asst calls) (run (json.encode {:error {:message "slow down"
+                                                                :code :rate_limit_exceeded}}))]
+                    (assert.are.equal 4 calls)
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "HTTP 429: " 1 true)))))))
 
 (local images (require :fen.testing.images))
 

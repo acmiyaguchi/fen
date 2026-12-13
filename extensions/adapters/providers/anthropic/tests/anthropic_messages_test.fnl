@@ -794,3 +794,116 @@
                                                               :text "Read image a.png"}
                                                              wire-img]}]}
                                        (. out 2))))))))
+
+(describe "providers.anthropic_messages.complete error bodies without an HTTP status"
+          (fn []
+            (fn error-body [t message]
+              (json.encode {:type :error :error {:type t : message}}))
+
+            (fn sse-ok []
+              (table.concat (icollect [_ ev (ipairs [{:type :message_start
+                                                      :message {:usage {:input_tokens 1
+                                                                        :output_tokens 0}}}
+                                                     {:type :content_block_start
+                                                      :index 0
+                                                      :content_block {:type :text
+                                                                      :text ""}}
+                                                     {:type :content_block_delta
+                                                      :index 0
+                                                      :delta {:type :text_delta
+                                                              :text "ok"}}
+                                                     {:type :content_block_stop
+                                                      :index 0}
+                                                     {:type :message_delta
+                                                      :delta {:stop_reason :end_turn}
+                                                      :usage {:output_tokens 1}}
+                                                     {:type :message_stop}])]
+                              (.. "event: " ev.type "\ndata: " (json.encode ev)
+                                  "\n\n"))))
+
+            (fn run [responses]
+              "Stream am.complete against `responses`, one per attempt; each is
+               {:body s :status n?} and its body is also streamed to on-chunk."
+              (let [old-request http.request
+                    events []]
+                (var calls 0)
+                (set http.request
+                     (fn [opts]
+                       (set calls (+ calls 1))
+                       (let [r (. responses calls)]
+                         (opts.on-chunk r.body)
+                         {:status r.status :body r.body})))
+                (let [(ok? asst) (pcall am.complete "claude-x"
+                                        {:messages [] :tools []}
+                                        {:retry-base-delay-ms 0
+                                         :retry-max-delay-ms 0}
+                                        #(table.insert events $1))]
+                  (set http.request old-request)
+                  (assert.is_true ok? (tostring asst))
+                  (values asst calls events))))
+
+            (it "surfaces an authentication_error body with no status as HTTP 401, unretried"
+                (fn []
+                  (let [(asst calls) (run [{:body (error-body :authentication_error
+                                                              "invalid x-api-key")}])]
+                    (assert.are.equal 1 calls)
+                    (assert.are.equal :error asst.stop-reason)
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "HTTP 401" 1 true))
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "invalid x-api-key" 1 true))
+                    (assert.is_nil (string.find asst.error-message
+                                                types.INCOMPLETE-STREAM-MSG 1
+                                                true)))))
+            (it "retries overloaded_error and rate_limit_error bodies with no status"
+                (fn []
+                  (let [(asst calls) (run [{:body (error-body :overloaded_error
+                                                              "Overloaded")}
+                                           {:body (error-body :rate_limit_error
+                                                              "slow down")}
+                                           {:body (sse-ok)}])]
+                    (assert.are.equal 3 calls)
+                    (assert.are.equal :stop asst.stop-reason)
+                    (assert.are.equal "ok" (. asst.content 1 :text)))))
+            (it "treats an error body behind a 200 (proxy) as the error"
+                (fn []
+                  (let [(asst calls) (run [{:status 200
+                                            :body (error-body :permission_error
+                                                              "forbidden here")}])]
+                    (assert.are.equal 1 calls)
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "HTTP 403: " 1 true))
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "forbidden here" 1 true)))))
+            (it "completes a normal stream with no status"
+                (fn []
+                  (let [(asst calls) (run [{:body (sse-ok)}])]
+                    (assert.are.equal 1 calls)
+                    (assert.are.equal :stop asst.stop-reason)
+                    (assert.are.equal "ok" (. asst.content 1 :text)))))
+            (it "non-streaming: an error body with no status becomes the HTTP error"
+                (fn []
+                  (let [old-request http.request]
+                    (set http.request
+                         (fn [_]
+                           {:body (error-body :authentication_error
+                                              "invalid x-api-key")}))
+                    (let [(ok? asst) (pcall am.complete "claude-x"
+                                            {:messages [] :tools []}
+                                            {:retry-base-delay-ms 0
+                                             :retry-max-delay-ms 0})]
+                      (set http.request old-request)
+                      (assert.is_true ok?)
+                      (assert.is_truthy (string.find asst.error-message
+                                                     "HTTP 401" 1 true))))))
+            (it "list-models reports a no-status authentication_error as auth failure"
+                (fn []
+                  (let [old-request http.request]
+                    (set http.request
+                         (fn [_]
+                           {:body (error-body :authentication_error
+                                              "invalid x-api-key")}))
+                    (let [(ok? err) (pcall am.list-models {:api-key "bad"})]
+                      (set http.request old-request)
+                      (assert.is_false ok?)
+                      (assert.are.equal :authentication-failed err.reason)))))))

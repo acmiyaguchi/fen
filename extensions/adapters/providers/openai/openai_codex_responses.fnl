@@ -13,7 +13,7 @@
 (local compat (require :fen.extensions.provider_openai.openai_responses_shared))
 (local codex-auth (require :fen.extensions.provider_openai.openai_codex_oauth))
 (local json (require :fen.util.json))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 
 (local usage (require :fen.extensions.provider_openai.usage))
 (local types (require :fen.core.types))
@@ -257,13 +257,14 @@
   (let [opts (or opts {})
         creds (resolve-creds opts opts.yield)
         base-url (or opts.base-url DEFAULT-BASE-URL)
-        resp (http.request {:method :GET
-                            :url (build-models-url base-url opts.client-version)
-                            :headers (build-headers creds)
-                            :timeout-ms (or opts.timeout-ms 30000)
-                            :connect-timeout-ms (or opts.connect-timeout-ms
-                                                    10000)
-                            :yield opts.yield})]
+        resp (provider-http.request {:method :GET
+                                     :url (build-models-url base-url
+                                                            opts.client-version)
+                                     :headers (build-headers creds)
+                                     :timeout-ms (or opts.timeout-ms 30000)
+                                     :connect-timeout-ms (or opts.connect-timeout-ms
+                                                             10000)
+                                     :yield opts.yield})]
     (when resp.error
       (error {:reason :request-failed}))
     (when (or (< resp.status 200) (>= resp.status 300))

@@ -11,7 +11,7 @@
 ;; paste covers v1 and matches pi-mono's documented fallback. See #38.
 
 (local json (require :fen.util.json))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 (local base64 (require :fen.util.base64))
 (local sha256 (require :fen.util.sha256))
 (local random (require :fen.util.random))
@@ -139,13 +139,13 @@
                                  :code_verifier verifier
                                  :redirect_uri REDIRECT-URI
                                  :client_id oauth.CLIENT-ID})
-        resp (http.request {:method :POST
-                            :url oauth.TOKEN-URL
-                            :headers {:content-type "application/x-www-form-urlencoded"
-                                      :accept "application/json"}
-                            :body body
-                            :timeout-ms 30000
-                            :connect-timeout-ms 10000})]
+        resp (provider-http.request {:method :POST
+                                     :url oauth.TOKEN-URL
+                                     :headers {:content-type "application/x-www-form-urlencoded"
+                                               :accept "application/json"}
+                                     :body body
+                                     :timeout-ms 30000
+                                     :connect-timeout-ms 10000})]
     (when resp.error
       (user-error (.. "openai-codex login: token exchange transport failed: "
                       resp.error)))

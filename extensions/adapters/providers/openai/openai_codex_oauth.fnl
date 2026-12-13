@@ -16,7 +16,7 @@
 (local json (require :fen.util.json))
 (local log (require :fen.util.log))
 (local base64 (require :fen.util.base64))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 (local storage (require :fen.extensions.provider_openai.openai_codex_keychain))
 
 (local PROVIDER-ID :openai-codex)
@@ -90,14 +90,14 @@
   (let [body (form-encode {:grant_type "refresh_token"
                            :refresh_token refresh-token
                            :client_id CLIENT-ID})
-        resp (http.request {:method :POST
-                            :url TOKEN-URL
-                            :headers {:content-type "application/x-www-form-urlencoded"
-                                      :accept "application/json"}
-                            :body body
-                            :timeout-ms 30000
-                            :connect-timeout-ms 10000
-                            :yield (?. ?opts :yield)})]
+        resp (provider-http.request {:method :POST
+                                     :url TOKEN-URL
+                                     :headers {:content-type "application/x-www-form-urlencoded"
+                                               :accept "application/json"}
+                                     :body body
+                                     :timeout-ms 30000
+                                     :connect-timeout-ms 10000
+                                     :yield (?. ?opts :yield)})]
     (when resp.error
       (error (.. "auth.openai_codex: refresh transport failed: " resp.error)))
     (when (or (< resp.status 200) (>= resp.status 300))

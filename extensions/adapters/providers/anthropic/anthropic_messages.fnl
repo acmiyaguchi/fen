@@ -26,7 +26,7 @@
 (local log (require :fen.util.log))
 (local stream-chunks (require :fen.util.stream_chunks))
 (local streaming (require :fen.extensions.provider_shared.streaming))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 
 (local API :anthropic-messages)
 (local PROVIDER :anthropic)
@@ -380,16 +380,16 @@
 
 (fn list-models [opts]
   (let [opts (or opts {})
-        resp (http.request {:method :GET
-                            :url (models-url opts.base-url)
-                            :headers (request-headers opts.api-key
-                                                      (or opts.anthropic-version
-                                                          DEFAULT-VERSION)
-                                                      false)
-                            :timeout-ms (or opts.timeout-ms 30000)
-                            :connect-timeout-ms (or opts.connect-timeout-ms
-                                                    10000)
-                            :yield opts.yield})]
+        resp (provider-http.request {:method :GET
+                                     :url (models-url opts.base-url)
+                                     :headers (request-headers opts.api-key
+                                                               (or opts.anthropic-version
+                                                                   DEFAULT-VERSION)
+                                                               false)
+                                     :timeout-ms (or opts.timeout-ms 30000)
+                                     :connect-timeout-ms (or opts.connect-timeout-ms
+                                                             10000)
+                                     :yield opts.yield})]
     (when resp.error
       (error {:reason :request-failed}))
     (when (or (< resp.status 200) (>= resp.status 300))

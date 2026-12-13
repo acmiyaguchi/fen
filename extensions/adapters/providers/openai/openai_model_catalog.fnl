@@ -1,6 +1,6 @@
 ;; Shared authenticated model-catalog probe for OpenAI-compatible providers.
 
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 (local json (require :fen.util.json))
 
 (local DEFAULT-BASE-URL "https://api.openai.com/v1")
@@ -26,13 +26,13 @@
 
 (fn list-models [opts]
   (let [opts (or opts {})
-        resp (http.request {:method :GET
-                            :url (models-url opts.base-url)
-                            :headers (request-headers opts.api-key)
-                            :timeout-ms (or opts.timeout-ms 30000)
-                            :connect-timeout-ms (or opts.connect-timeout-ms
-                                                    10000)
-                            :yield opts.yield})]
+        resp (provider-http.request {:method :GET
+                                     :url (models-url opts.base-url)
+                                     :headers (request-headers opts.api-key)
+                                     :timeout-ms (or opts.timeout-ms 30000)
+                                     :connect-timeout-ms (or opts.connect-timeout-ms
+                                                             10000)
+                                     :yield opts.yield})]
     (when resp.error
       (error {:reason :request-failed}))
     (when (or (< resp.status 200) (>= resp.status 300))

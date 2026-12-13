@@ -362,7 +362,28 @@
                                               payload)]
                     (assert.are.equal :error asst.stop-reason)
                     (assert.are.equal "Provider error (server_error): Provider disconnected unexpectedly"
-                                      asst.error-message))))))
+                                      asst.error-message))))
+            (it "uses the numeric error code of a body that came with no HTTP status"
+                (fn []
+                  (let [body (json.encode {:error {:code 402
+                                                   :message "Insufficient credits"}})
+                        old-request http.request]
+                    (var calls 0)
+                    (set http.request
+                         (fn [opts]
+                           (set calls (+ calls 1))
+                           (opts.on-chunk body)
+                           {: body}))
+                    (let [(ok? asst) (pcall openrouter.complete
+                                            "openai/gpt-6-sol" {:messages []}
+                                            {:retry-base-delay-ms 0
+                                             :retry-max-delay-ms 0}
+                                            (fn [_]))]
+                      (set http.request old-request)
+                      (assert.is_true ok? (tostring asst))
+                      (assert.are.equal 1 calls)
+                      (assert.are.equal (.. "HTTP 402: " body)
+                                        asst.error-message)))))))
 
 (fn catalog-response [ids ?params]
   "A /models body listing ids; ?params maps an id to its supported_parameters

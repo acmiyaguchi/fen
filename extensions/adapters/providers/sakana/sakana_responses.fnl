@@ -18,7 +18,7 @@
 (local streaming (require :fen.extensions.provider_shared.streaming))
 (local compat (require :fen.extensions.provider_openai.openai_responses_shared))
 (local json (require :fen.util.json))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 
 (local API :openai-responses)
 (local PROVIDER :sakana)
@@ -98,13 +98,13 @@
   (let [opts (or opts {})
         api-key opts.api-key
         base-url (or opts.base-url DEFAULT-BASE-URL)
-        resp (http.request {:method :GET
-                            :url (build-models-url base-url)
-                            :headers (request-headers api-key)
-                            :timeout-ms (or opts.timeout-ms 30000)
-                            :connect-timeout-ms (or opts.connect-timeout-ms
-                                                    10000)
-                            :yield opts.yield})]
+        resp (provider-http.request {:method :GET
+                                     :url (build-models-url base-url)
+                                     :headers (request-headers api-key)
+                                     :timeout-ms (or opts.timeout-ms 30000)
+                                     :connect-timeout-ms (or opts.connect-timeout-ms
+                                                             10000)
+                                     :yield opts.yield})]
     (when resp.error
       (error {:reason :request-failed}))
     (when (or (< resp.status 200) (>= resp.status 300))

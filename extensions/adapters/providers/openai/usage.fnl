@@ -1,6 +1,6 @@
 ;; Account quota is upstream data, not conversation token accounting.
 (local json (require :fen.util.json))
-(local http (require :fen.util.http))
+(local provider-http (require :fen.extensions.provider_shared.response))
 (local auth (require :fen.extensions.provider_openai.openai_codex_oauth))
 (local state (require :fen.extensions.provider_openai.usage_state))
 (local storage (require :fen.extensions.provider_openai.openai_codex_keychain))
@@ -299,7 +299,7 @@
       (when cancelled (error cancelled 0))
       (let [outcome (if (not ok)
                         {:failure :auth}
-                        (let [(ok resp) (pcall http.request
+                        (let [(ok resp) (pcall provider-http.request
                                                {:method :GET
                                                 :url "https://chatgpt.com/backend-api/wham/usage"
                                                 :headers {:authorization (.. "Bearer "
