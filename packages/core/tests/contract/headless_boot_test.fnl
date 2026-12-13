@@ -14,31 +14,6 @@
         (table.insert out event.type)))
     out))
 
-;; A host without native xpcall, modelled on Picotron's: run f in a coroutine,
-;; forward its yields outward, and apply the handler once it has unwound.
-(fn coroutine-xpcall-backend [calls]
-  {:xpcall (fn [f handler ...]
-             (set calls.n (+ calls.n 1))
-             (let [co (coroutine.create f)]
-               (var r (table.pack (coroutine.resume co ...)))
-               (var out nil)
-               (while (not out)
-                 (if (not (. r 1))
-                     (set out
-                          (if (= handler debug.traceback)
-                              [false (debug.traceback co (tostring (. r 2)))]
-                              [false (handler (. r 2))]))
-                     (= (coroutine.status co) :dead)
-                     (set out [true (table.unpack r 2 r.n)])
-                     (do
-                       (set calls.yields (+ calls.yields 1))
-                       (set r
-                            (table.pack (coroutine.resume co
-                                                          (coroutine.yield (table.unpack r
-                                                                                         2
-                                                                                         r.n))))))))
-               (table.unpack out 1 (length out))))})
-
 (fn run-in-host-coroutine [f]
   "Drive f to completion the way a host scheduler would, resuming on yield."
   (let [co (coroutine.create f)]
@@ -47,6 +22,17 @@
       (set r (table.pack (coroutine.resume co))))
     (assert (. r 1) (tostring (. r 2)))
     (table.unpack r 2 r.n)))
+
+(fn host-provider-explodes [message]
+  "A uniquely named frame, so traceback tests can tell the failing stack."
+  (error message))
+
+(fn assert-failing-frame [err]
+  "The crash traceback reports the provider's own failing frame."
+  (assert.is_truthy (string.find (tostring err) "provider exploded" 1 true))
+  (assert.is_truthy (string.find (tostring err) "stack traceback" 1 true))
+  (assert.is_truthy (string.find (tostring err) "host_provider_explodes" 1 true)
+                    (tostring err)))
 
 (fn session-spec []
   {:name :host-memory
@@ -114,8 +100,10 @@
             (fn run-host-turn! [?opts]
               "Register a provider, tool, and session backend through the runtime API,
        poison direct env/popen access, and run one tool-using agent.step turn.
-       ?opts: :coop? drives the turn in a host coroutine; :before-tool registers
-       that hook; :provider-error makes the provider throw it; :allow-env? skips
+       ?opts: :coop? drives the turn in a host coroutine; :in-protect? runs a
+       blocking turn inside a main-thread protected call; :cancel? cancels it at
+       its first checked yield; :before-tool registers that hook;
+       :provider-error makes the provider throw it; :allow-env? skips
        the env/popen poison (error reporting resolves the state dir through the
        path frontend events captured before this file's VFS stub)."
               (local opts (or ?opts {}))
@@ -148,7 +136,7 @@
                                                                 :context context
                                                                 :options options})
                                                  (when opts.provider-error
-                                                   (error opts.provider-error))
+                                                   (host-provider-explodes opts.provider-error))
                                                  (if (= (length provider-calls)
                                                         1)
                                                      (types.assistant-message {:api :host
@@ -176,10 +164,20 @@
                                                    :on-event (fn [event]
                                                                (table.insert events
                                                                              event))})
+                      cancel-fn (when opts.cancel? #true)
                       (reply outcome) (if opts.coop?
                                           (run-in-host-coroutine #(agent-mod.step agent
-                                                                                  "hello"))
-                                          (agent-mod.step agent "hello"))]
+                                                                                  "hello"
+                                                                                  cancel-fn))
+                                          opts.in-protect?
+                                          (let [protect (require :fen.util.protect)
+                                                r (table.pack (protect.call #(agent-mod.step agent
+                                                                                             "hello"
+                                                                                             cancel-fn)))]
+                                            (assert (. r 1) (. r 2))
+                                            (table.unpack r 2 r.n))
+                                          (agent-mod.step agent "hello"
+                                                          cancel-fn))]
                   {: reply
                    : outcome
                    : provider-calls
@@ -231,6 +229,13 @@
                     (assert.are.equal 2 (length provider-calls))
                     (assert.is_false load-attempted?)
                     (assert.is_nil (. package.loaded :fen_http)))))
+            (it "reports the provider's failing frame in a crash traceback"
+                (fn []
+                  (let [(ok? err) (pcall run-host-turn!
+                                         {:coop? true
+                                          :provider-error "provider exploded"})]
+                    (assert.is_false ok?)
+                    (assert-failing-frame err))))
             (describe "with a coroutine-based protect backend and no xpcall global"
                       (fn []
                         (local original-xpcall _G.xpcall)
@@ -238,16 +243,34 @@
                         (before_each (fn []
                                        (set calls.n 0)
                                        (set calls.yields 0)
-                                       (h.stub-protect! (coroutine-xpcall-backend calls))))
+                                       (h.stub-protect! (h.coroutine-protect-backend calls))))
                         (after_each (fn []
                                       (set _G.xpcall original-xpcall)))
 
                         (fn try-without-xpcall! [opts]
-                          (set _G.xpcall
-                               (fn [] (error "unexpected global xpcall")))
-                          (let [(ok? result) (pcall run-host-turn! opts)]
-                            (set _G.xpcall original-xpcall)
-                            (values ok? result)))
+                          ;; Only fen's own code loses xpcall: a cold require
+                          ;; compiles Fennel, and the compiler needs the global
+                          ;; (see fen.util.protect), so loads get it back.
+                          (let [original-require _G.require
+                                poison (fn []
+                                         (error "unexpected global xpcall"))]
+                            (set _G.require
+                                 (fn [name]
+                                   (if (not= nil (. package.loaded name))
+                                       (original-require name)
+                                       (do
+                                         (set _G.xpcall original-xpcall)
+                                         (let [r (table.pack (pcall original-require
+                                                                    name))]
+                                           (set _G.xpcall poison)
+                                           (if (. r 1)
+                                               (table.unpack r 2 r.n)
+                                               (error (. r 2) 0)))))))
+                            (set _G.xpcall poison)
+                            (let [(ok? result) (pcall run-host-turn! opts)]
+                              (set _G.xpcall original-xpcall)
+                              (set _G.require original-require)
+                              (values ok? result))))
 
                         (fn run-without-xpcall! [opts]
                           (let [(ok? result) (try-without-xpcall! opts)]
@@ -274,6 +297,13 @@
                                 (assert.is_true (> calls.n 0))
                                 ;; The turn's yields crossed the backend's coroutine.
                                 (assert.is_true (> calls.yields 0)))))
+                        (it "keeps a blocking turn blocking inside a main-thread protected call"
+                            (fn []
+                              ;; The protect child is a coroutine, but the logical caller is main.
+                              (let [{: reply : tool-calls} (run-without-xpcall! {:in-protect? true})]
+                                (assert.are.equal "host reply" reply)
+                                (assert.are.equal 1 (length tool-calls))
+                                (assert.are.equal 0 calls.yields))))
                         (it "surfaces a before-tool hook error as before"
                             (fn []
                               (let [{: reply : tool-calls : agent} (run-without-xpcall! {:coop? true
@@ -297,9 +327,12 @@
                               (let [(ok? err) (try-without-xpcall! {:coop? true
                                                                     :provider-error "provider exploded"})]
                                 (assert.is_false ok?)
-                                (assert.is_truthy (string.find (tostring err)
-                                                               "provider exploded"
-                                                               1 true))
-                                (assert.is_truthy (string.find (tostring err)
-                                                               "stack traceback"
-                                                               1 true)))))))))
+                                (assert-failing-frame err))))
+                        (it "still cancels a cooperative turn with the cancel marker"
+                            (fn []
+                              (let [{: outcome : events} (run-without-xpcall! {:coop? true
+                                                                               :cancel? true})]
+                                (assert.are.equal :cancelled outcome.status)
+                                (assert.are.equal :cancelled
+                                                  (. events (length events)
+                                                     :type)))))))))
