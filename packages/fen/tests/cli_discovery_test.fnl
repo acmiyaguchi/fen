@@ -44,6 +44,36 @@
                     (assert.are.equal :cli-discovery-test found.owner)
                     (assert.are.equal "Review the current changes"
                                       found.description))))
+            (it "keeps JSON sentinels in registry metadata under the pure JSON backend"
+                (fn []
+                  ;; The pure backend's null/empty-array are functions; copy-data drops
+                  ;; callbacks but must keep them (#694).
+                  (let [pure-json ((. (require :fen.testing.json_backends)
+                                      :load-json) :absent)
+                        saved-json (. package.loaded :fen.util.json)
+                        saved-discovery (. package.loaded :fen.cli_discovery)]
+                    (tset package.loaded :fen.util.json pure-json)
+                    (tset package.loaded :fen.cli_discovery nil)
+                    (let [(ok? fresh) (pcall require :fen.cli_discovery)]
+                      (tset package.loaded :fen.util.json saved-json)
+                      (tset package.loaded :fen.cli_discovery saved-discovery)
+                      (assert ok? fresh)
+                      (registry.register :tool
+                                         {:name :null-meta
+                                          :description "Has JSON sentinels"
+                                          :parameters {:type :object
+                                                       :properties {:x {:enum [:a
+                                                                               pure-json.null]}}
+                                                       :required pure-json.empty-array}
+                                          :execute (fn [])}
+                                         :cli-discovery-test)
+                      (let [item (fresh.show :tools :null-meta {})]
+                        (assert.is_nil item.execute)
+                        (assert.are.equal pure-json.null
+                                          (. item.parameters.properties.x.enum
+                                             2))
+                        (assert.are.equal pure-json.empty-array
+                                          item.parameters.required))))))
             (it "uses secret-free provider introspection"
                 (fn []
                   (registry.register :provider

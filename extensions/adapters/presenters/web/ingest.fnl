@@ -38,7 +38,8 @@
   (let [out {}]
     (each [k v (pairs ev)]
       ;; Avoid accidentally retaining huge/non-serializable provider internals.
-      (when (not= (type v) :function)
+      ;; JSON sentinels may be functions (pure backend) and must survive.
+      (when (or (not= (type v) :function) (json.null? v) (= v json.empty-array))
         (tset out k v)))
     out))
 

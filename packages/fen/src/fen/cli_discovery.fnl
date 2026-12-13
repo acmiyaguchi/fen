@@ -35,9 +35,12 @@
   items)
 
 (fn copy-data [value ?seen]
-  "Copy JSON-safe data while dropping callbacks from registry metadata."
+  "Copy JSON-safe data while dropping callbacks from registry metadata. JSON
+   sentinels are kept even when the backend represents them as functions."
   (let [kind (type value)]
-    (if (= kind :function)
+    (if (or (json.null? value) (= value json.empty-array))
+        value
+        (= kind :function)
         nil
         (not= kind :table)
         value
@@ -47,8 +50,7 @@
               (let [out {}]
                 (tset seen value true)
                 (each [k v (pairs value)]
-                  (when (not= (type v) :function)
-                    (tset out k (copy-data v seen))))
+                  (tset out k (copy-data v seen)))
                 (tset seen value nil)
                 out))))))
 
@@ -179,8 +181,7 @@
                                       (.. "\tconnectivity="
                                           (tostring item.connectivity.status)
                                           (if (and item.connectivity.reason
-                                                   (not= item.connectivity.reason
-                                                         json.null))
+                                                   (not (json.null? item.connectivity.reason)))
                                               (.. " reason="
                                                   (tostring item.connectivity.reason))
                                               ""))

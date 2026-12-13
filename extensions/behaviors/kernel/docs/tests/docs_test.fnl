@@ -57,8 +57,8 @@
                     (assert.is_not_nil found)
                     (assert.are.equal json.empty-array
                                       found.parameters.required)
-                    (assert.are.equal :userdata
-                                      (type found.parameters.required))
+                    (assert.are_not.equal :table
+                                          (type found.parameters.required))
                     (let [out (core-tools.execute-call tools
                                                        {:type :tool-call
                                                         :id "fen-docs-test"
