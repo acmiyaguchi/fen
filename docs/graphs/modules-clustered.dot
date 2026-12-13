@@ -454,6 +454,7 @@ digraph fen_modules_clustered {
     "fen.testing.images" [fillcolor="lightyellow", label="fen.testing.images", style="filled", tooltip="packages/testing/src/fen/testing/images.fnl persistent"];
     "fen.testing.json_backends" [fillcolor="lightyellow", label="fen.testing.json_backends", style="filled", tooltip="packages/testing/src/fen/testing/json_backends.fnl persistent"];
     "fen.testing.macros" [fillcolor="lightyellow", label="fen.testing.macros", style="filled", tooltip="packages/testing/src/fen/testing/macros.fnl persistent"];
+    "fen.testing.minimal_host" [fillcolor="lightyellow", label="fen.testing.minimal_host", style="filled", tooltip="packages/testing/src/fen/testing/minimal_host.fnl persistent"];
     "fen.testing.prop" [fillcolor="lightyellow", label="fen.testing.prop", style="filled", tooltip="packages/testing/src/fen/testing/prop.fnl persistent"];
     "fen.testing.pty" [fillcolor="lightyellow", label="fen.testing.pty", style="filled", tooltip="packages/testing/src/fen/testing/pty.fnl persistent"];
     "fen.testing.tasks" [fillcolor="lightyellow", label="fen.testing.tasks", style="filled", tooltip="packages/testing/src/fen/testing/tasks.fnl persistent"];

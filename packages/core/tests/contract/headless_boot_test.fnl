@@ -1,11 +1,11 @@
 ;; Capstone host contract: boot the core in an env-less VM with every relevant
 ;; backend supplied through package.loaded, then complete a tool-using turn.
 (local h (require :fen.testing))
-(local types (require :fen.core.types))
 (local extensions (require :fen.core.extensions.test_api))
 (local register (require :fen.core.extensions.register))
 (local session-backend (require :fen.core.extensions.register.session_backend))
-(local tool-registry (require :fen.core.extensions.register.tool))
+(local json (require :fen.util.json))
+(local minimal-host (require :fen.testing.minimal_host))
 
 (fn event-types [events]
   (let [out []]
@@ -44,6 +44,88 @@
    :find (fn [] nil)
    :list (fn [] [])
    :latest (fn [] nil)})
+
+;; Whole seconds, distinct from the busted-side clock stub, so a timestamp
+;; proves which clock stamped it.
+(local HOST-NOW-MS 1800000000000)
+
+(fn sse [events]
+  (table.concat (icollect [_ ev (ipairs events)]
+                  (.. "event: " ev.type "\ndata: " (json.encode ev) "\n\n"))))
+
+(fn sse-reply [block stop-reason]
+  "An Anthropic Messages stream with one content block."
+  (let [delta (if (= block.type :tool_use)
+                  {:type :input_json_delta
+                   :partial_json (json.encode block.input)}
+                  {:type :text_delta :text block.text})
+        start (collect [k v (pairs block)]
+                (values k (if (= k :input) {}
+                              (= k :text) ""
+                              v)))]
+    (sse [{:type :message_start
+           :message {:usage {:input_tokens 1 :output_tokens 0}}}
+          {:type :content_block_start :index 0 :content_block start}
+          {:type :content_block_delta :index 0 : delta}
+          {:type :content_block_stop :index 0}
+          {:type :message_delta
+           :delta {:stop_reason stop-reason}
+           :usage {:output_tokens 1}}
+          {:type :message_stop}])))
+
+(fn split-at [body cuts]
+  "Split body before each cut position (sorted, 1-based)."
+  (let [out []]
+    (var start 1)
+    (each [_ c (ipairs cuts)]
+      (when (and (> c start) (<= c (length body)))
+        (table.insert out (string.sub body start (- c 1)))
+        (set start c)))
+    (table.insert out (string.sub body start))
+    out))
+
+(fn scripted-http [responses]
+  "An HTTP backend that replays `responses` ({:chunks :status? :headers?}),
+   one per request, streaming each chunk to on-chunk like a transport that
+   may have no status line. Returns (backend requests)."
+  (let [requests []]
+    (values {:request (fn [opts]
+                        (table.insert requests opts)
+                        (let [r (assert (. responses (length requests))
+                                        "unscripted HTTP request")]
+                          (each [_ chunk (ipairs r.chunks)]
+                            (when opts.on-chunk (opts.on-chunk chunk)))
+                          {:status r.status
+                           :headers (or r.headers {})
+                           :body (table.concat r.chunks)}))}
+            requests)))
+
+(fn host-backends [?overrides]
+  "Every seam backend an embedded host injects, as plain tables."
+  (let [backends {:fen.util.path.backend {:getenv (fn [name]
+                                                    (if (= name :HOME) "/host"
+                                                        nil))
+                                          :stat (fn [_] nil)
+                                          :list-dir (fn [_] [])
+                                          :pwd-physical (fn [_] "/host")}
+                  :fen.util.clock.backend {:monotonic-ms (fn [] 100)
+                                           :now-ms (fn [] HOST-NOW-MS)
+                                           :sleep-ms (fn [_] nil)}
+                  :fen.util.process.backend {:setenv (fn []
+                                                       (values true nil nil))}
+                  :fen.util.random.backend {:bytes (fn [n] (string.rep "r" n))}
+                  :fen.util.checksum.backend {:file-fingerprint (fn [_] nil)
+                                              :module-path (fn [_] nil)
+                                              :module-fingerprint (fn [_]
+                                                                    {:fingerprint "host-etag"})}
+                  :fen.core.storage.backend {:read (fn [_] nil)
+                                             :write! (fn [] nil)}
+                  :fen.core.extensions.loader.discover.backend {:enumerate (fn []
+                                                                             [])}
+                  :fen.util.protect.backend (h.coroutine-protect-backend)}]
+    (each [k v (pairs (or ?overrides {}))]
+      (tset backends k v))
+    backends))
 
 (describe "embedding host headless boot"
           (fn []
@@ -105,8 +187,18 @@
        its first checked yield; :before-tool registers that hook;
        :provider-error makes the provider throw it; :allow-env? skips
        the env/popen poison (error reporting resolves the state dir through the
-       path frontend events captured before this file's VFS stub)."
+       path frontend events captured before this file's VFS stub);
+       :anthropic? talks to the registered Anthropic adapter instead of the
+       fake provider; :user-content is the agent's hook; :tool-error makes the
+       tool throw it; :require loads fen modules (a minimal-host require, which
+       also skips the poison: that environment has no os or io.popen at all)."
               (local opts (or ?opts {}))
+              (local req (or opts.require require))
+              (local types (req :fen.core.types))
+              (local extensions (req :fen.core.extensions.test_api))
+              (local session-backend
+                     (req :fen.core.extensions.register.session_backend))
+              (local tool-registry (req :fen.core.extensions.register.tool))
               (local provider-calls [])
               (local tool-calls [])
               (local events [])
@@ -119,6 +211,8 @@
                                                   :properties {:value {:type :string}}
                                                   :required [:value]}
                                      :execute (fn [args ctx]
+                                                (when opts.tool-error
+                                                  (error opts.tool-error))
                                                 (table.insert tool-calls
                                                               {:args args
                                                                :ctx ctx})
@@ -127,6 +221,8 @@
                                                  :is-error? false})})
                     _ (when opts.before-tool
                         (api.register :hook {:before-tool opts.before-tool}))
+                    _ (when opts.anthropic?
+                        ((. (req :fen.extensions.provider_anthropic) :register) api))
                     _ (api.register :provider
                                     {:name :host-provider
                                      :api :host
@@ -151,15 +247,20 @@
                                                                                :model model
                                                                                :content [(types.text-block "host reply")]
                                                                                :stop-reason :stop})))})]
-                (when (not opts.allow-env?)
+                (when (not (or opts.allow-env? opts.require))
                   (set os.getenv (fn [_] (error "unexpected os.getenv")))
                   (set io.popen (fn [_] (error "unexpected io.popen"))))
-                (let [agent-mod (require :fen.core.agent)
+                (let [agent-mod (req :fen.core.agent)
                       _ (session-backend.set-active! :host-memory)
                       _ (session-backend.set-info! {:id "host-session"})
-                      agent (agent-mod.make-agent {:provider-name :host-provider
-                                                   :model "host-model"
+                      agent (agent-mod.make-agent {:provider-name (if opts.anthropic?
+                                                                      :anthropic
+                                                                      :host-provider)
+                                                   :model (if opts.anthropic?
+                                                              :claude-haiku-5-5
+                                                              "host-model")
                                                    :api-key "unused"
+                                                   :user-content opts.user-content
                                                    :tools (tool-registry.merged [])
                                                    :on-event (fn [event]
                                                                (table.insert events
@@ -170,7 +271,7 @@
                                                                                   "hello"
                                                                                   cancel-fn))
                                           opts.in-protect?
-                                          (let [protect (require :fen.util.protect)
+                                          (let [protect (req :fen.util.protect)
                                                 r (table.pack (protect.call #(agent-mod.step agent
                                                                                              "hello"
                                                                                              cancel-fn)))]
@@ -335,4 +436,257 @@
                                 (assert.are.equal :cancelled outcome.status)
                                 (assert.are.equal :cancelled
                                                   (. events (length events)
-                                                     :type)))))))))
+                                                     :type)))))))
+            (describe "under the minimal embedded-host surface"
+                      (fn []
+                        (fn run-minimal! [?opts ?backends]
+                          (minimal-host.run {:backends (host-backends ?backends)}
+                                            (fn [req]
+                                              (let [opts (collect [k v (pairs (or ?opts
+                                                                                  {}))]
+                                                           k
+                                                           v)]
+                                                (set opts.require req)
+                                                (let [result (run-host-turn! opts)]
+                                                  (set result.json-backend
+                                                       (. (req :fen.util.json)
+                                                          :backend-name))
+                                                  result)))))
+
+                        (fn assert-clean! [{: violations : misses}]
+                          (assert.are.same [] violations)
+                          ;; cjson is the only module fen asks for beyond its own.
+                          (assert.are.same [:cjson] misses))
+
+                        (it "records every forbidden access and leaves the real host untouched"
+                            (fn []
+                              (let [real {:io _G.io
+                                          :os _G.os
+                                          :package _G.package
+                                          :xpcall _G.xpcall
+                                          :path package.path}
+                                    probes ["return os.time()"
+                                            "return io.open('/x')"
+                                            "return io.stdout"
+                                            "return package.path"
+                                            "return package.searchers"
+                                            "package.path = 'x'"
+                                            "return xpcall(print, print)"
+                                            "fen_global = 1"
+                                            "return require('cjson')"]
+                                    {: violations : misses : stderr} (minimal-host.run {}
+                                                                                       (fn [_
+                                                                                            env]
+                                                                                         (each [_ src (ipairs probes)]
+                                                                                           (assert.is_false (pcall (load src
+                                                                                                                         src
+                                                                                                                         :t
+                                                                                                                         env))
+                                                                                                            src))
+                                                                                         (env.io.stderr:write "x")))]
+                                (assert.are.equal 8 (length violations))
+                                (assert.are.same [:cjson] misses)
+                                (assert.are.same ["x"] stderr)
+                                (assert.are.equal real.io _G.io)
+                                (assert.are.equal real.os _G.os)
+                                (assert.are.equal real.package _G.package)
+                                (assert.are.equal real.xpcall _G.xpcall)
+                                (assert.are.equal real.path package.path)
+                                (assert.is_nil (rawget _G :fen_global)))))
+                        (it "completes a cooperative tool-using turn on fresh modules"
+                            (fn []
+                              (let [stats {}
+                                    result (run-minimal! {:coop? true}
+                                                         {:fen.util.protect.backend (h.coroutine-protect-backend stats)})
+                                    {: reply
+                                     : provider-calls
+                                     : tool-calls
+                                     : events
+                                     : agent
+                                     : json-backend} result.value]
+                                (assert-clean! result)
+                                ;; Fresh modules: the agent loaded inside, not from the busted cache.
+                                (assert.is_truthy (accumulate [seen? false _ name (ipairs result.loads)]
+                                                    (or seen?
+                                                        (= name :fen.core.agent))))
+                                (assert.are.equal :pure json-backend)
+                                (assert.is_true (> stats.n 0))
+                                (assert.are.equal "host reply" reply)
+                                (assert.are.equal 2 (length provider-calls))
+                                (assert.are.equal 1 (length tool-calls))
+                                (assert.are.same [:llm-start
+                                                  :llm-end
+                                                  :tool-call
+                                                  :tool-result
+                                                  :llm-start
+                                                  :llm-end
+                                                  :assistant-text]
+                                                 (event-types events))
+                                ;; types stamps messages from the injected clock.
+                                (each [_ m (ipairs agent.messages)]
+                                  (assert.are.equal HOST-NOW-MS m.timestamp)))))
+
+                        (fn advancing-clock [sleeps]
+                          "Monotonic time moves on each read so cooperative backoff ends;
+                           sleep-ms records, since a cooperative turn must never block."
+                          (var t 0)
+                          {:monotonic-ms (fn []
+                                           (set t (+ t 250))
+                                           t)
+                           :now-ms (fn [] HOST-NOW-MS)
+                           :sleep-ms (fn [ms] (table.insert sleeps ms))})
+
+                        (it "streams the Anthropic adapter over a status-less transport through retries"
+                            (fn []
+                              (let [sleeps []
+                                    retry-at (os.date "!%a, %d %b %Y %H:%M:%S GMT"
+                                                      (+ (// HOST-NOW-MS 1000)
+                                                         7))
+                                    (http requests) (scripted-http [{:status 429
+                                                                     :headers {:Retry-After retry-at}
+                                                                     :chunks [(json.encode {:type :error
+                                                                                            :error {:type :rate_limit_error
+                                                                                                    :message "slow down"}})]}
+                                                                    {:chunks [(json.encode {:type :error
+                                                                                            :error {:type :overloaded_error
+                                                                                                    :message "busy"}})]}
+                                                                    {:chunks (split-at (sse-reply {:type :tool_use
+                                                                                                   :id "toolu_1"
+                                                                                                   :name :host_echo
+                                                                                                   :input {:value "ok"}}
+                                                                                                  :tool_use)
+                                                                                       [7
+                                                                                        40
+                                                                                        41
+                                                                                        200])}
+                                                                    {:chunks [(sse-reply {:type :text
+                                                                                          :text "host reply"}
+                                                                                         :end_turn)]}])
+                                    result (run-minimal! {:coop? true
+                                                          :anthropic? true}
+                                                         {:fen.util.http.backend http
+                                                          :fen.util.clock.backend (advancing-clock sleeps)})
+                                    {: reply : tool-calls : events : agent} result.value
+                                    retries (icollect [_ ev (ipairs events)]
+                                              (when (= ev.type :provider-retry)
+                                                ev))]
+                                (assert-clean! result)
+                                (assert.are.equal "host reply" reply)
+                                (assert.are.equal 4 (length requests))
+                                (assert.are.equal 1 (length tool-calls))
+                                (assert.are.equal "ok"
+                                                  (. tool-calls 1 :args :value))
+                                ;; 429 waits out the HTTP-date Retry-After on the injected clock;
+                                ;; the status-less overloaded envelope is classified and retried.
+                                (assert.are.equal 2 (length retries))
+                                (assert.are.equal 7000 (. retries 1 :delay-ms))
+                                (assert.are.equal "HTTP 429"
+                                                  (. retries 1 :reason))
+                                (assert.are.equal "HTTP 529"
+                                                  (. retries 2 :reason))
+                                (assert.are.same [] sleeps)
+                                (assert.are.equal HOST-NOW-MS
+                                                  (. agent.messages
+                                                     (length agent.messages)
+                                                     :timestamp)))))
+                        (it "sleeps out a Retry-After through the clock seam on a blocking turn"
+                            (fn []
+                              (let [sleeps []
+                                    retry-at (os.date "!%a, %d %b %Y %H:%M:%S GMT"
+                                                      (+ (// HOST-NOW-MS 1000)
+                                                         7))
+                                    (http requests) (scripted-http [{:status 429
+                                                                     :headers {:Retry-After retry-at}
+                                                                     :chunks ["{}"]}
+                                                                    {:chunks [(json.encode {:content [{:type :tool_use
+                                                                                                       :id "toolu_1"
+                                                                                                       :name :host_echo
+                                                                                                       :input {:value "ok"}}]
+                                                                                            :stop_reason :tool_use})]}
+                                                                    {:chunks [(json.encode {:content [{:type :text
+                                                                                                       :text "host reply"}]
+                                                                                            :stop_reason :end_turn})]}])
+                                    result (run-minimal! {:anthropic? true}
+                                                         {:fen.util.http.backend http
+                                                          :fen.util.clock.backend (advancing-clock sleeps)})]
+                                (assert-clean! result)
+                                (assert.are.equal "host reply"
+                                                  result.value.reply)
+                                (assert.are.equal 3 (length requests))
+                                (assert.are.same [7000] sleeps))))
+                        (it "property: a streamed reply matches the full host for any chunking and status line"
+                            (fn []
+                              (local prop (require :fen.testing.prop))
+
+                              (fn outcome [{: reply : agent}]
+                                (let [last (. agent.messages
+                                              (length agent.messages))]
+                                  {: reply :stop-reason last.stop-reason}))
+
+                              (fn responses [{: body : cuts : status}]
+                                [{:chunks (split-at body cuts) : status}])
+
+                              (prop.check "minimal host matches full host"
+                                          (fn [rng size]
+                                            (let [body (sse-reply {:type :text
+                                                                   :text ((prop.utf8-string 40) rng
+                                                                                                size)}
+                                                                  :end_turn)
+                                                  cuts (fcollect [_ 1 (rng:int 0
+                                                                               8)]
+                                                         (rng:int 1
+                                                                  (+ 1
+                                                                     (length body))))]
+                                              (table.sort cuts)
+                                              {: body
+                                               : cuts
+                                               :status ((prop.choose [:none
+                                                                      200]) rng)}))
+                                          (fn [drawn]
+                                            (let [c (collect [k v (pairs drawn)]
+                                                      (values k
+                                                              (if (= v :none)
+                                                                  nil
+                                                                  v)))
+                                                  minimal (run-minimal! {:coop? true
+                                                                         :anthropic? true}
+                                                                        {:fen.util.http.backend (scripted-http (responses c))})
+                                                  _ (do
+                                                      (extensions.reset!)
+                                                      (h.stub-http! (. (scripted-http (responses c))
+                                                                       :request)))
+                                                  full (run-host-turn! {:coop? true
+                                                                        :anthropic? true})]
+                                              (and (= 0
+                                                      (length minimal.violations))
+                                                   (= :stop
+                                                      (. (outcome full)
+                                                         :stop-reason))
+                                                   (= (. (outcome full) :reply)
+                                                      (. (outcome minimal.value)
+                                                         :reply))
+                                                   (= (. (outcome full)
+                                                         :stop-reason)
+                                                      (. (outcome minimal.value)
+                                                         :stop-reason)))))
+                                          {:n 40})))
+                        (it "logs a failed user-content hook and reports a failing tool"
+                            (fn []
+                              (let [result (run-minimal! {:coop? true
+                                                          :user-content (fn [_]
+                                                                          (error "hook exploded"))
+                                                          :tool-error "tool exploded"})
+                                    {: reply : agent} result.value
+                                    tool-result (. agent.messages 3)]
+                                (assert-clean! result)
+                                (assert.are.equal "host reply" reply)
+                                (assert.are.equal "hello"
+                                                  (. agent.messages 1 :content))
+                                (assert.is_true tool-result.is-error?)
+                                (assert.is_truthy (string.find (. tool-result.content
+                                                                  1 :text)
+                                                               "tool exploded" 1
+                                                               true))
+                                (assert.is_truthy (string.find (table.concat result.stderr)
+                                                               "[warn] agent: user-content hook failed"
+                                                               1 true)))))))))
