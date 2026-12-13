@@ -14,7 +14,7 @@ description = {
 
 dependencies = {
    "lua >= 5.4",
-   "lua-cjson >= 2.1",
+   "luasocket >= 3.0",
    "fennel >= 1.4",
 }
 
