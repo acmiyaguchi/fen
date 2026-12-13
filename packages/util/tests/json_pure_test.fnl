@@ -15,9 +15,9 @@
   "Backend-independent rendering of a decoded value: number subtype and exact
    value, sentinels, array tags, and sorted object keys."
   (let [tv (type v)]
-    (if (= v lib.null) "<null>" (= tv :number)
-        (.. (math.type v) ":" (string.format "%.17g" v)) (= tv :string)
-        (string.format "%q" v) (= tv :table)
+    (if (= v lib.null) "<null>" (and (= tv :number) (not= v v)) "nan"
+        (= tv :number) (.. (math.type v) ":" (string.format "%.17g" v))
+        (= tv :string) (string.format "%q" v) (= tv :table)
         (let [keys []]
           (each [k (pairs v)]
             (table.insert keys k))
@@ -84,6 +84,14 @@
                       (fn [_] {1.5 1})
                       (fn [_] {0 1})
                       (fn [_] {true 1})
+                      (fn [_] {2147483647 true})
+                      (fn [_] {2147483648 true})
+                      (fn [_] {2147483648.0 true})
+                      (fn [_] {4294967301 true})
+                      (fn [_] {1 1 2147483648 1})
+                      (fn [_] {-2147483649 1})
+                      (fn [_] {(^ 2 53) 1})
+                      (fn [s] (setmetatable {:a 1} {:__metatable s.array-mt}))
                       (fn [_]
                         {:a {:b [[] {}]}})
                       (fn [s] (setmetatable [1 2] s.array-mt))
@@ -141,6 +149,41 @@
                       "   "
                       "-"
                       ".5"
+                      "-.5"
+                      "+.5"
+                      "+1"
+                      "+-1"
+                      "[+1]"
+                      "01"
+                      "-01"
+                      "1."
+                      "1.e5"
+                      "0.e1"
+                      "1e+"
+                      "1e-400"
+                      "1e99999999999999999999"
+                      "0x10"
+                      "-0x10"
+                      "0x"
+                      "0x.8"
+                      "0x1.8p1"
+                      "0x1p"
+                      "0x123456789abcdef0123"
+                      "Infinity"
+                      "-inf"
+                      "infinit"
+                      "NaN"
+                      "nan(123)"
+                      "nan("
+                      "nul"
+                      "\"a\000b\""
+                      "\"ab\\\000\""
+                      "1\000"
+                      "\000"
+                      "[1]\000garbage"
+                      "\"a\"\000"
+                      "[1,\000 2]"
+                      "\0121"
                       "1e"
                       "["
                       "'a'"
@@ -289,9 +332,9 @@
                                                               pure.empty_array]))))
                         (it "keeps its sentinels across /reload in a non-reloadable state module"
                             (fn []
-                              (assert.is_false (reloadable.core-reloadable? :fen.util.json.pure_state))
+                              (assert.is_false (reloadable.core-reloadable? :fen.util.json.state))
                               (assert.is_true (reloadable.core-reloadable? :fen.util.json.pure))
-                              (let [state (require :fen.util.json.pure_state)]
+                              (let [state (require :fen.util.json.state)]
                                 (assert.are.equal state.null pure.null)
                                 (assert.are.equal state.empty_array
                                                   pure.empty_array)
@@ -344,12 +387,17 @@
                                                             (pure.decode (pure.encode back)))))))))))
             (describe "fen.util.json backend selection"
                       (fn []
-                        (it "falls back to the pure backend when cjson cannot be required"
+                        (it "falls back to the pure backend silently when cjson is absent"
                             (fn []
                               (let [saved-cjson (. package.loaded :cjson)
                                     saved-json (. package.loaded :fen.util.json)
                                     saved-preload (. package.preload :cjson)
-                                    json (backends.load-json true)]
+                                    saved-searchers package.searchers
+                                    json (backends.load-json :absent)]
+                                (assert.are.equal :pure json.backend-name)
+                                (assert.is_nil json.fallback-reason)
+                                (assert.are.equal saved-searchers
+                                                  package.searchers)
                                 ;; package state is restored for the rest of the suite
                                 (assert.are.equal saved-cjson
                                                   (. package.loaded :cjson))
@@ -371,10 +419,55 @@
                                                                                   json.empty-array]}))
                                 (assert.are.equal "[]"
                                                   (json.encode-deterministic (json.decode "[]"))))))
+                        (it "falls back with a reason when cjson is present but fails to load"
+                            (fn []
+                              (let [json (backends.load-json #(error "boom: bad cjson.so"))]
+                                (assert.are.equal :pure json.backend-name)
+                                (assert.are.equal pure.null json.null)
+                                (assert.truthy (string.find json.fallback-reason
+                                                            "cjson failed to load: .*boom: bad cjson.so")))))
+                        (it "falls back with a reason when cjson lacks part of the surface"
+                            (fn []
+                              (let [incomplete {:encode #""
+                                                :decode #nil
+                                                :null {}}
+                                    json (backends.load-json #incomplete)]
+                                (assert.are.equal :pure json.backend-name)
+                                (assert.are.equal "cjson lacks array_mt, decode_array_with_array_mt, empty_array"
+                                                  json.fallback-reason)
+                                (assert.are.equal "[null]"
+                                                  (json.encode (json.decode "[null]"))))))
+                        (it "pins the selected backend across /reload"
+                            (fn []
+                              (let [state (require :fen.util.json.state)
+                                    saved-name state.backend-name
+                                    saved-reason state.fallback-reason
+                                    saved-json (. package.loaded :fen.util.json)
+                                    reload #(do
+                                              (tset package.loaded
+                                                    :fen.util.json nil)
+                                              (require :fen.util.json))]
+                                (assert.is_false (reloadable.core-reloadable? :fen.util.json.state))
+                                (assert.is_true (reloadable.core-reloadable? :fen.util.json))
+                                ;; A session that started without cjson keeps pure even once cjson loads.
+                                (set state.backend-name :pure)
+                                (let [(ok? json) (pcall reload)]
+                                  (set state.backend-name saved-name)
+                                  (set state.fallback-reason saved-reason)
+                                  (tset package.loaded :fen.util.json
+                                        saved-json)
+                                  (assert ok? json)
+                                  (assert.are.equal :pure json.backend-name)
+                                  (assert.are.equal pure.null json.null)
+                                  (assert.are.equal "[null,[]]"
+                                                    (json.encode [pure.null
+                                                                  (pure.decode "[]")]))))))
                         (when cjson?
                           (it "prefers lua-cjson when it is available"
                               (fn []
-                                (let [json (backends.load-json false)]
+                                (let [json (backends.load-json)]
+                                  (assert.are.equal :cjson json.backend-name)
+                                  (assert.is_nil json.fallback-reason)
                                   (assert.are.equal cjson.null json.null)
                                   (assert.are.equal cjson.empty_array
                                                     json.empty-array)))))))))

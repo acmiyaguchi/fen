@@ -1,18 +1,25 @@
-;; Pure-Fennel cjson stand-in that fen.util.json falls back to when `(require :cjson)` fails.
-;; Mirrors lua-cjson 2.1.0.10 with fen's configuration; the contract lives at the top of
-;; fen/util/json.fnl. Sentinels and the array_mt flag live in the non-reloadable pure_state.
-;; Deliberately stricter than cjson's strtod-based decoder: NaN, Infinity, hex, and `+1`
-;; raise; the encode_*/decode_* tuning knobs fen never calls are not provided.
+;; Pure-Fennel cjson stand-in that fen.util.json falls back to when lua-cjson is unusable.
+;; Mirrors lua-cjson 2.1.0.10 with fen's configuration (default decode_invalid_numbers, so
+;; numbers follow C strtod: `+1`, `01`, `1.`, hex, inf/nan are accepted, `.5` is not; a raw
+;; NUL ends the input as it does for cjson's C strings). The contract lives at the top of
+;; fen/util/json.fnl; sentinels and the array_mt flag live in the non-reloadable
+;; fen.util.json.state. The encode_*/decode_* tuning knobs fen never calls are not provided.
 
-(local state (require :fen.util.json.pure_state))
+(local state (require :fen.util.json.state))
 
 (local {: find : byte : sub : format : gsub : char} string)
 (local {: floor : huge} math)
+
+;; Raw like cjson's lua_getmetatable so a spoofed __metatable cannot pass for array_mt;
+;; hosts without the debug library fall back to getmetatable (spoof honoured there).
+(local raw-getmetatable (or (and debug debug.getmetatable) getmetatable))
 
 ;; lua-cjson defaults: encode/decode_max_depth, encode_sparse_array ratio/safe.
 (local MAX-DEPTH 1000)
 (local SPARSE-RATIO 2)
 (local SPARSE-SAFE 10)
+;; cjson stores the max index in a C int: larger integer keys make the table an object.
+(local MAX-INDEX 2147483647)
 
 ;;; Encode
 
@@ -50,13 +57,15 @@
       s))
 
 (fn array-length [t]
-  "cjson's lua_array_length: the max key when every key is a positive integer,
-   -1 for an object, error when the array is excessively sparse."
+  "cjson's lua_array_length: the max key when every key is an integer in
+   [1, MAX-INDEX], -1 for an object, error when the array is excessively sparse.
+   (cjson's behaviour for keys past MAX-INDEX mixed with small ones is undefined
+   and iteration-order dependent; this treats any such key as making an object.)"
   (var max 0)
   (var items 0)
   (var array? true)
   (each [k _ (values next t) &until (not array?)]
-    (if (and (= (type k) :number) (>= k 1) (= (floor k) k))
+    (if (and (= (type k) :number) (>= k 1) (<= k MAX-INDEX) (= (floor k) k))
         (do
           (when (> k max) (set max k))
           (set items (+ items 1)))
@@ -70,7 +79,7 @@
 (fn encode-table [buf n t depth]
   (when (> depth MAX-DEPTH)
     (fail (format "Cannot serialise, excessive nesting (%d)" depth)))
-  (let [as-array? (= (getmetatable t) state.array_mt)
+  (let [as-array? (= (raw-getmetatable t) state.array_mt)
         len (if as-array? (rawlen t) (array-length t))]
     (var n n)
     (if (or as-array? (> len 0))
@@ -128,6 +137,8 @@
     (if (= n 1) (. buf 1) (table.concat buf "" 1 n))))
 
 ;;; Decode
+
+(local NUL (char 0))
 
 (fn decode-fail [what pos]
   (fail (.. "Expected " what " at character " pos)))
@@ -208,21 +219,46 @@
                   (set q (find s "[\"\\]" j)))))
           (values (table.concat parts "" 1 n) (+ close 1))))))
 
+(fn special-number? [s i]
+  "inf/nan (any case) at i: tokens cjson hands to strtod even without a sign."
+  (or (find s "^[iI][nN][fF]" i) (find s "^[nN][aA][nN]" i)))
+
+(fn strtod [s i]
+  "C strtod's longest prefix of s at i: value and end index, or nil when no
+   number parses. Every result is a float, as in cjson."
+  (let [neg? (= (byte s i) 45)
+        p (if (find s "^[+-]" i) (+ i 1) i)
+        sign (if neg? "-" "")
+        (_ hex-end) (find s "^0[xX]%x*%.?%x*" p)
+        hex-digits? (and hex-end (find (sub s (+ p 2) hex-end) "%x"))]
+    (if hex-digits?
+        (let [(_ exp) (find s "^[pP][+-]?%d+" (+ hex-end 1))
+              e (or exp hex-end)]
+          ;; "p0" forces a float parse: a bare hex integer would wrap in Lua.
+          (values (tonumber (.. sign (sub s p e) (if exp "" "p0"))) e))
+        (find s "^[iI][nN][fF]" p)
+        (values (if neg? (- huge) huge)
+                (if (find (string.lower (sub s p (+ p 7))) "^infinity")
+                    (+ p 7)
+                    (+ p 2)))
+        (find s "^[nN][aA][nN]" p)
+        (let [(_ paren) (find s "^%([%w_]*%)" (+ p 3))
+              nan (/ 0 0)]
+          (values (if neg? (- nan) nan) (or paren (+ p 2))))
+        (let [(_ int-end) (find s "^%d*" p)
+              (_ frac-end) (find s "^%.%d*" (+ int-end 1))
+              m (or frac-end int-end)]
+          (when (find (sub s p m) "%d")
+            (let [(_ exp) (find s "^[eE][+-]?%d+" (+ m 1))
+                  e (or exp m)]
+              ;; "e0" makes Lua parse through strtod as a float, keeping -0.
+              (values (tonumber (.. (sub s i e) (if exp "" "e0"))) e)))))))
+
 (fn parse-number [s i]
-  ;; JSON numbers, plus cjson's strtod leniency for leading zeros and a bare
-  ;; trailing dot. cjson decodes every number as a float.
-  (local (_ int-end) (find s "^-?%d+" i))
-  (when (= int-end nil)
-    (decode-fail "value but found invalid number" i))
-  (var e int-end)
-  (let [(_ frac) (find s "^%.%d*" (+ e 1))]
-    (when frac (set e frac)))
-  (let [(_ exp) (find s "^[eE][+-]?%d+" (+ e 1))]
-    (when exp (set e exp)))
-  (let [n (tonumber (sub s i e))]
-    (values (if (not= (math.type n) :integer) n
-                (and (= n 0) (= (byte s i) 45)) (- 0.0)
-                (+ n 0.0)) (+ e 1))))
+  (let [(n e) (strtod s i)]
+    (when (= n nil)
+      (decode-fail "value but found invalid number" i))
+    (values n (+ e 1))))
 
 (fn literal [s i word value]
   (if (= (sub s i (+ i (length word) -1)) word)
@@ -294,17 +330,26 @@
          (if (= b 34) (parse-string s i) (= b 123)
              (parse-object s i (+ depth 1)) (= b 91)
              (parse-array s i (+ depth 1))
-             (or (= b 45) (and b (>= b 48) (<= b 57))) (parse-number s i)
-             (= b 116) (literal s i :true true) (= b 102)
-             (literal s i :false false) (= b 110) (literal s i :null state.null)
-             (= b nil) (decode-fail "value but found T_END" i)
+             (or (= b 45) (= b 43) (and b (>= b 48) (<= b 57)))
+             (parse-number s i) (= b 116) (literal s i :true true) (= b 102)
+             (literal s i :false false)
+             (and (= b 110) (= (sub s i (+ i 3)) :null))
+             (values state.null (+ i 4)) (special-number? s i)
+             (parse-number s i) (= b nil)
+             (decode-fail "value but found T_END" i)
              (decode-fail "value but found invalid token" i)))))
 
 (fn decode [text]
   (when (not= (type text) :string)
     (error (.. "bad argument #1 to 'decode' (string expected, got " (type text)
                ")")))
-  (let [(value after) (parse-value text (skip-ws text 1) 0)
+  (when (and (>= (length text) 2) (or (= (byte text 1) 0) (= (byte text 2) 0)))
+    (fail "JSON parser does not support UTF-16 or UTF-32"))
+  ;; cjson reads a C string: a raw NUL ends the input (inside a string literal that
+  ;; leaves it unterminated, so it raises; `\u0000` escapes still decode).
+  (let [nul (find text NUL 1 true)
+        text (if nul (sub text 1 (- nul 1)) text)
+        (value after) (parse-value text (skip-ws text 1) 0)
         k (skip-ws text after)]
     (when (<= k (length text))
       (decode-fail "the end but found invalid token" k))

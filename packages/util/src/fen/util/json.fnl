@@ -1,20 +1,65 @@
-;; Single JSON seam. The backend is lua-cjson when `(require :cjson)` succeeds,
-;; else fen.util.json.pure, a pure-Fennel stand-in for hosts without C modules
-;; (fen-web, Picotron); the choice is made at load, so /reload re-selects. A host
-;; preloading its own `cjson` must provide the full surface; a partial one
-;; degrades silently (array-vs-object corruption, dropped nulls). Contract is
-;; exercised against both backends by packages/util/tests/json_contract_test.fnl
-;; (#470, #694):
+;; Single JSON seam. The backend is lua-cjson when `(require :cjson)` loads a module with
+;; the full surface below, else fen.util.json.pure, a pure-Fennel stand-in for hosts
+;; without C modules (fen-web, Picotron). The choice is made on first load and pinned in
+;; the non-reloadable fen.util.json.state for the session: values decoded under one
+;; backend carry its sentinels, so /reload must not switch. cjson that is simply absent
+;; falls back silently; a cjson that fails to load or lacks part of the surface also falls
+;; back, and `fallback-reason` says why. Contract is exercised against both backends by
+;; packages/util/tests/json_contract_test.fnl (#470, #694):
 ;;   encode: null -> null; array_mt/empty_array -> []; empty table -> {}.
 ;;   decode: null -> truthy null sentinel (never nil/false, #482); arrays keep
 ;;     array_mt so [] re-encodes as []; malformed input must RAISE.
 ;;   json.null? is the one predicate for decoded-null checks: the sentinel is
 ;;     truthy and indexing it raises, so bare truthiness tests misfire (#482).
-;;   decode_array_with_array_mt must exist and be callable.
-(local backend (let [(ok? cjson) (pcall require :cjson)]
-                 (if ok? cjson (require :fen.util.json.pure))))
+;;   Required surface: encode, decode, decode_array_with_array_mt (functions),
+;;     null and empty_array (non-nil), array_mt (table).
+(local state (require :fen.util.json.state))
+
+(local SURFACE {:encode :function
+                :decode :function
+                :decode_array_with_array_mt :function
+                :null :any
+                :empty_array :any
+                :array_mt :table})
+
+(fn missing-surface [lib]
+  "Sorted names of required fields `lib` lacks, or nil when complete."
+  (if (not= (type lib) :table)
+      [(.. "module table (got " (type lib) ")")]
+      (let [missing (icollect [field kind (pairs SURFACE)]
+                      (let [v (. lib field)]
+                        (when (or (= v nil)
+                                  (and (not= kind :any) (not= (type v) kind)))
+                          field)))]
+        (when (> (length missing) 0)
+          (table.sort missing)
+          missing))))
+
+(fn select-backend! []
+  (let [(ok? lib) (pcall require :cjson)
+        missing (and ok? (missing-surface lib))]
+    (if (and ok? (not missing)) (set state.backend-name :cjson)
+        (do
+          (set state.backend-name :pure)
+          (set state.fallback-reason
+               (if missing
+                   (.. "cjson lacks " (table.concat missing ", "))
+                   ;; Absent cjson is the expected case on C-less hosts: no reason.
+                   (not (string.find (tostring lib) "^module 'cjson' not found"))
+                   (.. "cjson failed to load: " (tostring lib))))))))
+
+(when (= state.backend-name nil)
+  (select-backend!))
+
+;; Re-required by name each load so /reload picks up edits to fen.util.json.pure.
+(local backend (if (= state.backend-name :cjson) (require :cjson)
+                   (require :fen.util.json.pure)))
 
 (backend.decode_array_with_array_mt true)
+
+;; Raw like cjson's lua_getmetatable so a spoofed __metatable cannot make a table an
+;; array; hosts without the debug library fall back to getmetatable (spoof honoured).
+(local raw-getmetatable (or (and debug debug.getmetatable) getmetatable))
 
 (fn null? [value]
   "True iff `value` is the decoded JSON null sentinel (backend null). The
@@ -44,7 +89,7 @@
 ;; summary: Encode a Lua value to JSON with object keys sorted lexicographically for cache-friendly wire payloads.
 ;; tags: util json cache
 (fn is-array? [t]
-  (or (= t backend.empty_array) (= (getmetatable t) backend.array_mt)
+  (or (= t backend.empty_array) (= (raw-getmetatable t) backend.array_mt)
       (let [n (length t)]
         (when (> n 0)
           (var ok? true)
@@ -87,11 +132,21 @@
 ;; signature: backend empty_array sentinel
 ;; summary: Sentinel table that serializes as [] instead of {}, used when provider wire payloads require literal empty arrays.
 ;; tags: util json
-{:encode (fn [value]
-           (backend.encode value))
+;; @doc fen.util.json.backend-name
+;; kind: data
+;; signature: :cjson | :pure
+;; summary: Backend pinned for the session on first load: lua-cjson when it loads with the full surface, else the pure-Fennel fallback.
+;; tags: util json
+;; @doc fen.util.json.fallback-reason
+;; kind: data
+;; signature: string | nil
+;; summary: Why a present lua-cjson was rejected (load error or missing surface) in favour of the pure fallback; nil when cjson was used or simply absent.
+;; tags: util json
+{:encode backend.encode
  :encode-deterministic encode-deterministic
- :decode (fn [text]
-           (backend.decode text))
+ :decode backend.decode
+ :backend-name state.backend-name
+ :fallback-reason state.fallback-reason
  :null backend.null
  :null? null?
  ;; Sentinel that always encodes as `[]`; a bare {} is indistinguishable from an empty object.

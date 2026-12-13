@@ -11,7 +11,7 @@
                        :fen.util.log_sink true
                        :fen.util.file_mutex_state true
                        :fen.util.protect.state true
-                       :fen.util.json.pure_state true})
+                       :fen.util.json.state true})
 
 (fn M.core-reloadable? [modname]
   "True when `modname` is a core module that /reload refreshes in place."
