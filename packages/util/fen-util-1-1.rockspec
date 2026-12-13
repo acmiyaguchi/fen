@@ -66,6 +66,8 @@ $(CC) $(CFLAGS) -I$(LUA_INCDIR) -shared vendor/fen_random.c -o .lrbuild/fen_rand
          ["fen.util.id"] = ".lrbuild/util/id.lua",
          ["fen.util.image"] = ".lrbuild/util/image.lua",
          ["fen.util.json"] = ".lrbuild/util/json.lua",
+         ["fen.util.json.pure"] = ".lrbuild/util/json/pure.lua",
+         ["fen.util.json.pure_state"] = ".lrbuild/util/json/pure_state.lua",
          ["fen.util.json_schema"] = ".lrbuild/util/json_schema.lua",
          ["fen.util.jsonl"] = ".lrbuild/util/jsonl.lua",
          ["fen.util.log"] = ".lrbuild/util/log.lua",

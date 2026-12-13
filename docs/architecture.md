@@ -33,11 +33,10 @@ scripts/dev/fen-dev                         Source-checkout dev wrapper for the 
 ```
 
 `fen.util.json` is the single JSON seam (encode/decode plus the `null`,
-`empty_array`, and `array_mt` sentinels). Embedded hosts on the
-`embedding-seams` track that substitute lua-cjson must provide the full API
-surface documented at the top of `packages/util/src/fen/util/json.fnl`; run
-`packages/util/tests/json_contract_test.fnl` against any substitute to confirm
-it conforms (a partial substitute degrades silently).
+`empty_array`, and `array_mt` sentinels).
+lua-cjson is optional: hosts without it get the built-in pure fallback, and the
+contract any backend must meet is documented at the top of
+`packages/util/src/fen/util/json.fnl`.
 
 `fen.util.log` is the logging seam.
 Its threshold defaults from `FEN_LOG`, and `fen.util.log.set-level!` overrides it at runtime so an embedded host needs no environment variable.

@@ -211,6 +211,7 @@ digraph fen_modules {
   "fen.session_lifecycle" [fillcolor="lightyellow", label="fen.session_lifecycle", style="filled", tooltip="packages/fen/src/fen/session_lifecycle.fnl persistent"];
   "fen.testing" [fillcolor="lightyellow", label="fen.testing", style="filled", tooltip="packages/testing/src/fen/testing/init.fnl persistent"];
   "fen.testing.images" [fillcolor="lightyellow", label="fen.testing.images", style="filled", tooltip="packages/testing/src/fen/testing/images.fnl persistent"];
+  "fen.testing.json_backends" [fillcolor="lightyellow", label="fen.testing.json_backends", style="filled", tooltip="packages/testing/src/fen/testing/json_backends.fnl persistent"];
   "fen.testing.macros" [fillcolor="lightyellow", label="fen.testing.macros", style="filled", tooltip="packages/testing/src/fen/testing/macros.fnl persistent"];
   "fen.testing.pty" [fillcolor="lightyellow", label="fen.testing.pty", style="filled", tooltip="packages/testing/src/fen/testing/pty.fnl persistent"];
   "fen.testing.tasks" [fillcolor="lightyellow", label="fen.testing.tasks", style="filled", tooltip="packages/testing/src/fen/testing/tasks.fnl persistent"];
@@ -243,6 +244,8 @@ digraph fen_modules {
   "fen.util.id" [fillcolor="lightyellow", label="fen.util.id", style="filled", tooltip="packages/util/src/fen/util/id.fnl persistent"];
   "fen.util.image" [fillcolor="lightyellow", label="fen.util.image", style="filled", tooltip="packages/util/src/fen/util/image.fnl persistent"];
   "fen.util.json" [fillcolor="lightyellow", label="fen.util.json", style="filled", tooltip="packages/util/src/fen/util/json.fnl persistent"];
+  "fen.util.json.pure" [fillcolor="lightyellow", label="fen.util.json.pure", style="filled", tooltip="packages/util/src/fen/util/json/pure.fnl persistent"];
+  "fen.util.json.pure_state" [fillcolor="lightyellow", label="fen.util.json.pure_state", style="filled", tooltip="packages/util/src/fen/util/json/pure_state.fnl persistent"];
   "fen.util.json_schema" [fillcolor="lightyellow", label="fen.util.json_schema", style="filled", tooltip="packages/util/src/fen/util/json_schema.fnl persistent"];
   "fen.util.jsonl" [fillcolor="lightyellow", label="fen.util.jsonl", style="filled", tooltip="packages/util/src/fen/util/jsonl.fnl persistent"];
   "fen.util.log" [fillcolor="lightyellow", label="fen.util.log", style="filled", tooltip="packages/util/src/fen/util/log.fnl persistent"];
@@ -1025,8 +1028,12 @@ digraph fen_modules {
   "fen.session_lifecycle" -> "fen.util.log" [label="require"];
   "fen.session_lifecycle" -> "fen.util.path" [label="require"];
   "fen.testing" -> "fen.util.log_sink" [color="gray50", label="late", style="dashed"];
+  "fen.testing.json_backends" -> "fen.util.json" [color="gray50", label="late", style="dashed"];
+  "fen.testing.json_backends" -> "fen.util.json" [color="gray50", label="optional", style="dotted"];
+  "fen.testing.json_backends" -> "fen.util.json.pure" [color="gray50", label="late", style="dashed"];
   "fen.testing.macros" -> "fen.testing" [color="gray50", label="late", style="dashed"];
   "fen.testing.pty" -> "fen.testing" [label="require"];
+  "fen.testing.pty" -> "fen.util.json" [label="require"];
   "fen.testing.tasks" -> "fen.core.tasks" [label="require"];
   "fen.testing.tools" -> "fen.core.tools" [color="gray50", label="late", style="dashed"];
   "fen.testing.tools" -> "fen.core.types" [color="gray50", label="late", style="dashed"];
@@ -1075,6 +1082,8 @@ digraph fen_modules {
   "fen.util.id" -> "fen.util.random" [label="require"];
   "fen.util.image" -> "fen.util.base64" [label="require"];
   "fen.util.image" -> "fen.util.path" [label="require"];
+  "fen.util.json" -> "fen.util.json.pure" [label="require"];
+  "fen.util.json.pure" -> "fen.util.json.pure_state" [label="require"];
   "fen.util.jsonl" -> "fen.util.json" [label="require"];
   "fen.util.jsonl" -> "fen.util.path" [label="require"];
   "fen.util.log" -> "fen.util.log_sink" [label="require"];
