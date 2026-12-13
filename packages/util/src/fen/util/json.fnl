@@ -15,24 +15,24 @@
 ;;     null and empty_array (non-nil), array_mt (table).
 (local state (require :fen.util.json.state))
 
-(local SURFACE {:encode :function
-                :decode :function
-                :decode_array_with_array_mt :function
-                :null :any
-                :empty_array :any
-                :array_mt :table})
+;; Ordered (field kind) pairs: reported in this order, no table.sort (absent on Picotron).
+(local SURFACE [[:array_mt :table]
+                [:decode :function]
+                [:decode_array_with_array_mt :function]
+                [:empty_array :any]
+                [:encode :function]
+                [:null :any]])
 
 (fn missing-surface [lib]
-  "Sorted names of required fields `lib` lacks, or nil when complete."
+  "Names (alphabetical) of required fields `lib` lacks, or nil when complete."
   (if (not= (type lib) :table)
       [(.. "module table (got " (type lib) ")")]
-      (let [missing (icollect [field kind (pairs SURFACE)]
+      (let [missing (icollect [_ [field kind] (ipairs SURFACE)]
                       (let [v (. lib field)]
                         (when (or (= v nil)
                                   (and (not= kind :any) (not= (type v) kind)))
                           field)))]
         (when (> (length missing) 0)
-          (table.sort missing)
           missing))))
 
 (fn select-backend! []
