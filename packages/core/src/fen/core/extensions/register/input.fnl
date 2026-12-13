@@ -3,6 +3,8 @@
 (local state (require :fen.core.extensions.state))
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
+(local contribution (require :fen.core.extensions.register.contribution))
+(local sort (require :fen.util.sort))
 
 (local M {})
 
@@ -27,20 +29,11 @@
     (let [(_record unregister) (contrib.add! owner :input-handlers nil spec*)]
       (handle-result :input-handler spec.name owner unregister))))
 
-(fn by-order [a b]
-  (let [ao (or a.order 100)
-        bo (or b.order 100)]
-    (if (not= ao bo) (< ao bo)
-        (not= (tostring (or a.__owner "")) (tostring (or b.__owner "")))
-        (< (tostring (or a.__owner "")) (tostring (or b.__owner "")))
-        (< (tostring (or a.name "")) (tostring (or b.name ""))))))
-
 (fn ordered []
   (let [out []]
     (each [_ rec (ipairs (handlers))]
       (table.insert out rec))
-    (table.sort out by-order)
-    out))
+    (sort.stable! out (contribution.by-order 100))))
 
 ;; @doc fen.core.extensions.register.input.list
 ;; kind: function

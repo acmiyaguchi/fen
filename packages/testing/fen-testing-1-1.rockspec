@@ -41,6 +41,7 @@ set -eu
          ["fen.testing.macros"] = "src/fen/testing/macros.fnl",
          ["fen.testing.minimal_host"] = ".lrbuild/testing/minimal_host.lua",
          ["fen.testing.prop"] = ".lrbuild/testing/prop.lua",
+         ["fen.testing.sorts"] = ".lrbuild/testing/sorts.lua",
          ["fen.testing.tasks"] = ".lrbuild/testing/tasks.lua",
          ["fen.testing.tools"] = ".lrbuild/testing/tools.lua",
       },

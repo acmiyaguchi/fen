@@ -6,6 +6,7 @@
 (local session-backend (require :fen.core.extensions.register.session_backend))
 (local json (require :fen.util.json))
 (local minimal-host (require :fen.testing.minimal_host))
+(local sorts (require :fen.testing.sorts))
 
 (fn event-types [events]
   (let [out []]
@@ -439,8 +440,9 @@
                                                      :type)))))))
             (describe "under the minimal embedded-host surface"
                       (fn []
-                        (fn run-minimal! [?opts ?backends]
-                          (minimal-host.run {:backends (host-backends ?backends)}
+                        (fn run-minimal! [?opts ?backends ?table-sort]
+                          (minimal-host.run {:backends (host-backends ?backends)
+                                             :table-sort ?table-sort}
                                             (fn [req]
                                               (let [opts (collect [k v (pairs (or ?opts
                                                                                   {}))]
@@ -472,6 +474,7 @@
                                             "return package.searchers"
                                             "package.path = 'x'"
                                             "return xpcall(print, print)"
+                                            "return table.move"
                                             "fen_global = 1"
                                             "return require('cjson')"]
                                     {: violations : misses : stderr} (minimal-host.run {}
@@ -484,7 +487,7 @@
                                                                                                                          env))
                                                                                                             src))
                                                                                          (env.io.stderr:write "x")))]
-                                (assert.are.equal 8 (length violations))
+                                (assert.are.equal 9 (length violations))
                                 (assert.are.same [:cjson] misses)
                                 (assert.are.same ["x"] stderr)
                                 (assert.are.equal real.io _G.io)
@@ -670,6 +673,32 @@
                                                       (. (outcome minimal.value)
                                                          :stop-reason)))))
                                           {:n 40})))
+                        (it "sends the same requests when the host's table.sort orders ties differently"
+                            (fn []
+                              (fn turn [table-sort]
+                                (let [(http requests) (scripted-http [{:chunks [(sse-reply {:type :tool_use
+                                                                                            :id "toolu_1"
+                                                                                            :name :host_echo
+                                                                                            :input {:value "ok"}}
+                                                                                           :tool_use)]}
+                                                                      {:chunks [(sse-reply {:type :text
+                                                                                            :text "host reply"}
+                                                                                           :end_turn)]}])
+                                      result (run-minimal! {:coop? true
+                                                            :anthropic? true}
+                                                           {:fen.util.http.backend http}
+                                                           table-sort)]
+                                  (assert-clean! result)
+                                  {:reply result.value.reply
+                                   :bodies (icollect [_ r (ipairs requests)]
+                                             r.body)}))
+
+                              (let [native (turn nil)]
+                                (assert.are.equal "host reply" native.reply)
+                                (assert.are.equal 2 (length native.bodies))
+                                (assert.are.same native
+                                                 (turn sorts.tie-reversing!))
+                                (assert.are.same native (turn sorts.insertion!)))))
                         (it "logs a failed user-content hook and reports a failing tool"
                             (fn []
                               (let [result (run-minimal! {:coop? true

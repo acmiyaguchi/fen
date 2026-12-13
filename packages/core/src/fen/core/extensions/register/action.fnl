@@ -3,6 +3,8 @@
 (local state (require :fen.core.extensions.state))
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
+(local contribution (require :fen.core.extensions.register.contribution))
+(local sort (require :fen.util.sort))
 (local json-schema (require :fen.util.json_schema))
 (local protect (require :fen.util.protect))
 
@@ -33,13 +35,6 @@
                                            (util.deep-copy spec))]
     (handle-result :action spec.name owner unregister)))
 
-(fn by-owner-name [a b]
-  (let [ao (tostring a.owner)
-        bo (tostring b.owner)]
-    (if (not= ao bo)
-        (< ao bo)
-        (< (tostring a.name) (tostring b.name)))))
-
 (fn M.list []
   "Return harness-safe descriptors without executable callbacks."
   (ensure-state!)
@@ -49,8 +44,7 @@
                          :name record.name
                          :description record.description
                          :parameters record.parameters}))
-    (table.sort out by-owner-name)
-    out))
+    (sort.stable! out contribution.by-owner-name)))
 
 (fn find [owner name]
   (ensure-state!)

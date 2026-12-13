@@ -28,7 +28,7 @@
 ;; @doc fen.core.extensions.register.provider.list
 ;; kind: function
 ;; signature: (list) -> [ProviderInfo]
-;; summary: Return provider metadata for model selection, docs, and diagnostics while preserving provider implementation records internally.
+;; summary: Return provider metadata sorted by name for model selection, docs, and diagnostics while preserving provider implementation records internally.
 ;; tags: extensions providers introspection
 (fn M.list []
   (let [out []]
@@ -45,6 +45,8 @@
                          :compat p.compat
                          :api-key-var p.api-key-var
                          :auth-backend p.auth-backend}))
+    ;; By name (the unique registry key), so callers never see pairs() order.
+    (table.sort out #(< (tostring $1.name) (tostring $2.name)))
     out))
 
 M

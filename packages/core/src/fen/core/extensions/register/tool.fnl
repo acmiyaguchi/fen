@@ -1,6 +1,7 @@
 (local state (require :fen.core.extensions.state))
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
+(local sort (require :fen.util.sort))
 (local json-schema (require :fen.util.json_schema))
 (local logs (require :fen.core.extensions.logs))
 
@@ -36,20 +37,12 @@
 ;; summary: Return base ++ extension tools in canonical order (by name; equal names keep fold order, so the first is the earliest owner), independent of registration and reload order (#622).
 ;; tags: extensions register tools
 (fn M.merged [base]
-  (let [out []
-        pos {}]
+  (let [out []]
     (each [_ t (ipairs (or base []))]
       (table.insert out t))
     (each [_ t (ipairs state.tools-extra)]
       (table.insert out t))
-    (each [i t (ipairs out)]
-      (tset pos t i))
-    (table.sort out
-                (fn [a b]
-                  (let [an (tostring a.name)
-                        bn (tostring b.name)]
-                    (if (= an bn) (< (. pos a) (. pos b)) (< an bn)))))
-    out))
+    (sort.stable! out #(< (tostring $1.name) (tostring $2.name)))))
 
 ;; @doc fen.core.extensions.register.tool.list
 ;; kind: function

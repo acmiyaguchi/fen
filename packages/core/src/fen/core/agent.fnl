@@ -9,6 +9,7 @@
 (local clock (require :fen.util.clock))
 (local coroutines (require :fen.util.coroutines))
 (local protect (require :fen.util.protect))
+(local sort (require :fen.util.sort))
 (local session-backend (require :fen.core.extensions.register.session_backend))
 
 ;; @doc fen.core.agent.SAFETY-CAP
@@ -132,8 +133,9 @@
 (fn visible-tools [agent]
   "Visible tools for provider context: always-visible tools (exposure != :search)
    come first in their stable agent.tools order, followed by dynamically
-   activated :search tools sorted deterministically by tool name so tool
-   prefixes never shuffle across turns or reloads."
+   activated :search tools sorted deterministically by tool name (equal names
+   keep agent.tools order) so tool prefixes never shuffle across turns,
+   reloads, or hosts."
   (let [always []
         search-tools []]
     (each [_ tool (ipairs (or agent.tools []))]
@@ -142,7 +144,7 @@
           (when (= true
                    (. (or agent.active-tool-names {}) (tostring tool.name)))
             (table.insert search-tools tool))))
-    (table.sort search-tools (fn [a b] (< (tostring a.name) (tostring b.name))))
+    (sort.stable! search-tools #(< (tostring $1.name) (tostring $2.name)))
     (each [_ tool (ipairs search-tools)]
       (table.insert always tool))
     always))

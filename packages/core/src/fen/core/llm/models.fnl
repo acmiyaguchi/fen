@@ -10,6 +10,7 @@
        (require :fen.core.extensions.register.auth_backend))
 
 (local fuzzy (require :fen.util.fuzzy))
+(local sort (require :fen.util.sort))
 
 ;; @doc fen.core.llm.models.config-dir
 ;; kind: function
@@ -521,15 +522,17 @@
 
 (fn typo-ranked [query refs]
   (let [scored []]
-    (each [i m (ipairs (or refs []))]
-      (table.insert scored {:item m
-                            :distance (best-edit-distance query m)
-                            :canonical (canonical-model-id m)
-                            :index i}))
-    (table.sort scored (fn [a b]
-                         (if (= a.distance b.distance)
-                             (< a.canonical b.canonical)
-                             (< a.distance b.distance))))
+    (each [_ m (ipairs (or refs []))]
+      (table.insert scored
+                    {:item m
+                     :distance (best-edit-distance query m)
+                     :canonical (canonical-model-id m)}))
+    ;; Refs sharing a canonical id (one model under two aliases) keep catalog order.
+    (sort.stable! scored
+                  (fn [a b]
+                    (if (= a.distance b.distance)
+                        (< a.canonical b.canonical)
+                        (< a.distance b.distance))))
     (let [out []]
       (each [_ entry (ipairs scored)]
         (table.insert out entry.item))

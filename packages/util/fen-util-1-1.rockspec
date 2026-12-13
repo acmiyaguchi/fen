@@ -91,6 +91,7 @@ $(CC) $(CFLAGS) -I$(LUA_INCDIR) -shared vendor/fen_random.c -o .lrbuild/fen_rand
          ["fen.util.runtime"] = ".lrbuild/util/runtime.lua",
          ["fen.util.search.bitap"] = ".lrbuild/util/search/bitap.lua",
          ["fen.util.sha256"] = ".lrbuild/util/sha256.lua",
+         ["fen.util.sort"] = ".lrbuild/util/sort.lua",
          ["fen.util.sse"] = ".lrbuild/util/sse.lua",
          ["fen.util.stream_chunks"] = ".lrbuild/util/stream_chunks.lua",
          ["fen.util.subcommands"] = ".lrbuild/util/subcommands.lua",

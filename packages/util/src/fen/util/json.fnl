@@ -15,7 +15,7 @@
 ;;     null and empty_array (non-nil), array_mt (table).
 (local state (require :fen.util.json.state))
 
-;; Ordered (field kind) pairs: reported in this order, no table.sort (absent on Picotron).
+;; Ordered (field kind) pairs, reported in this order.
 (local SURFACE [[:array_mt :table]
                 [:decode :function]
                 [:decode_array_with_array_mt :function]
@@ -101,6 +101,19 @@
               (set ok? false)))
           (and ok? (= count n))))))
 
+;; Total order on table keys: by tostring, then type (1 before "1"), then
+;; numeric value (distinct floats can print alike). Keys still tied are equal,
+;; or non-scalar keys with a colliding __tostring, whose JSON keys collide anyway.
+(fn key-before? [a b]
+  (let [as (tostring a)
+        bs (tostring b)
+        at (type a)
+        bt (type b)]
+    (if (not= as bs) (< as bs)
+        (not= at bt) (< at bt)
+        (= at :number) (< a b)
+        false)))
+
 (fn encode-deterministic [v]
   (if (or (= v nil) (= v backend.null))
       "null"
@@ -118,7 +131,7 @@
                 (let [keys []]
                   (each [k _ (pairs v)]
                     (table.insert keys k))
-                  (table.sort keys (fn [a b] (< (tostring a) (tostring b))))
+                  (table.sort keys key-before?)
                   (let [parts []]
                     (each [_ k (ipairs keys)]
                       (table.insert parts

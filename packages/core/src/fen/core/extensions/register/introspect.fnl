@@ -3,6 +3,8 @@
 (local state (require :fen.core.extensions.state))
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
+(local contribution (require :fen.core.extensions.register.contribution))
+(local sort (require :fen.util.sort))
 (local events (require :fen.core.extensions.events))
 (local protect (require :fen.util.protect))
 
@@ -24,13 +26,6 @@
                                            (util.deep-copy spec))]
     (handle-result :introspect spec.name owner unregister)))
 
-(fn by-owner-name [a b]
-  (let [ao (tostring (or a.__owner a.owner ""))
-        bo (tostring (or b.__owner b.owner ""))]
-    (if (not= ao bo)
-        (< ao bo)
-        (< (tostring (or a.name "")) (tostring (or b.name ""))))))
-
 (fn M.list []
   (ensure-state!)
   (let [out []]
@@ -39,8 +34,7 @@
                          :owner rec.__owner
                          :description rec.description
                          :snapshot rec.snapshot}))
-    (table.sort out by-owner-name)
-    out))
+    (sort.stable! out contribution.by-owner-name)))
 
 (fn sanitize [v seen]
   "Copy snapshot output into plain JSON-friendly data. Unsupported values are

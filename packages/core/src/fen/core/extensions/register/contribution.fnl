@@ -2,18 +2,37 @@
 
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
+(local sort (require :fen.util.sort))
 
 (local M {})
 
-(fn M.by-order [a b]
-  (let [ao (or a.order 50)
-        bo (or b.order 50)]
-    (if (not= ao bo) (< ao bo)
-        (not= (tostring (or a.owner a.__owner ""))
-              (tostring (or b.owner b.__owner "")))
-        (< (tostring (or a.owner a.__owner ""))
-           (tostring (or b.owner b.__owner "")))
-        (< (tostring (or a.name "")) (tostring (or b.name ""))))))
+(fn owner-key [r] (tostring (or r.__owner r.owner "")))
+(fn name-key [r] (tostring (or r.name "")))
+
+;; @doc fen.core.extensions.register.contribution.by-owner-name
+;; kind: function
+;; signature: (by-owner-name a b) -> boolean
+;; summary: Strict weak order on registry records by owner, then name; sort with fen.util.sort.stable! so records it ties (one owner registering a name twice) keep fold order.
+;; tags: extensions register contribution sort
+(fn M.by-owner-name [a b]
+  (let [ao (owner-key a)
+        bo (owner-key b)]
+    (if (not= ao bo)
+        (< ao bo)
+        (< (name-key a) (name-key b)))))
+
+;; @doc fen.core.extensions.register.contribution.by-order
+;; kind: function
+;; signature: (by-order default-order) -> (fn [a b] boolean)
+;; summary: Strict weak order on registry records by :order (missing = default-order), then owner, then name.
+;; tags: extensions register contribution sort
+(fn M.by-order [default-order]
+  (fn [a b]
+    (let [ao (or a.order default-order)
+          bo (or b.order default-order)]
+      (if (not= ao bo)
+          (< ao bo)
+          (M.by-owner-name a b)))))
 
 (fn apply-defaults! [record defaults]
   (each [k v (pairs (or defaults {}))]
@@ -48,7 +67,7 @@
           (tset item field (. rec field)))
         (table.insert out item)))
     (when opts.sort-by-order?
-      (table.sort out M.by-order))
+      (sort.stable! out (M.by-order 50)))
     out))
 
 M
