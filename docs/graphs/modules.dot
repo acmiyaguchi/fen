@@ -259,6 +259,9 @@ digraph fen_modules {
   "fen.util.process" [fillcolor="lightyellow", label="fen.util.process", style="filled", tooltip="packages/util/src/fen/util/process/init.fnl persistent"];
   "fen.util.process.backend" [fillcolor="lightyellow", label="fen.util.process.backend", style="filled", tooltip="packages/util/src/fen/util/process/backend.fnl persistent"];
   "fen.util.process.backends.posix" [fillcolor="lightyellow", label="fen.util.process.backends.posix", style="filled", tooltip="packages/util/src/fen/util/process/backends/posix.fnl persistent"];
+  "fen.util.protect" [fillcolor="lightyellow", label="fen.util.protect", style="filled", tooltip="packages/util/src/fen/util/protect/init.fnl persistent"];
+  "fen.util.protect.backend" [fillcolor="lightyellow", label="fen.util.protect.backend", style="filled", tooltip="packages/util/src/fen/util/protect/backend.fnl persistent"];
+  "fen.util.protect.backends.native" [fillcolor="lightyellow", label="fen.util.protect.backends.native", style="filled", tooltip="packages/util/src/fen/util/protect/backends/native.fnl persistent"];
   "fen.util.random" [fillcolor="lightyellow", label="fen.util.random", style="filled", tooltip="packages/util/src/fen/util/random/init.fnl persistent"];
   "fen.util.random.backend" [fillcolor="lightyellow", label="fen.util.random.backend", style="filled", tooltip="packages/util/src/fen/util/random/backend.fnl persistent"];
   "fen.util.random.backends.native" [fillcolor="lightyellow", label="fen.util.random.backends.native", style="filled", tooltip="packages/util/src/fen/util/random/backends/native.fnl persistent"];
@@ -312,6 +315,7 @@ digraph fen_modules {
   "fen.core.agent" -> "fen.util.clock" [label="require"];
   "fen.core.agent" -> "fen.util.coroutines" [label="require"];
   "fen.core.agent" -> "fen.util.log" [label="require"];
+  "fen.core.agent" -> "fen.util.protect" [label="require"];
   "fen.core.agent" -> "fen.util.text" [label="require"];
   "fen.core.agent" -> "fen.util.tokens" [label="require"];
   "fen.core.diagnostics" -> "fen.core.extensions.state" [label="require"];
@@ -328,6 +332,7 @@ digraph fen_modules {
   "fen.core.extensions.events" -> "fen.util.jsonl" [label="require"];
   "fen.core.extensions.events" -> "fen.util.log" [label="require"];
   "fen.core.extensions.events" -> "fen.util.path" [label="require"];
+  "fen.core.extensions.events" -> "fen.util.protect" [label="require"];
   "fen.core.extensions.events" -> "fen.util.redact" [label="require"];
   "fen.core.extensions.events" -> "fen.util.text" [label="require"];
   "fen.core.extensions.input" -> "fen.core.extensions.register.input" [label="require"];
@@ -404,6 +409,7 @@ digraph fen_modules {
   "fen.core.extensions.register.action" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.register.action" -> "fen.core.extensions.util" [label="require"];
   "fen.core.extensions.register.action" -> "fen.util.json_schema" [label="require"];
+  "fen.core.extensions.register.action" -> "fen.util.protect" [label="require"];
   "fen.core.extensions.register.auth_backend" -> "fen.core.extensions.contrib" [label="require"];
   "fen.core.extensions.register.auth_backend" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.register.auth_backend" -> "fen.core.extensions.util" [label="require"];
@@ -412,6 +418,7 @@ digraph fen_modules {
   "fen.core.extensions.register.command" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.register.command" -> "fen.core.extensions.util" [label="require"];
   "fen.core.extensions.register.command" -> "fen.core.tasks" [color="gray50", label="late", style="dashed"];
+  "fen.core.extensions.register.command" -> "fen.util.protect" [label="require"];
   "fen.core.extensions.register.command" -> "fen.util.text" [label="require"];
   "fen.core.extensions.register.contribution" -> "fen.core.extensions.contrib" [label="require"];
   "fen.core.extensions.register.contribution" -> "fen.core.extensions.util" [label="require"];
@@ -420,6 +427,7 @@ digraph fen_modules {
   "fen.core.extensions.register.hook" -> "fen.core.extensions.contrib" [label="require"];
   "fen.core.extensions.register.hook" -> "fen.core.extensions.events" [label="require"];
   "fen.core.extensions.register.hook" -> "fen.core.extensions.state" [label="require"];
+  "fen.core.extensions.register.hook" -> "fen.util.protect" [label="require"];
   "fen.core.extensions.register.input" -> "fen.core.extensions.contrib" [label="require"];
   "fen.core.extensions.register.input" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.register.input" -> "fen.core.extensions.util" [label="require"];
@@ -427,6 +435,7 @@ digraph fen_modules {
   "fen.core.extensions.register.introspect" -> "fen.core.extensions.events" [label="require"];
   "fen.core.extensions.register.introspect" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.register.introspect" -> "fen.core.extensions.util" [label="require"];
+  "fen.core.extensions.register.introspect" -> "fen.util.protect" [label="require"];
   "fen.core.extensions.register.panel" -> "fen.core.extensions.register.contribution" [label="require"];
   "fen.core.extensions.register.panel" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.register.presenter" -> "fen.core.extensions.contrib" [label="require"];
@@ -450,6 +459,7 @@ digraph fen_modules {
   "fen.core.extensions.register.tool" -> "fen.util.json_schema" [label="require"];
   "fen.core.extensions.rocks" -> "fen.core.extensions.build" [color="gray50", label="optional", style="dotted"];
   "fen.core.extensions.rocks" -> "fen.util.path" [label="require"];
+  "fen.core.extensions.rocks" -> "fen.util.protect" [label="require"];
   "fen.core.extensions.test_api" -> "fen.core.extensions.contrib" [label="require"];
   "fen.core.extensions.test_api" -> "fen.core.extensions.events" [label="require"];
   "fen.core.extensions.test_api" -> "fen.core.extensions.loader.api" [label="require"];
@@ -485,6 +495,7 @@ digraph fen_modules {
   "fen.core.tasks" -> "fen.core.tasks" [color="gray50", label="late", style="dashed"];
   "fen.core.tasks" -> "fen.core.tasks.state" [label="require"];
   "fen.core.tasks" -> "fen.util.coroutines" [label="require"];
+  "fen.core.tasks" -> "fen.util.protect" [label="require"];
   "fen.core.tools" -> "fen.core.extensions.register.hook" [label="require"];
   "fen.core.tools" -> "fen.core.types" [label="require"];
   "fen.core.tools" -> "fen.util.clock" [label="require"];
@@ -1029,6 +1040,7 @@ digraph fen_modules {
   "fen.session_lifecycle" -> "fen.util.log" [label="require"];
   "fen.session_lifecycle" -> "fen.util.path" [label="require"];
   "fen.testing" -> "fen.util.log_sink" [color="gray50", label="late", style="dashed"];
+  "fen.testing" -> "fen.util.protect" [color="gray50", label="late", style="dashed"];
   "fen.testing.json_backends" -> "fen.util.json" [color="gray50", label="late", style="dashed"];
   "fen.testing.json_backends" -> "fen.util.json" [color="gray50", label="optional", style="dotted"];
   "fen.testing.json_backends" -> "fen.util.json.pure" [color="gray50", label="late", style="dashed"];
@@ -1075,6 +1087,7 @@ digraph fen_modules {
   "fen.util.file_mutex" -> "fen.util.sha256" [label="require"];
   "fen.util.flat_extensions" -> "fen.util.path" [label="require"];
   "fen.util.flat_extensions" -> "fen.util.process" [color="gray50", label="late", style="dashed"];
+  "fen.util.flat_extensions" -> "fen.util.protect" [label="require"];
   "fen.util.frontmatter" -> "fen.util.text" [label="require"];
   "fen.util.headless_progress" -> "fen.util.clock" [label="require"];
   "fen.util.http" -> "fen.util.http.backend" [label="require"];
@@ -1094,8 +1107,11 @@ digraph fen_modules {
   "fen.util.process" -> "fen.util.clock" [label="require"];
   "fen.util.process" -> "fen.util.path" [label="require"];
   "fen.util.process" -> "fen.util.process.backend" [label="require"];
+  "fen.util.process" -> "fen.util.protect" [label="require"];
   "fen.util.process" -> "fen.util.random" [label="require"];
   "fen.util.process.backend" -> "fen.util.process.backends.posix" [label="require"];
+  "fen.util.protect" -> "fen.util.protect.backend" [label="require"];
+  "fen.util.protect.backend" -> "fen.util.protect.backends.native" [label="require"];
   "fen.util.random" -> "fen.util.random.backend" [label="require"];
   "fen.util.random.backend" -> "fen.util.random.backends.native" [label="require"];
   "fen.util.runtime" -> "fen.util.path" [label="require"];

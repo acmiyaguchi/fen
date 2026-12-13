@@ -4,6 +4,7 @@
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
 (local events (require :fen.core.extensions.events))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -68,7 +69,7 @@
                 :error (tostring err)}))
 
 (fn collect-one [rec ctx]
-  (let [(ok? value-or-err) (xpcall (fn [] (rec.snapshot ctx)) debug.traceback)]
+  (let [(ok? value-or-err) (protect.call (fn [] (rec.snapshot ctx)))]
     (if ok?
         (sanitize value-or-err {})
         (do

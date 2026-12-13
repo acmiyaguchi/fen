@@ -2,6 +2,7 @@
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
 (local events (require :fen.core.extensions.events))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -56,8 +57,7 @@
               (events.emit {:type :error
                             :error (.. "/" name
                                        " is disabled while the agent is running")})
-              (let [(ok? err) (xpcall #(rec.handler args caller-state)
-                                      debug.traceback)]
+              (let [(ok? err) (protect.call #(rec.handler args caller-state))]
                 (when (not ok?)
                   (events.emit {:type :error
                                 :error (.. "/" name ": " (first-line err))

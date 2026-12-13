@@ -9,6 +9,7 @@
 (local clock (require :fen.util.clock))
 (local path (require :fen.util.path))
 (local random (require :fen.util.random))
+(local protect (require :fen.util.protect))
 
 (local CHUNK-SIZE 4096)
 (local DEFAULT-MAX-LINES 2000)
@@ -60,11 +61,10 @@
   "Drain a popen pipe and close it in all paths. Cooperative callers can
    raise through yield-fn; this helper still closes the FILE* before
    rethrowing so long-lived shell children do not keep pipe resources open."
-  (let [(ok? result) (xpcall (fn []
-                               (if ?yield-fn
-                                   (read-pipe-coop pipe ?yield-fn)
-                                   (or (pipe:read :*a) "")))
-                             debug.traceback)]
+  (let [(ok? result) (protect.call (fn []
+                                     (if ?yield-fn
+                                         (read-pipe-coop pipe ?yield-fn)
+                                         (or (pipe:read :*a) ""))))]
     (pipe:close)
     (if ok? result (error result))))
 

@@ -1,6 +1,7 @@
 (local state (require :fen.core.extensions.state))
 (local contrib (require :fen.core.extensions.contrib))
 (local events (require :fen.core.extensions.events))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -31,7 +32,7 @@
   "Run all hooks in fold (load) order until one blocks."
   (var blocked nil)
   (each [_ entry (ipairs state.hooks.before-tool) &until blocked]
-    (let [(ok? result) (xpcall #(entry.fn ctx) debug.traceback)]
+    (let [(ok? result) (protect.call #(entry.fn ctx))]
       (if (not ok?)
           (let [reason (.. "policy hook failed" " (owner "
                            (tostring entry.__owner) "): " (tostring result))]

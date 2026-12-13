@@ -8,6 +8,7 @@
 (local redact (require :fen.util.redact))
 (local path (require :fen.util.path))
 (local diagnostics (require :fen.core.diagnostics))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -105,7 +106,7 @@
     (each [_ entry (ipairs snapshot)]
       ;; An earlier handler may have removed this entry from the live bucket.
       (when (bucket-contains? bucket entry)
-        (let [(ok? err) (xpcall #(entry.fn ev) debug.traceback)]
+        (let [(ok? err) (protect.call #(entry.fn ev))]
           (when (not ok?)
             (report-handler-error entry ev err)))))))
 

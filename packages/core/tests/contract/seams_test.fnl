@@ -10,6 +10,7 @@
                           (h.restore-clock!)
                           (h.restore-process!)
                           (h.restore-random!)
+                          (h.restore-protect!)
                           (h.restore-checksum!)
                           (h.restore-storage!)
                           (h.restore-discover-enumeration!)
@@ -175,15 +176,19 @@
                                        :now-ms (fn [] 1700000000123)
                                        :sleep-ms (fn [_] nil)}
                         random-backend {:bytes (fn [n] (string.rep "h" n))}
+                        protect-backend {:xpcall (fn [_ _] (values true :host))}
                         seams [:fen.util.clock
                                :fen.util.http
                                :fen.util.path
+                               :fen.util.protect
                                :fen.util.random]]
                     (h.stub-path-vfs! vfs)
                     (h.stub-http! http-backend.request)
                     (h.stub-clock! clock-backend)
                     (h.stub-random! random-backend)
+                    (h.stub-protect! protect-backend)
                     (let [http (require :fen.util.http)
+                          protect (require :fen.util.protect)
                           path (require :fen.util.path)
                           clock (require :fen.util.clock)
                           random (require :fen.util.random)
@@ -223,7 +228,8 @@
                       (assert.are.equal "/host" (path.home))
                       (assert.are.equal 42 (clock.monotonic-ms))
                       (assert.are.equal 1700000000123 (clock.now-ms))
-                      (assert.are.equal "hh" (random.bytes 2))))))
+                      (assert.are.equal "hh" (random.bytes 2))
+                      (assert.are.same [true :host] [(protect.call #nil)])))))
             (it "fails fast for a cooperative-only HTTP backend without yield"
                 (fn []
                   (local dispatched {:n 0})

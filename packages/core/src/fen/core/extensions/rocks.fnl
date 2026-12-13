@@ -1,6 +1,7 @@
 ;; Fen-managed rocks tree and `fen ext build` via embedded LuaRocks (no system luarocks).
 
 (local path (require :fen.util.path))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -167,14 +168,13 @@
           (lfs.chdir dir)
           (let [old-arg0 (?. _G :arg 0)]
             (when _G.arg (tset _G.arg 0 (lua-exe-for-luarocks)))
-            (let [(ok? err) (xpcall #(cmd.run_command "fen bundled LuaRocks"
-                                                      {:make :luarocks.cmd.make}
-                                                      :luarocks.cmd.external
-                                                      :make :--tree tree
-                                                      rockspec-name
-                                                      (.. "LUA="
-                                                          (lua-exe-for-luarocks)))
-                                    debug.traceback)]
+            (let [(ok? err) (protect.call #(cmd.run_command "fen bundled LuaRocks"
+                                                            {:make :luarocks.cmd.make}
+                                                            :luarocks.cmd.external
+                                                            :make :--tree tree
+                                                            rockspec-name
+                                                            (.. "LUA="
+                                                                (lua-exe-for-luarocks))))]
               (when _G.arg (tset _G.arg 0 old-arg0))
               (when old-cwd (pcall lfs.chdir old-cwd))
               (if ok?

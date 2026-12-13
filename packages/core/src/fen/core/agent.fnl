@@ -8,6 +8,7 @@
 (local token-util (require :fen.util.tokens))
 (local clock (require :fen.util.clock))
 (local coroutines (require :fen.util.coroutines))
+(local protect (require :fen.util.protect))
 (local session-backend (require :fen.core.extensions.register.session_backend))
 
 ;; @doc fen.core.agent.SAFETY-CAP
@@ -647,7 +648,7 @@
    forwards yield-fn into each tool's :execute so coop-aware tools can
    yield).
 
-   `step` always wraps this in an xpcall and owns the close-turn boundary:
+   `step` always wraps this in a protected call and owns the close-turn boundary:
    any unwind (cancel or crash) leaves pairing to it, so no path here pairs
    calls on the way out.
 
@@ -801,10 +802,12 @@
         yield! (when coop? (make-yield ?cancel-fn))]
     (set agent.emitted-tool-calls {})
     (append-message! agent (user-message agent user-msg))
-    (let [(ok? result status err) (xpcall #(step-loop agent yield! tool-choice)
-                                          #(if (= $1 CANCEL-MARKER)
-                                               $1
-                                               (debug.traceback (tostring $1) 2)))
+    (let [(ok? result status err) (protect.call #(step-loop agent yield!
+                                                            tool-choice)
+                                                #(if (= $1 CANCEL-MARKER)
+                                                     $1
+                                                     (debug.traceback (tostring $1)
+                                                                      2)))
           outcome (close-turn! agent ok? result status err)]
       (values outcome.text outcome))))
 

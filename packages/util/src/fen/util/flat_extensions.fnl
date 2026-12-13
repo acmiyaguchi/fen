@@ -1,6 +1,7 @@
 ;; Lua searcher mapping `fen.extensions.<snake>` requires to flat extension sources; `?`-substitution cannot strip the prefix, so a real searcher is required.
 
 (local path (require :fen.util.path))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -66,25 +67,29 @@
         (var failed? false)
 
         (fn visit [cur rel]
-          (let [(ok? _err) (xpcall (fn []
-                                     (each [name (l.dir cur)]
-                                       (when (and (not= name ".")
-                                                  (not= name "..")
-                                                  (not= name ""))
-                                         (let [child (.. cur "/" name)
-                                               child-rel (if (= rel "") name
-                                                             (.. rel "/" name))
-                                               mode (l.attributes child :mode)]
-                                           (if (and (= mode :file)
-                                                    (or (= name "manifest.fnl")
-                                                        (= name "manifest.lua")))
-                                               (when (not (. seen cur))
-                                                 (tset seen cur true)
-                                                 (table.insert out cur))
-                                               (and (= mode :directory)
-                                                    (not (M.ignored-component? child-rel)))
-                                               (visit child child-rel))))))
-                                   debug.traceback)]
+          (let [(ok? _err) (protect.call (fn []
+                                           (each [name (l.dir cur)]
+                                             (when (and (not= name ".")
+                                                        (not= name "..")
+                                                        (not= name ""))
+                                               (let [child (.. cur "/" name)
+                                                     child-rel (if (= rel "")
+                                                                   name
+                                                                   (.. rel "/"
+                                                                       name))
+                                                     mode (l.attributes child
+                                                                        :mode)]
+                                                 (if (and (= mode :file)
+                                                          (or (= name
+                                                                 "manifest.fnl")
+                                                              (= name
+                                                                 "manifest.lua")))
+                                                     (when (not (. seen cur))
+                                                       (tset seen cur true)
+                                                       (table.insert out cur))
+                                                     (and (= mode :directory)
+                                                          (not (M.ignored-component? child-rel)))
+                                                     (visit child child-rel)))))))]
             (when (not ok?)
               (set failed? true))))
 

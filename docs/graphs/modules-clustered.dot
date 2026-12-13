@@ -499,6 +499,9 @@ digraph fen_modules_clustered {
     "fen.util.process" [fillcolor="lightyellow", label="fen.util.process", style="filled", tooltip="packages/util/src/fen/util/process/init.fnl persistent"];
     "fen.util.process.backend" [fillcolor="lightyellow", label="fen.util.process.backend", style="filled", tooltip="packages/util/src/fen/util/process/backend.fnl persistent"];
     "fen.util.process.backends.posix" [fillcolor="lightyellow", label="fen.util.process.backends.posix", style="filled", tooltip="packages/util/src/fen/util/process/backends/posix.fnl persistent"];
+    "fen.util.protect" [fillcolor="lightyellow", label="fen.util.protect", style="filled", tooltip="packages/util/src/fen/util/protect/init.fnl persistent"];
+    "fen.util.protect.backend" [fillcolor="lightyellow", label="fen.util.protect.backend", style="filled", tooltip="packages/util/src/fen/util/protect/backend.fnl persistent"];
+    "fen.util.protect.backends.native" [fillcolor="lightyellow", label="fen.util.protect.backends.native", style="filled", tooltip="packages/util/src/fen/util/protect/backends/native.fnl persistent"];
     "fen.util.random" [fillcolor="lightyellow", label="fen.util.random", style="filled", tooltip="packages/util/src/fen/util/random/init.fnl persistent"];
     "fen.util.random.backend" [fillcolor="lightyellow", label="fen.util.random.backend", style="filled", tooltip="packages/util/src/fen/util/random/backend.fnl persistent"];
     "fen.util.random.backends.native" [fillcolor="lightyellow", label="fen.util.random.backends.native", style="filled", tooltip="packages/util/src/fen/util/random/backends/native.fnl persistent"];
@@ -547,6 +550,7 @@ digraph fen_modules_clustered {
   "fen.core.agent" -> "fen.util.clock";
   "fen.core.agent" -> "fen.util.coroutines";
   "fen.core.agent" -> "fen.util.log";
+  "fen.core.agent" -> "fen.util.protect";
   "fen.core.agent" -> "fen.util.text";
   "fen.core.agent" -> "fen.util.tokens";
   "fen.core.diagnostics" -> "fen.core.extensions.state";
@@ -563,6 +567,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.events" -> "fen.util.jsonl";
   "fen.core.extensions.events" -> "fen.util.log";
   "fen.core.extensions.events" -> "fen.util.path";
+  "fen.core.extensions.events" -> "fen.util.protect";
   "fen.core.extensions.events" -> "fen.util.redact";
   "fen.core.extensions.events" -> "fen.util.text";
   "fen.core.extensions.input" -> "fen.core.extensions.register.input";
@@ -639,6 +644,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.register.action" -> "fen.core.extensions.state";
   "fen.core.extensions.register.action" -> "fen.core.extensions.util";
   "fen.core.extensions.register.action" -> "fen.util.json_schema";
+  "fen.core.extensions.register.action" -> "fen.util.protect";
   "fen.core.extensions.register.auth_backend" -> "fen.core.extensions.contrib";
   "fen.core.extensions.register.auth_backend" -> "fen.core.extensions.state";
   "fen.core.extensions.register.auth_backend" -> "fen.core.extensions.util";
@@ -647,6 +653,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.register.command" -> "fen.core.extensions.state";
   "fen.core.extensions.register.command" -> "fen.core.extensions.util";
   "fen.core.extensions.register.command" -> "fen.core.tasks";
+  "fen.core.extensions.register.command" -> "fen.util.protect";
   "fen.core.extensions.register.command" -> "fen.util.text";
   "fen.core.extensions.register.contribution" -> "fen.core.extensions.contrib";
   "fen.core.extensions.register.contribution" -> "fen.core.extensions.util";
@@ -655,6 +662,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.register.hook" -> "fen.core.extensions.contrib";
   "fen.core.extensions.register.hook" -> "fen.core.extensions.events";
   "fen.core.extensions.register.hook" -> "fen.core.extensions.state";
+  "fen.core.extensions.register.hook" -> "fen.util.protect";
   "fen.core.extensions.register.input" -> "fen.core.extensions.contrib";
   "fen.core.extensions.register.input" -> "fen.core.extensions.state";
   "fen.core.extensions.register.input" -> "fen.core.extensions.util";
@@ -662,6 +670,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.register.introspect" -> "fen.core.extensions.events";
   "fen.core.extensions.register.introspect" -> "fen.core.extensions.state";
   "fen.core.extensions.register.introspect" -> "fen.core.extensions.util";
+  "fen.core.extensions.register.introspect" -> "fen.util.protect";
   "fen.core.extensions.register.panel" -> "fen.core.extensions.register.contribution";
   "fen.core.extensions.register.panel" -> "fen.core.extensions.state";
   "fen.core.extensions.register.presenter" -> "fen.core.extensions.contrib";
@@ -685,6 +694,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.register.tool" -> "fen.util.json_schema";
   "fen.core.extensions.rocks" -> "fen.core.extensions.build";
   "fen.core.extensions.rocks" -> "fen.util.path";
+  "fen.core.extensions.rocks" -> "fen.util.protect";
   "fen.core.extensions.test_api" -> "fen.core.extensions.contrib";
   "fen.core.extensions.test_api" -> "fen.core.extensions.events";
   "fen.core.extensions.test_api" -> "fen.core.extensions.loader.api";
@@ -720,6 +730,7 @@ digraph fen_modules_clustered {
   "fen.core.tasks" -> "fen.core.tasks";
   "fen.core.tasks" -> "fen.core.tasks.state";
   "fen.core.tasks" -> "fen.util.coroutines";
+  "fen.core.tasks" -> "fen.util.protect";
   "fen.core.tools" -> "fen.core.extensions.register.hook";
   "fen.core.tools" -> "fen.core.types";
   "fen.core.tools" -> "fen.util.clock";
@@ -1264,6 +1275,7 @@ digraph fen_modules_clustered {
   "fen.session_lifecycle" -> "fen.util.log";
   "fen.session_lifecycle" -> "fen.util.path";
   "fen.testing" -> "fen.util.log_sink";
+  "fen.testing" -> "fen.util.protect";
   "fen.testing.json_backends" -> "fen.util.json";
   "fen.testing.json_backends" -> "fen.util.json";
   "fen.testing.json_backends" -> "fen.util.json.pure";
@@ -1310,6 +1322,7 @@ digraph fen_modules_clustered {
   "fen.util.file_mutex" -> "fen.util.sha256";
   "fen.util.flat_extensions" -> "fen.util.path";
   "fen.util.flat_extensions" -> "fen.util.process";
+  "fen.util.flat_extensions" -> "fen.util.protect";
   "fen.util.frontmatter" -> "fen.util.text";
   "fen.util.headless_progress" -> "fen.util.clock";
   "fen.util.http" -> "fen.util.http.backend";
@@ -1329,8 +1342,11 @@ digraph fen_modules_clustered {
   "fen.util.process" -> "fen.util.clock";
   "fen.util.process" -> "fen.util.path";
   "fen.util.process" -> "fen.util.process.backend";
+  "fen.util.process" -> "fen.util.protect";
   "fen.util.process" -> "fen.util.random";
   "fen.util.process.backend" -> "fen.util.process.backends.posix";
+  "fen.util.protect" -> "fen.util.protect.backend";
+  "fen.util.protect.backend" -> "fen.util.protect.backends.native";
   "fen.util.random" -> "fen.util.random.backend";
   "fen.util.random.backend" -> "fen.util.random.backends.native";
   "fen.util.runtime" -> "fen.util.path";

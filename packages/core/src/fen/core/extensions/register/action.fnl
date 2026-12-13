@@ -4,6 +4,7 @@
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
 (local json-schema (require :fen.util.json_schema))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -82,9 +83,9 @@
                                    :message (tostring valid?)}]})
               (not valid?)
               (failure owner name "invalid action arguments" {:details errors})
-              (let [(ok? value-or-error) (xpcall (fn []
-                                                   (record.invoke safe-args ctx))
-                                                 debug.traceback)]
+              (let [(ok? value-or-error) (protect.call (fn []
+                                                         (record.invoke safe-args
+                                                                        ctx)))]
                 (if (not ok?)
                     (failure owner name "action invocation failed"
                              {:details [{:field "action"

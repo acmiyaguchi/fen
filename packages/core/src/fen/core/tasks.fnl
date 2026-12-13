@@ -29,6 +29,7 @@
 (local state (require :fen.core.tasks.state))
 (local events (require :fen.core.extensions.events))
 (local coroutines (require :fen.util.coroutines))
+(local protect (require :fen.util.protect))
 
 (local M {})
 
@@ -362,7 +363,7 @@
 (fn run-held [hid build]
   "The protected body of holder hid: build the body here, inside the
    coroutine, run it, and release on every exit."
-  (let [result (table.pack (xpcall #((build)) keep-error))]
+  (let [result (table.pack (protect.call #((build)) keep-error))]
     ;; Resolved through the module table: the body may span a /reload.
     ((. (require :fen.core.tasks) :release!) hid)
     (if (. result 1)
