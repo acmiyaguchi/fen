@@ -107,3 +107,21 @@
             (it "is true when expires is missing"
                 (fn []
                   (assert.is_true (codex.expiring-soon? {}))))))
+
+(describe "auth.openai_codex.refresh! OAuth error bodies"
+          (fn []
+            (it "reports a status-less invalid_grant as HTTP 400 with its description"
+                (fn []
+                  (let [http (require :fen.util.http)
+                        old-request http.request]
+                    (set http.request
+                         (fn [_]
+                           {:body "{\"error\":\"invalid_grant\",\"error_description\":\"Refresh token expired\"}"}))
+                    (let [(ok? err) (pcall codex.refresh! "rt")]
+                      (set http.request old-request)
+                      (assert.is_false ok?)
+                      (assert.is_truthy (string.find (tostring err) "HTTP 400"
+                                                     1 true))
+                      (assert.is_truthy (string.find (tostring err)
+                                                     "Refresh token expired" 1
+                                                     true))))))))
