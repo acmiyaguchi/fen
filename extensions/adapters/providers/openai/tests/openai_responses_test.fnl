@@ -2080,3 +2080,41 @@
                                        (icollect [_ b (ipairs asst.content)]
                                          b.type))
                       (assert.are.equal "plan" (. asst.content 1 :thinking))))))))
+
+(describe "providers.openai_responses_shared malformed frames"
+          (fn []
+            (it "records a data: null frame as a parser error instead of raising"
+                (fn []
+                  (let [(state parser parser-error) (shared.make-stream-pipeline "gpt-5.5"
+                                                                                 nil)]
+                    (parser.feed "data: null\n\n")
+                    (assert.is_truthy (string.find parser-error.message
+                                                   "malformed stream event" 1
+                                                   true))
+                    (assert.is_false state.saw-terminal?))))
+            (it "records a throwing event mapper as a parser error"
+                (fn []
+                  (let [(_ parser parser-error) (shared.make-stream-pipeline "gpt-5.5"
+                                                                             nil
+                                                                             (fn [ev]
+                                                                               (. ev.response
+                                                                                  :id)))]
+                    (parser.feed "data: {\"type\":\"response.done\"}")
+                    (parser.finish)
+                    (assert.is_truthy parser-error.message))))
+            (it "a 403 with an unterminated data: null frame reports the HTTP error"
+                (fn []
+                  (let [(state parser parser-error) (shared.make-stream-pipeline "gpt-5.5"
+                                                                                 nil)
+                        body "event: error\ndata: null"]
+                    (parser.feed body)
+                    (let [(ok? asst) (pcall shared.finalize-stream state parser
+                                            parser-error :openai-responses
+                                            :openai "gpt-5.5"
+                                            {:status 403 : body :headers {}} nil
+                                            nil)]
+                      (assert.is_true ok? (tostring asst))
+                      (assert.is_nil parser-error.message)
+                      (assert.is_truthy (string.find asst.error-message
+                                                     "HTTP 403" 1 true))
+                      (cleanup-diagnostic! asst)))))))

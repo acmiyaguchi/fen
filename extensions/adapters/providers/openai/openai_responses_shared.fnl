@@ -1134,16 +1134,25 @@
                                                               ev.data)]
                                      (if (not ok?)
                                          (set parser-error.message decoded)
-                                         (do
-                                           (trace-event! :decoded decoded)
-                                           (let [mapped (if event-mapper
-                                                            (event-mapper decoded)
-                                                            decoded)]
-                                             (when mapped
-                                               (when (not= mapped decoded)
-                                                 (trace-event! :mapped mapped))
-                                               (process-event! state mapped
-                                                               on-event)))))))))]
+                                         (not (streaming.event-object? decoded))
+                                         (set parser-error.message
+                                              (.. "malformed stream event: "
+                                                  (string.sub ev.data 1 200)))
+                                         (streaming.guard-frame parser-error
+                                                                (fn []
+                                                                  (trace-event! :decoded
+                                                                                decoded)
+                                                                  (let [mapped (if event-mapper
+                                                                                   (event-mapper decoded)
+                                                                                   decoded)]
+                                                                    (when mapped
+                                                                      (when (not= mapped
+                                                                                  decoded)
+                                                                        (trace-event! :mapped
+                                                                                      mapped))
+                                                                      (process-event! state
+                                                                                      mapped
+                                                                                      on-event))))))))))]
     (values state parser parser-error)))
 
 ;; @doc fen.extensions.provider_openai.openai_responses_shared.build-request-opts
@@ -1193,7 +1202,9 @@
                      resp
                      on-event
                      ?request-opts]
-  (when (not resp.error) (parser.finish))
+  ;; Flush a buffered final frame only for a 2xx: a non-2xx body is the HTTP
+  ;; error, not a stream.
+  (when (streaming.success? resp) (parser.finish))
   (if resp.error
       (let [path (write-failure-diagnostic! api provider model resp
                                             ?request-opts :transport)
@@ -1202,13 +1213,13 @@
         (when on-event (on-event {:type :error :message asst}))
         asst)
       ;; The HTTP error wins over a parser error the error body may have caused.
-      (or (< resp.status 200) (>= resp.status 300))
+      (not (streaming.success? resp))
       (let [path (write-failure-diagnostic! api provider model resp
                                             ?request-opts :http)
-            err (.. "HTTP " resp.status ": " resp.body)
+            err (.. "HTTP " (tostring resp.status) ": " (or resp.body ""))
             msg (if path (.. err "\nDiagnostic: " path) err)
             asst (types.assistant-error api provider model msg)]
-        (log.error (.. "http " resp.status ": " resp.body))
+        (log.error (.. "http " (tostring resp.status) ": " (or resp.body "")))
         (when on-event (on-event {:type :error :message asst}))
         asst)
       (not= parser-error.message nil)

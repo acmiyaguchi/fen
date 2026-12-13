@@ -907,3 +907,124 @@
                       (set http.request old-request)
                       (assert.is_false ok?)
                       (assert.are.equal :authentication-failed err.reason)))))))
+
+(describe "providers.anthropic_messages.complete malformed frames and chunking"
+          (fn []
+            (local prop (require :fen.testing.prop))
+
+            (fn sse [events]
+              (table.concat (icollect [_ ev (ipairs events)]
+                              (.. "event: " ev.type "\ndata: " (json.encode ev)
+                                  "\n\n"))))
+
+            (fn sse-ok [text]
+              (sse [{:type :message_start
+                     :message {:usage {:input_tokens 1 :output_tokens 0}}}
+                    {:type :content_block_start
+                     :index 0
+                     :content_block {:type :text :text ""}}
+                    {:type :content_block_delta
+                     :index 0
+                     :delta {:type :text_delta : text}}
+                    {:type :content_block_stop :index 0}
+                    {:type :message_delta
+                     :delta {:stop_reason :end_turn}
+                     :usage {:output_tokens 1}}
+                    {:type :message_stop}]))
+
+            (fn run [body chunks ?status]
+              "One streaming attempt (no retries): `chunks` go to on-chunk and
+               resp.body is the transport's 65,536-byte head."
+              (let [old-request http.request]
+                (var calls 0)
+                (set http.request
+                     (fn [opts]
+                       (set calls (+ calls 1))
+                       (each [_ c (ipairs chunks)] (opts.on-chunk c))
+                       {:status ?status :body (string.sub body 1 65536)}))
+                (let [(ok? asst) (pcall am.complete "claude-x"
+                                        {:messages [] :tools []}
+                                        {:retry-max-attempts 1} (fn [_]))]
+                  (set http.request old-request)
+                  (values ok? asst calls))))
+
+            (it "a 403 with an unterminated data: null frame reports the HTTP error"
+                (fn []
+                  (let [(ok? asst) (run "event: error\ndata: null"
+                                        ["event: error\ndata: null"] 403)]
+                    (assert.is_true ok? (tostring asst))
+                    (assert.are.equal :error asst.stop-reason)
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "HTTP 403" 1 true)))))
+            (it "records a data: null frame in a 200 stream as a parser error"
+                (fn []
+                  (let [body (.. "event: ping\ndata: null\n\n" (sse-ok "hi"))
+                        (ok? asst) (run body [body] 200)]
+                    (assert.is_true ok? (tostring asst))
+                    (assert.are.equal :error asst.stop-reason)
+                    (assert.is_truthy (string.find asst.error-message
+                                                   "malformed stream event" 1
+                                                   true)))))
+            (it "property: splitting the body into chunks never changes the outcome"
+                (fn []
+                  (local KNOWN
+                         [:authentication_error
+                          :permission_error
+                          :rate_limit_error
+                          :overloaded_error
+                          :invalid_request_error])
+                  (local gen-body
+                         (prop.one-of [(prop.fmap sse-ok (prop.utf8-string 30))
+                                       (fn [rng size]
+                                         (json.encode {:type :error
+                                                       :error {:type ((prop.one-of [(prop.choose KNOWN)
+                                                                                    (prop.fmap #(.. "new_"
+                                                                                                    $1)
+                                                                                               (prop.string nil
+                                                                                                            6))]) rng
+                                                                                                                  size)
+                                                               :message ((prop.utf8-string 40) rng
+                                                                                               size)}}))
+                                       (fn [rng size]
+                                         (json.encode {:error ((prop.choose [:invalid_grant
+                                                                             :invalid_client
+                                                                             :whatever]) rng)
+                                                       :error_description ((prop.utf8-string 20) rng
+                                                                                                 size)}))
+                                       (fn [rng]
+                                         (.. "{\"content\":[],\"error\":null,\"n\":"
+                                             (rng:int 0 9) "}"))
+                                       (prop.constant "event: error\ndata: null")]))
+
+                  (fn split [body cuts]
+                    (let [out []]
+                      (var start 1)
+                      (each [_ c (ipairs cuts)]
+                        (when (and (> c start) (<= c (length body)))
+                          (table.insert out (string.sub body start (- c 1)))
+                          (set start c)))
+                      (table.insert out (string.sub body start))
+                      out))
+
+                  (prop.check "anthropic chunk-split invariance"
+                              (fn [rng size]
+                                (let [body (gen-body rng size)
+                                      cuts (fcollect [_ 1 (rng:int 0 6)]
+                                             (rng:int 1 (+ 1 (length body))))]
+                                  (table.sort cuts)
+                                  {: body
+                                   : cuts
+                                   :status ((prop.choose [:none 200]) rng)}))
+                              (fn [{: body : cuts : status}]
+                                (let [s (if (= status :none) nil status)
+                                      (ok1? whole) (run body [body] s)
+                                      (ok2? split-asst) (run body
+                                                             (split body cuts) s)]
+                                  (and ok1? ok2?
+                                       (= whole.stop-reason
+                                          split-asst.stop-reason)
+                                       (= whole.error-message
+                                          split-asst.error-message)
+                                       (= (?. whole.content 1 :text)
+                                          (?. split-asst.content 1 :text)))))
+                              {:n 150})))))

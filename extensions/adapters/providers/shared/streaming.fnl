@@ -18,6 +18,22 @@
       (f ...)
       f))
 
+(fn M.event-object? [decoded]
+  "True when a decoded SSE payload is a JSON object reducers can index (not
+   JSON null, whatever the host's null sentinel is, nor a scalar)."
+  (and (= (type decoded) :table) (not (json.null? decoded))))
+
+(fn M.guard-frame [parser-error f ...]
+  "Call `(f ...)`, recording a string error (a reducer indexing a malformed
+   event shape) as `parser-error.message` instead of raising out of the SSE
+   feed/flush, so an HTTP error status decided later still takes precedence.
+   Non-string errors (cancellation markers) propagate."
+  (let [(ok? err) (pcall f ...)]
+    (when (not ok?)
+      (if (= (type err) :string)
+          (set parser-error.message err)
+          (error err 0)))))
+
 (fn default-process-frame [state frame emit parser-error config]
   (when (not parser-error.message)
     (let [data (or frame.data "")]
@@ -25,9 +41,16 @@
           (set state.saw-terminal? true)
           (not= data "")
           (let [(ok? decoded) (pcall json.decode data)]
-            (if ok?
-                (config.process-event state decoded emit)
-                (set parser-error.message decoded)))))))
+            (if (not ok?) (set parser-error.message decoded)
+                (not (M.event-object? decoded))
+                (set parser-error.message
+                     (.. "malformed stream event: " (string.sub data 1 200)))
+                (config.process-event state decoded emit)))))))
+
+(fn M.success? [resp]
+  "True for a transport success with a 2xx status (after response.normalize)."
+  (and resp (not resp.error) resp.status (>= resp.status 200)
+       (< resp.status 300) true))
 
 (fn M.make-stream-pipeline [config]
   "Build a fresh (state parser parser-error) tuple.
@@ -39,8 +62,10 @@
         parser-error {:message nil}
         process-frame (or config.process-frame default-process-frame)
         parser (sse.new-parser (fn [frame]
-                                 (process-frame state frame config.on-event
-                                                parser-error config)))]
+                                 (when (not parser-error.message)
+                                   (M.guard-frame parser-error process-frame
+                                                  state frame config.on-event
+                                                  parser-error config))))]
     (values state parser parser-error)))
 
 (fn M.build-request-opts [spec model context options ?on-chunk]
@@ -102,7 +127,9 @@
         parser-error config.parser-error
         resp config.resp
         on-event config.on-event]
-    (when (and resp (not resp.error))
+    ;; Flush a buffered final frame only for a 2xx: a non-2xx body is reported
+    ;; as the HTTP error, not parsed.
+    (when (M.success? resp)
       (parser.finish))
     (if (and resp resp.error)
         (let [asst (types.assistant-error api provider model resp.error)]
@@ -111,7 +138,7 @@
         ;; The HTTP error wins over a parser error: an error body (possibly
         ;; behind a 200 or no status, see response.normalize) was fed to the
         ;; stream parser too.
-        (or (not resp) (< resp.status 200) (>= resp.status 300))
+        (not (M.success? resp))
         (let [body (or (and resp resp.body) "")
               status (or (and resp resp.status) "?")
               asst (types.assistant-error api provider model
@@ -161,7 +188,7 @@
                            resp (if config.process-response
                                     (config.process-response raw)
                                     raw)]
-                       (when (not resp.error) (parser.finish))
+                       (when (M.success? resp) (parser.finish))
                        (retry.mark-incomplete-stream resp
                                                      (and (not parser-error.message)
                                                           (not state.saw-terminal?))))))
@@ -202,7 +229,7 @@
                              ;; judging completeness, so a complete-but-
                              ;; unterminated stream is not needlessly retried.
                              ;; finish is idempotent; finalize-stream calls it again.
-                             (when (not resp.error) (parser.finish))
+                             (when (M.success? resp) (parser.finish))
                              (retry.mark-incomplete-stream resp
                                                            (and (not parser-error.message)
                                                                 (not state.saw-terminal?))))))
