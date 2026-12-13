@@ -1,10 +1,13 @@
 (local log-sink (require :fen.util.log_sink))
+(local clock (require :fen.util.clock))
+(local path (require :fen.util.path))
+(local time (require :fen.util.time))
 
 (local levels {:debug 10 :info 20 :warn 30 :error 40})
 
 (fn level-from-env []
-  ;; FEN_LOG is the CLI-host default; an unknown value falls back to :info.
-  (or (. levels (or (os.getenv :FEN_LOG) :info)) (. levels :info)))
+  ;; FEN_LOG is the CLI-host default (read through the path env seam); an unknown value falls back to :info.
+  (or (. levels (or (path.getenv :FEN_LOG) :info)) (. levels :info)))
 
 (fn ensure-level! []
   ;; Threshold held on non-reloadable log_sink so a host-set level survives /reload.
@@ -64,7 +67,7 @@
       (values out (and first-retained (< after (- first-retained 1)))))))
 
 (fn timestamp []
-  (os.date "!%Y-%m-%dT%H:%M:%SZ"))
+  (time.iso8601-utc (clock.now-s)))
 
 (fn enabled? [level]
   (>= (or (. levels level) (. levels :info)) (current-level)))

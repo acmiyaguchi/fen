@@ -21,6 +21,14 @@
 (fn M.now-ms []
   (backend.now-ms))
 
+;; @doc fen.util.clock.now-s
+;; kind: function
+;; signature: (now-s) -> integer
+;; summary: Return whole wall-clock epoch seconds derived from now-ms; backends still only provide now-ms.
+;; tags: util clock time wall-clock
+(fn M.now-s []
+  (math.floor (/ (backend.now-ms) 1000)))
+
 ;; @doc fen.util.clock.sleep-ms
 ;; kind: function
 ;; signature: (sleep-ms ms) -> nil

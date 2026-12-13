@@ -39,7 +39,7 @@ contract any backend must meet is documented at the top of
 `packages/util/src/fen/util/json.fnl`.
 
 `fen.util.log` is the logging seam.
-Its threshold defaults from `FEN_LOG`, and `fen.util.log.set-level!` overrides it at runtime so an embedded host needs no environment variable.
+Its threshold defaults from `FEN_LOG` (read through the `fen.util.path` VFS `getenv`), and `fen.util.log.set-level!` overrides it at runtime so an embedded host needs no environment variable.
 The non-reloadable `fen.util.log_sink` holds the threshold, the open log file handle, and a `fallback` writer (default `io.stderr`, replaced with `log_sink.set-fallback!`), so all three survive `/reload`.
 
 `fen.util.http` and `fen.util.path` are injectable backend seams built the same
@@ -63,6 +63,11 @@ message timestamps through the clock alone, never through `os.time` or the
 subprocess module; the default backend (`fen.util.clock.backends.native`) wraps
 `fen_process` for the monotonic clock and sleep, and LuaSocket's `socket.core`
 for the epoch-millisecond wall clock.
+`fen.util.time` is the pure calendar arithmetic over those epoch seconds (no
+`os`), so log and wire timestamps, uuidv7 ids, extension stale marks, and
+HTTP-date `Retry-After` delays come from the clock seam rather than
+`os.date`/`os.time`; the provider retry gate `AGENT_FENNEL_RETRY` is read
+through the `fen.util.path` VFS `getenv` like the other operator overrides.
 `fen.util.process` keeps its cooperative drain/timeout state machine but routes
 the subprocess surface (`fileno`/`set_nonblock`/`read`/`close_fd`,
 `spawn`/`spawn_shell`/`wait_pid`/`kill_process_group`, `setenv`, and the

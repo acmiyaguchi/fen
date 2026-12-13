@@ -14,6 +14,8 @@
 (local json-schema (require :fen.util.json_schema))
 (local text (require :fen.util.text))
 (local image (require :fen.util.image))
+(local clock (require :fen.util.clock))
+(local time (require :fen.util.time))
 
 (local M {})
 
@@ -35,7 +37,7 @@
 ;; ----------------------------------------------------------------
 
 (fn now []
-  (os.date "!%Y-%m-%dT%H:%M:%SZ"))
+  (time.iso8601-utc (clock.now-s)))
 
 (fn summarize [v]
   (let [s (if (= (type v) :string)

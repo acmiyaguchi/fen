@@ -274,6 +274,7 @@ digraph fen_modules {
   "fen.util.stream_chunks" [fillcolor="lightyellow", label="fen.util.stream_chunks", style="filled", tooltip="packages/util/src/fen/util/stream_chunks.fnl persistent"];
   "fen.util.subcommands" [fillcolor="lightyellow", label="fen.util.subcommands", style="filled", tooltip="packages/util/src/fen/util/subcommands.fnl persistent"];
   "fen.util.text" [fillcolor="lightyellow", label="fen.util.text", style="filled", tooltip="packages/util/src/fen/util/text.fnl persistent"];
+  "fen.util.time" [fillcolor="lightyellow", label="fen.util.time", style="filled", tooltip="packages/util/src/fen/util/time.fnl persistent"];
   "fen.util.tokens" [fillcolor="lightyellow", label="fen.util.tokens", style="filled", tooltip="packages/util/src/fen/util/tokens.fnl persistent"];
   "fen.util.turn_result" [fillcolor="lightyellow", label="fen.util.turn_result", style="filled", tooltip="packages/util/src/fen/util/turn_result.fnl persistent"];
   "fen.util.usage" [fillcolor="lightyellow", label="fen.util.usage", style="filled", tooltip="packages/util/src/fen/util/usage.fnl persistent"];
@@ -347,6 +348,7 @@ digraph fen_modules {
   "fen.core.extensions.loader" -> "fen.core.extensions.rocks" [label="require"];
   "fen.core.extensions.loader" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.loader" -> "fen.core.settings" [color="gray50", label="late", style="dashed"];
+  "fen.core.extensions.loader" -> "fen.util.clock" [label="require"];
   "fen.core.extensions.loader" -> "fen.util.log" [label="require"];
   "fen.core.extensions.loader" -> "fen.util.path" [color="gray50", label="late", style="dashed"];
   "fen.core.extensions.loader.api" -> "fen.core.extensions.events" [label="require"];
@@ -752,6 +754,8 @@ digraph fen_modules {
   "fen.extensions.provider_shared.response" -> "fen.util.http" [color="gray50", label="late", style="dashed"];
   "fen.extensions.provider_shared.response" -> "fen.util.json" [label="require"];
   "fen.extensions.provider_shared.retry" -> "fen.util.clock" [label="require"];
+  "fen.extensions.provider_shared.retry" -> "fen.util.path" [label="require"];
+  "fen.extensions.provider_shared.retry" -> "fen.util.time" [label="require"];
   "fen.extensions.provider_shared.streaming" -> "fen.core.types" [label="require"];
   "fen.extensions.provider_shared.streaming" -> "fen.extensions.provider_shared.response" [label="require"];
   "fen.extensions.provider_shared.streaming" -> "fen.extensions.provider_shared.retry" [label="require"];
@@ -1095,6 +1099,7 @@ digraph fen_modules {
   "fen.util.http" -> "fen.util.http.backend" [label="require"];
   "fen.util.http" -> "fen.util.path" [label="require"];
   "fen.util.http.backend" -> "fen.util.http.backends.native" [label="require"];
+  "fen.util.id" -> "fen.util.clock" [label="require"];
   "fen.util.id" -> "fen.util.random" [label="require"];
   "fen.util.image" -> "fen.util.base64" [label="require"];
   "fen.util.image" -> "fen.util.path" [label="require"];
@@ -1102,7 +1107,10 @@ digraph fen_modules {
   "fen.util.json.pure" -> "fen.util.json.pure_state" [label="require"];
   "fen.util.jsonl" -> "fen.util.json" [label="require"];
   "fen.util.jsonl" -> "fen.util.path" [label="require"];
+  "fen.util.log" -> "fen.util.clock" [label="require"];
   "fen.util.log" -> "fen.util.log_sink" [label="require"];
+  "fen.util.log" -> "fen.util.path" [label="require"];
+  "fen.util.log" -> "fen.util.time" [label="require"];
   "fen.util.panel_toggle" -> "fen.util.subcommands" [label="require"];
   "fen.util.path" -> "fen.util.path.backend" [label="require"];
   "fen.util.path.backend" -> "fen.util.path.backends.posix" [label="require"];
@@ -1123,10 +1131,12 @@ digraph fen_modules {
   "fen.util.subcommands" -> "fen.util.text" [label="require"];
   "fen.util.text" -> "fen.util.path" [label="require"];
   "fen.util.tokens" -> "fen.util.json" [label="require"];
+  "fen.util.wire" -> "fen.util.clock" [label="require"];
   "fen.util.wire" -> "fen.util.image" [label="require"];
   "fen.util.wire" -> "fen.util.json" [label="require"];
   "fen.util.wire" -> "fen.util.json_schema" [label="require"];
   "fen.util.wire" -> "fen.util.text" [label="require"];
+  "fen.util.wire" -> "fen.util.time" [label="require"];
   "fen.version" -> "fen.util.text" [label="require"];
   "script:scripts/docs/record-hero-cast.fnl" -> "fen.testing.pty" [label="script"];
   "script:scripts/docs/scanner.fnl" -> "fen.extensions.docs.contracts" [label="script"];

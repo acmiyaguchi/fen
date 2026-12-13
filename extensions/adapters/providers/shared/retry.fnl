@@ -5,6 +5,8 @@
 ;; a cooperative yield function so cancellation can cut through backoff waits.
 
 (local clock (require :fen.util.clock))
+(local path (require :fen.util.path))
+(local time (require :fen.util.time))
 
 ;; @doc fen.extensions.provider_shared.retry.DEFAULT-MAX-ATTEMPTS
 ;; kind: data
@@ -78,35 +80,12 @@
           (set out v)))))
   out)
 
-(local MONTHS {:Jan 1
-               :Feb 2
-               :Mar 3
-               :Apr 4
-               :May 5
-               :Jun 6
-               :Jul 7
-               :Aug 8
-               :Sep 9
-               :Oct 10
-               :Nov 11
-               :Dec 12})
-
-(fn parse-http-date [s]
-  ;; Parse the common IMF-fixdate form: "Wed, 21 Oct 2015 07:28:00 GMT".
-  ;; Lua has os.time (local time) but no portable timegm; this is still useful
-  ;; for the overwhelmingly common relative comparison, and falls back to
-  ;; exponential backoff when the date shape is not recognized.
-  (let [(day mon year hour min sec) (string.match (tostring (or s ""))
-                                                  "^%a%a%a,%s+(%d%d?)%s+(%a%a%a)%s+(%d%d%d%d)%s+(%d%d):(%d%d):(%d%d)%s+GMT$")]
-    (when (and day mon year hour min sec (. MONTHS mon))
-      (let [target (os.time {:year (tonumber year)
-                             :month (. MONTHS mon)
-                             :day (tonumber day)
-                             :hour (tonumber hour)
-                             :min (tonumber min)
-                             :sec (tonumber sec)})
-            now (os.time)]
-        (math.max 0 (math.floor (* 1000 (os.difftime target now))))))))
+(fn http-date-delay-ms [s]
+  ;; Delay until an IMF-fixdate (GMT) Retry-After, measured on the clock seam;
+  ;; nil for an unrecognized shape so the caller falls back to backoff.
+  (let [target (time.parse-http-date s)]
+    (when target
+      (math.max 0 (math.floor (- (* target 1000) (clock.now-ms)))))))
 
 (fn parse-retry-after [headers]
   "Return delay-ms from Retry-After/retry-after-ms headers, or nil."
@@ -118,7 +97,7 @@
         (and seconds (tonumber seconds)) (math.max 0
                                                    (math.floor (* (tonumber seconds)
                                                                   1000)))
-        seconds (parse-http-date seconds)
+        seconds (http-date-delay-ms seconds)
         nil)))
 
 (fn backoff-delay [attempt base-ms max-ms]
@@ -180,7 +159,7 @@
    backoff knobs from `?opts`; `on-retry` emits a :provider-retry event
    tagged with `provider` when `?on-event` is supplied."
   (let [opts (or ?opts {})
-        env-retry (os.getenv :AGENT_FENNEL_RETRY)
+        env-retry (path.getenv :AGENT_FENNEL_RETRY)
         max-attempts (if (= env-retry "0")
                          1
                          (or opts.retry-max-attempts DEFAULT-MAX-ATTEMPTS))]

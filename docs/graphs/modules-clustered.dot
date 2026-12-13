@@ -514,6 +514,7 @@ digraph fen_modules_clustered {
     "fen.util.stream_chunks" [fillcolor="lightyellow", label="fen.util.stream_chunks", style="filled", tooltip="packages/util/src/fen/util/stream_chunks.fnl persistent"];
     "fen.util.subcommands" [fillcolor="lightyellow", label="fen.util.subcommands", style="filled", tooltip="packages/util/src/fen/util/subcommands.fnl persistent"];
     "fen.util.text" [fillcolor="lightyellow", label="fen.util.text", style="filled", tooltip="packages/util/src/fen/util/text.fnl persistent"];
+    "fen.util.time" [fillcolor="lightyellow", label="fen.util.time", style="filled", tooltip="packages/util/src/fen/util/time.fnl persistent"];
     "fen.util.tokens" [fillcolor="lightyellow", label="fen.util.tokens", style="filled", tooltip="packages/util/src/fen/util/tokens.fnl persistent"];
     "fen.util.turn_result" [fillcolor="lightyellow", label="fen.util.turn_result", style="filled", tooltip="packages/util/src/fen/util/turn_result.fnl persistent"];
     "fen.util.usage" [fillcolor="lightyellow", label="fen.util.usage", style="filled", tooltip="packages/util/src/fen/util/usage.fnl persistent"];
@@ -582,6 +583,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.loader" -> "fen.core.extensions.rocks";
   "fen.core.extensions.loader" -> "fen.core.extensions.state";
   "fen.core.extensions.loader" -> "fen.core.settings";
+  "fen.core.extensions.loader" -> "fen.util.clock";
   "fen.core.extensions.loader" -> "fen.util.log";
   "fen.core.extensions.loader" -> "fen.util.path";
   "fen.core.extensions.loader.api" -> "fen.core.extensions.events";
@@ -987,6 +989,8 @@ digraph fen_modules_clustered {
   "fen.extensions.provider_shared.response" -> "fen.util.http";
   "fen.extensions.provider_shared.response" -> "fen.util.json";
   "fen.extensions.provider_shared.retry" -> "fen.util.clock";
+  "fen.extensions.provider_shared.retry" -> "fen.util.path";
+  "fen.extensions.provider_shared.retry" -> "fen.util.time";
   "fen.extensions.provider_shared.streaming" -> "fen.core.types";
   "fen.extensions.provider_shared.streaming" -> "fen.extensions.provider_shared.response";
   "fen.extensions.provider_shared.streaming" -> "fen.extensions.provider_shared.retry";
@@ -1330,6 +1334,7 @@ digraph fen_modules_clustered {
   "fen.util.http" -> "fen.util.http.backend";
   "fen.util.http" -> "fen.util.path";
   "fen.util.http.backend" -> "fen.util.http.backends.native";
+  "fen.util.id" -> "fen.util.clock";
   "fen.util.id" -> "fen.util.random";
   "fen.util.image" -> "fen.util.base64";
   "fen.util.image" -> "fen.util.path";
@@ -1337,7 +1342,10 @@ digraph fen_modules_clustered {
   "fen.util.json.pure" -> "fen.util.json.pure_state";
   "fen.util.jsonl" -> "fen.util.json";
   "fen.util.jsonl" -> "fen.util.path";
+  "fen.util.log" -> "fen.util.clock";
   "fen.util.log" -> "fen.util.log_sink";
+  "fen.util.log" -> "fen.util.path";
+  "fen.util.log" -> "fen.util.time";
   "fen.util.panel_toggle" -> "fen.util.subcommands";
   "fen.util.path" -> "fen.util.path.backend";
   "fen.util.path.backend" -> "fen.util.path.backends.posix";
@@ -1358,10 +1366,12 @@ digraph fen_modules_clustered {
   "fen.util.subcommands" -> "fen.util.text";
   "fen.util.text" -> "fen.util.path";
   "fen.util.tokens" -> "fen.util.json";
+  "fen.util.wire" -> "fen.util.clock";
   "fen.util.wire" -> "fen.util.image";
   "fen.util.wire" -> "fen.util.json";
   "fen.util.wire" -> "fen.util.json_schema";
   "fen.util.wire" -> "fen.util.text";
+  "fen.util.wire" -> "fen.util.time";
   "fen.version" -> "fen.util.text";
   "script:scripts/docs/record-hero-cast.fnl" -> "fen.testing.pty";
   "script:scripts/docs/scanner.fnl" -> "fen.extensions.docs.contracts";

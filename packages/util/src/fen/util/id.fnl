@@ -1,5 +1,6 @@
-;; uuidv7: time-sortable IDs; os.time is second-grained so a per-second counter disambiguates.
+;; uuidv7: time-sortable IDs; the timestamp is second-grained so a per-second counter disambiguates.
 
+(local clock (require :fen.util.clock))
 (local random (require :fen.util.random))
 
 (local M {})
@@ -21,10 +22,9 @@
 
 (fn timestamp-ms-ish []
   "Return a locally monotonic millisecond-ish timestamp.
-   os.time is second-grained, so IDs within the same second use a counter in
-   the low millisecond field. This preserves local sort order without pulling
-   in a platform-specific clock."
-  (let [sec (os.time)]
+   Seconds come from the clock seam; IDs within the same second use a counter
+   in the low millisecond field, preserving local sort order."
+  (let [sec (clock.now-s)]
     (if (= sec last-sec)
         ;; lint-allow reload/state: sort counter; ids keep their random bits, a reset only unorders ids minted in the /reload's second
         (set per-sec-counter (% (+ per-sec-counter 1) 1000))

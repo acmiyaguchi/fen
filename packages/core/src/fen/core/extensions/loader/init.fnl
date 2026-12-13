@@ -6,6 +6,7 @@
 (local events (require :fen.core.extensions.events))
 (local ext-api (require :fen.core.extensions.loader.api))
 (local log (require :fen.util.log))
+(local clock (require :fen.util.clock))
 (local manifest-mod (require :fen.core.extensions.loader.manifest))
 (local discover (require :fen.core.extensions.loader.discover))
 (local reload (require :fen.core.extensions.loader.reload))
@@ -57,7 +58,7 @@
             prior (. state.extensions spec.name)]
         (record-spec-status! spec :stale
                              {:error (tostring display-err)
-                              :stale-since (or prior.stale-since (os.time))})
+                              :stale-since (or prior.stale-since (clock.now-s))})
         (log.warn (.. "extension " spec.name
                       " reload failed; keeping the previous version (stale): "
                       (tostring display-err))))
