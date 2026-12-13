@@ -201,8 +201,10 @@
               (let [(ok? result) (pcall build.build-lrbuild-dir)]
                 (when (and ok? result)
                   (os.execute "mkdir -p .lrbuild")
-                  (pcall #(with-open [f (io.open ".lrbuild/.fen-precompiled" :w)]
-                            (f:write "1\n"))))
+                  (let [f (io.open ".lrbuild/.fen-precompiled" :w)]
+                    (when f
+                      (protect.call #(f:write "1\n"))
+                      (f:close))))
                 (when old-cwd (pcall lfs.chdir old-cwd))
                 (and ok? result)))))))
 
