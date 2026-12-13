@@ -95,6 +95,7 @@ $(CC) $(CFLAGS) -I$(LUA_INCDIR) -shared vendor/fen_random.c -o .lrbuild/fen_rand
          ["fen.util.stream_chunks"] = ".lrbuild/util/stream_chunks.lua",
          ["fen.util.subcommands"] = ".lrbuild/util/subcommands.lua",
          ["fen.util.text"] = ".lrbuild/util/text.lua",
+         ["fen.util.time"] = ".lrbuild/util/time.lua",
          ["fen.util.tokens"] = ".lrbuild/util/tokens.lua",
          ["fen.util.turn_result"] = ".lrbuild/util/turn_result.lua",
          ["fen.util.usage"] = ".lrbuild/util/usage.lua",
