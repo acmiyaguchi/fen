@@ -72,6 +72,10 @@ EAGAIN/EWOULDBLOCK/SIGTERM/SIGKILL constants) through
 WASM host injects any of these backends via `package.loaded` before first
 require, so default CLI behavior is unchanged.
 
+`fen.util.protect` is the protected-call seam: core and util code call `protect.call` instead of the `xpcall` global, including the `agent.step` turn boundary.
+The default backend (`fen.util.protect.backends.native`) is the host `xpcall`; a host whose Lua lacks it injects a backend the same way as the other seams.
+The backend contract, including yield transparency and how a coroutine-based backend applies a `debug.traceback` handler, is in the header of `packages/util/src/fen/util/protect/init.fnl`.
+
 `fen.util.checksum` follows the same seam for the reload path's change
 detection. Its default backend (`fen.util.checksum.backends.default`) resolves
 a module to its on-disk source via `package.searchpath` + `io.open`; modules

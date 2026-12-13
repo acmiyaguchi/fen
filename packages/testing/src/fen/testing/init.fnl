@@ -155,6 +155,36 @@
   (tset package.loaded :fen.util.clock.backends.native nil)
   (tset package.loaded :fen.util.clock nil))
 
+;; Rebuild fen.util.protect in place, like /reload does: nearly every core
+;; module captures the frontend at load, so a fresh table would miss them.
+(fn reload-protect-in-place! []
+  (let [old (. package.loaded :fen.util.protect)]
+    (tset package.loaded :fen.util.protect nil)
+    (let [fresh (require :fen.util.protect)]
+      (when (and old (not= old fresh))
+        (each [k v (pairs fresh)]
+          (tset old k v))
+        (tset package.loaded :fen.util.protect old)))))
+
+;; @doc fen.testing.stub-protect!
+;; kind: function
+;; signature: (stub-protect! backend) -> nil
+;; summary: Replace fen.util.protect's backend (a table with xpcall) for a test, rebuilding the frontend in place. Pair with restore-protect!.
+;; tags: testing protect xpcall stubs
+(fn stub-protect! [backend]
+  (tset package.loaded :fen.util.protect.backend backend)
+  (reload-protect-in-place!))
+
+;; @doc fen.testing.restore-protect!
+;; kind: function
+;; signature: (restore-protect!) -> nil
+;; summary: Restore fen.util.protect's default native backend, rebuilding the frontend in place.
+;; tags: testing protect xpcall stubs
+(fn restore-protect! []
+  (tset package.loaded :fen.util.protect.backend nil)
+  (tset package.loaded :fen.util.protect.backends.native nil)
+  (reload-protect-in-place!))
+
 (fn stub-process! [backend]
   "Replace fen.util.process's backend with a stub for the duration of a test.
    `backend` is a table exposing the subprocess primitives the code under test
@@ -455,6 +485,8 @@
  : restore-path-vfs!
  : stub-clock!
  : restore-clock!
+ : stub-protect!
+ : restore-protect!
  : stub-process!
  : restore-process!
  : stub-random!
