@@ -3,6 +3,13 @@
 ;; Backend resolved once at load; /reload re-requires it; tests pre-load package.loaded first.
 (local backend (require :fen.util.clock.backend))
 
+;; An injected backend must provide every primitive: fail here, naming the gap,
+;; rather than with "attempt to call a nil value" deep in a caller.
+(each [_ f (ipairs [:monotonic-ms :now-ms :sleep-ms])]
+  (when (not= (type (?. backend f)) :function)
+    (error (.. "fen.util.clock: backend module fen.util.clock.backend lacks required function "
+               f) 0)))
+
 (local M {})
 
 ;; @doc fen.util.clock.monotonic-ms
