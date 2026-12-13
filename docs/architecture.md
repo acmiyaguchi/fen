@@ -147,6 +147,9 @@ A reload case force-reloads the seam frontends through `reload-core!` and checks
 Run them with `make test TESTS=packages/core/tests/contract` when changing a
 seam or embedding bootstrap path.
 
+The minimal embedded-host contract, the Lua surface fen may use on a host such as Picotron, is defined by `fen.testing.minimal_host`, which runs fen's modules from a fresh cache under that restricted environment.
+The minimal-host cases in `packages/core/tests/contract/headless_boot_test.fnl` drive boot, tool-using turns, and the Anthropic adapter's streaming and retry path through it, so a change that quietly needs more from the host fails there rather than in an embedding.
+
 The repo tree is authoritative if it ever disagrees with this summary.
 Dependency graphs (per-module, per-extension, subsystem) are generated under
 `docs/generated/graphs/`; the [graph summary](generated/graphs/summary.md) lists
