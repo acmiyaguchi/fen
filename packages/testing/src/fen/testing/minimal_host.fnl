@@ -16,8 +16,19 @@
 ;; there is nothing to restore.
 ;;
 ;; The restricted environment provides:
-;; - the pure-Lua standard library: ALLOWED-GLOBALS below. Any other global
-;;   read is recorded as a violation and raises; a write is too.
+;; - the base functions in ALLOWED-GLOBALS below. Any other global read is
+;;   recorded as a violation and raises; a write is too.
+;; - `coroutine`, `debug`, `math`, `string`, `table` = only the functions in
+;;   LIBRARIES below; any other field read, and any write, is a violation.
+;;   No `utf8`. Two entries are host requirements worth calling out:
+;;   - `table.sort`: a host without a native one (Picotron) must install one.
+;;     Stability is NOT assumed: every comparator fen sorts with is a strict
+;;     total order over the data it sorts (ties fall back to input position
+;;     through fen.util.sort), so any correct sort gives the same result.
+;;     `host.table-sort` swaps the sort the environment sees, to check that.
+;;   - `debug.traceback`: fen.util.protect's default handler calls it.
+;;   String methods (`s:find`) go through the host's shared string metatable,
+;;   so only `string.*` field reads are checked, not method calls.
 ;; - `io` = {:stderr <sink>} only; the sink records writes.
 ;; - `os` = {} (any read is a violation): time, env, and sleep go through the
 ;;   clock and path seams.
@@ -32,8 +43,8 @@
 
 (local M {})
 
-;; Globals a host must provide, all pure Lua. `load` is not here: nothing on
-;; the headless path compiles code at runtime.
+;; Base globals a host must provide, all pure Lua. `load` is not here:
+;; nothing on the headless path compiles code at runtime.
 (local ALLOWED-GLOBALS [:assert
                         :error
                         :getmetatable
@@ -50,13 +61,17 @@
                         :tonumber
                         :tostring
                         :type
-                        :_VERSION
-                        :coroutine
-                        :debug
-                        :math
-                        :string
-                        :table
-                        :utf8])
+                        :_VERSION])
+
+;; The library functions fen's headless boot and turns read, per library: the
+;; set headless_boot_test's minimal-host cases exercise, plus debug.traceback
+;; (protect's default error handler, which those cases never reach). Extend a
+;; list only when fen needs the function on embedded hosts too.
+(local LIBRARIES {:coroutine [:running :yield]
+                  :debug [:getmetatable :getregistry :traceback]
+                  :math [:ceil :floor :huge :max :min :random :type]
+                  :string [:byte :char :find :format :gsub :lower :match :sub]
+                  :table [:concat :insert :sort]})
 
 ;; Globals a missing-key read may probe without it being a violation: Fennel
 ;; compiles `table.unpack` as `(table.unpack or _G.unpack)` for Lua 5.1, so
@@ -118,10 +133,12 @@
 ;; @doc fen.testing.minimal_host.run
 ;; kind: function
 ;; signature: (run host thunk) -> {:value :violations :stderr :loads :misses :env}
-;; summary: Run (thunk require) against a fresh module cache whose fen modules execute under the minimal embedded-host environment; host.backends pre-loads seam backends. Records forbidden accesses instead of letting them through.
+;; summary: Run (thunk require) against a fresh module cache whose fen modules execute under the minimal embedded-host environment; host.backends pre-loads seam backends, host.table-sort replaces table.sort. Records forbidden accesses instead of letting them through.
 ;; tags: testing embedding contract
 (fn M.run [host thunk]
-  "host: {:backends {module-name value}}. thunk receives (require env).
+  "host: {:backends {module-name value} :table-sort ?fn}; table-sort models a
+   host whose sort differs from Lua's (default: the real table.sort).
+   thunk receives (require env).
    Returns {:value thunk-result
    :violations [msg] :stderr [chunk] :loads [fen module] :misses [module]
    :env env}. A violation raises at the access (so a direct read fails where
@@ -175,6 +192,13 @@
 
     (each [_ name (ipairs ALLOWED-GLOBALS)]
       (tset env name (. _G name)))
+    (each [lib names (pairs LIBRARIES)]
+      (let [provided {}]
+        (each [_ name (ipairs names)]
+          (tset provided name (. _G lib name)))
+        (tset env lib (denying lib provided violation!))))
+    (when host.table-sort
+      (rawset env.table :sort host.table-sort))
     (set env._G env)
     (set env.require env-require)
     (set env.package env-package)
