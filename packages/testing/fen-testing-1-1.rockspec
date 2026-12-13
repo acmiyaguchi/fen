@@ -39,6 +39,7 @@ set -eu
          ["fen.testing.images"] = ".lrbuild/testing/images.lua",
          ["fen.testing.json_backends"] = ".lrbuild/testing/json_backends.lua",
          ["fen.testing.macros"] = "src/fen/testing/macros.fnl",
+         ["fen.testing.prop"] = ".lrbuild/testing/prop.lua",
          ["fen.testing.tasks"] = ".lrbuild/testing/tasks.lua",
          ["fen.testing.tools"] = ".lrbuild/testing/tools.lua",
       },

@@ -55,6 +55,8 @@ Run `make test-all` before merging when the focused loop is insufficient; `make 
 Keep paths in `TESTS`; `BUSTED_ARGS` is intentionally shell-split for ordinary option flags.
 Directory-focused `TESTS=.../tests` runs keep `tests/smoke/` excluded unless `FEN_INCLUDE_SMOKE_TESTS=1` is set or a smoke file is passed explicitly.
 
+For seeded property tests (generators, shrinking, `FEN_PROP_SEED` reproduction), use `fen.testing.prop`; its module header in `packages/testing/src/fen/testing/prop.fnl` documents the API.
+
 TUI behavior has two complementary test layers.
 Fast Busted tests run in-process under `extensions/adapters/presenters/tui/tests/` and stub `termbox2` through `fen.testing.tui`.
 Use these tests for transcript viewport logic, key/input state machines, rendering rows, cache invalidation, and deterministic regressions that can be asserted from state, returned rows, or a capture-enabled virtual screen.
