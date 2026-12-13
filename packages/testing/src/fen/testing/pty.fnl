@@ -3,6 +3,7 @@
 
 (local native (require :fen_pty))
 (local h (require :fen.testing))
+(local json (require :fen.util.json))
 
 (fn now []
   (let [(ok? socket) (pcall require :socket)]
@@ -11,36 +12,7 @@
     (socket.gettime)))
 
 (fn encode-json [x]
-  (let [(ok? cjson) (pcall require :cjson)]
-    (if ok?
-        (cjson.encode x)
-        (do
-          ;; Minimal fallback for the simple artifact records written here.
-          (fn esc [s]
-            (.. "\"" (string.gsub (string.gsub (string.gsub (tostring s) "\\"
-                                                            "\\\\")
-                                               "\n" "\\n")
-                                  "\"" "\\\"") "\""))
-
-          (fn enc [v]
-            (case (type v)
-              :string (esc v)
-              :number (tostring v)
-              :boolean (if v "true" "false")
-              :table (let [array? (not= (. v 1) nil)
-                           parts []]
-                       (if array?
-                           (do
-                             (each [_ item (ipairs v)]
-                               (table.insert parts (enc item)))
-                             (.. "[" (table.concat parts ",") "]"))
-                           (do
-                             (each [k item (pairs v)]
-                               (table.insert parts (.. (esc k) ":" (enc item))))
-                             (.. "{" (table.concat parts ",") "}"))))
-              _ (if (= v nil) "null" (esc v))))
-
-          (enc x)))))
+  (json.encode x))
 
 (fn ensure-dir [path]
   (assert (os.execute (.. "mkdir -p -- " (h.shellquote path))))
