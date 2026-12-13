@@ -6,6 +6,8 @@
 (local events (require :fen.core.extensions.events))
 
 (local hold (require :fen.testing.tasks))
+(local testing (require :fen.testing))
+(local protect (require :fen.util.protect))
 
 (fn initial [] (tasks.initial-machine))
 
@@ -281,6 +283,37 @@
                     (assert.is_true inner.inline?)
                     (assert.are.equal :ran (. inner.result 1))
                     (assert.is_false (tasks.in-exclusive-job?)))))
+            (it "run-exclusive! stays inline through nested protected calls on a coroutine protect backend"
+                (fn []
+                  ;; The job body runs in protect children here; ownership is logical (#696).
+                  (testing.stub-protect! (testing.coroutine-protect-backend))
+                  (var inner nil)
+                  (var nested nil)
+                  (let [(ok? err) (pcall #(let [co (hold.hold-exclusive! (fn [hid]
+                                                                           (set inner
+                                                                                (tasks.run-exclusive! {:run (fn [h]
+                                                                                                              [:ran
+                                                                                                               h])}))
+                                                                           (coroutine.yield)
+                                                                           (let [(ok? err) (protect.call #(protect.call #(set nested
+                                                                                                                              (tasks.run-exclusive! {:run (fn [h]
+                                                                                                                                                            [:nested
+                                                                                                                                                             h])}))))]
+                                                                             (assert ok?
+                                                                                     err))
+                                                                           (assert.is_true (tasks.in-exclusive-job?))
+                                                                           hid))]
+                                            (coroutine.resume co)
+                                            (assert.is_true inner.inline?)
+                                            (coroutine.resume co)
+                                            (assert.is_true nested.inline?)
+                                            (assert.are.equal :nested
+                                                              (. nested.result
+                                                                 1))
+                                            (assert.are.equal :dead
+                                                              (coroutine.status co))))]
+                    (testing.restore-protect!)
+                    (assert ok? err))))
             (it "take! returns texts and tagged items"
                 (fn []
                   (hold.run-turn (fn []

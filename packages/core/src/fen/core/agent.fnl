@@ -24,10 +24,11 @@
 
 (fn in-coroutine? []
   "True when we're running inside a coroutine, false on the main thread.
-   Lua 5.4: `coroutine.running` returns (thread, is-main?). The agent loop
+   Lua 5.4: `coroutine.running` returns (thread, is-main?); `protect.running`
+   keeps that logical across protected calls. The agent loop
    uses this to decide whether to thread a yield-fn through providers and
    tools; non-coop callers never yield."
-  (let [(_co main?) (coroutine.running)]
+  (let [(_co main?) (protect.running)]
     (not main?)))
 
 (fn make-yield [cancel-fn]
@@ -806,8 +807,8 @@
                                                             tool-choice)
                                                 #(if (= $1 CANCEL-MARKER)
                                                      $1
-                                                     (debug.traceback (tostring $1)
-                                                                      2)))
+                                                     (protect.traceback (tostring $1)
+                                                                        $2)))
           outcome (close-turn! agent ok? result status err)]
       (values outcome.text outcome))))
 

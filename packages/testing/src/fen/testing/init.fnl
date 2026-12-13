@@ -185,6 +185,28 @@
   (tset package.loaded :fen.util.protect.backends.native nil)
   (reload-protect-in-place!))
 
+;; @doc fen.testing.coroutine-protect-backend
+;; kind: function
+;; signature: (coroutine-protect-backend ?stats) -> backend
+;; summary: A Picotron-style protect backend for tests: runs f in a child coroutine, forwards yields, and calls (handler err dead-co) after unwind. ?stats counts :n calls and :yields forwarded.
+;; tags: testing protect xpcall coroutine
+(fn coroutine-protect-backend [?stats]
+  (let [stats (or ?stats {})]
+    {:xpcall (fn [f handler ...]
+               (set stats.n (+ (or stats.n 0) 1))
+               (let [co (coroutine.create f)]
+                 (var r (table.pack (coroutine.resume co ...)))
+                 (while (and (. r 1) (not= (coroutine.status co) :dead))
+                   (set stats.yields (+ (or stats.yields 0) 1))
+                   (set r
+                        (table.pack (coroutine.resume co
+                                                      (coroutine.yield (table.unpack r
+                                                                                     2
+                                                                                     r.n))))))
+                 (if (. r 1)
+                     (table.unpack r 1 r.n)
+                     (values false (handler (. r 2) co)))))}))
+
 (fn stub-process! [backend]
   "Replace fen.util.process's backend with a stub for the duration of a test.
    `backend` is a table exposing the subprocess primitives the code under test
@@ -487,6 +509,7 @@
  : restore-clock!
  : stub-protect!
  : restore-protect!
+ : coroutine-protect-backend
  : stub-process!
  : restore-process!
  : stub-random!

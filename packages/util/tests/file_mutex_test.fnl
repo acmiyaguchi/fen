@@ -16,6 +16,62 @@
 (before_each clear-locks!)
 (after_each clear-locks!)
 
+(describe "fen.util.file_mutex under a coroutine protect backend"
+          (fn []
+            ;; Protected bodies run in protect children; lock owners stay the
+            ;; logical coroutine (#696).
+            (local protect (require :fen.util.protect))
+            (before_each #(h.stub-protect! (h.coroutine-protect-backend)))
+            (after_each #(h.restore-protect!))
+
+            (fn protected-with-file [path body]
+              (let [(ok? err) (protect.call #(mutex.with-file path
+                                               #(coroutine.yield)
+                                               body))]
+                (assert ok? err)))
+
+            (it "serializes protected mutators in FIFO order"
+                (fn []
+                  (with-tmpfile [path ""]
+                    (let [events []
+                          holder (coroutine.create #(protected-with-file path
+                                                                         #(do
+                                                                            (table.insert events
+                                                                                          :holder-read)
+                                                                            (coroutine.yield)
+                                                                            (table.insert events
+                                                                                          :holder-write))))
+                          waiter (coroutine.create #(protected-with-file path
+                                                                         #(table.insert events
+                                                                                        :waiter)))]
+                      (resume! holder)
+                      (resume! waiter)
+                      (assert.are.same [:holder-read] events)
+                      (resume! holder)
+                      (resume! waiter)
+                      (assert.are.same [:holder-read :holder-write :waiter]
+                                       events)
+                      (assert.are.equal :dead (coroutine.status holder))
+                      (assert.are.equal :dead (coroutine.status waiter))))))
+            (it "rejects re-entrant acquisition through a nested protected call"
+                (fn []
+                  (with-tmpfile [path ""]
+                    (let [owner (coroutine.create #(mutex.with-file path
+                                                     #(coroutine.yield)
+                                                     #(let [(ok? err) (protect.call #(mutex.with-file path
+                                                                                       #(coroutine.yield)
+                                                                                       #(values :never)))]
+                                                        (error err 0))))]
+                      (let [(ok? err) (coroutine.resume owner)]
+                        (assert.is_false ok?)
+                        (assert.is_truthy (string.find (tostring err)
+                                                       "re-entrant file mutex acquire"
+                                                       1 true))
+                        (assert.are.equal :dead (coroutine.status owner)))
+                      (assert.are.equal :available
+                                        (mutex.with-file path nil
+                                          #(values :available)))))))))
+
 (describe "fen.util.file_mutex"
           (fn []
             (it "serializes same-path cooperative mutators in FIFO order"

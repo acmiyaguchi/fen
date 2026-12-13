@@ -10,6 +10,7 @@
                        :fen.core.tasks.state true
                        :fen.util.log_sink true
                        :fen.util.file_mutex_state true
+                       :fen.util.protect.state true
                        :fen.util.json.pure_state true})
 
 (fn M.core-reloadable? [modname]

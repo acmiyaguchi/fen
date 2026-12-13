@@ -502,6 +502,7 @@ digraph fen_modules_clustered {
     "fen.util.protect" [fillcolor="lightyellow", label="fen.util.protect", style="filled", tooltip="packages/util/src/fen/util/protect/init.fnl persistent"];
     "fen.util.protect.backend" [fillcolor="lightyellow", label="fen.util.protect.backend", style="filled", tooltip="packages/util/src/fen/util/protect/backend.fnl persistent"];
     "fen.util.protect.backends.native" [fillcolor="lightyellow", label="fen.util.protect.backends.native", style="filled", tooltip="packages/util/src/fen/util/protect/backends/native.fnl persistent"];
+    "fen.util.protect.state" [fillcolor="lightyellow", label="fen.util.protect.state", style="filled", tooltip="packages/util/src/fen/util/protect/state.fnl persistent"];
     "fen.util.random" [fillcolor="lightyellow", label="fen.util.random", style="filled", tooltip="packages/util/src/fen/util/random/init.fnl persistent"];
     "fen.util.random.backend" [fillcolor="lightyellow", label="fen.util.random.backend", style="filled", tooltip="packages/util/src/fen/util/random/backend.fnl persistent"];
     "fen.util.random.backends.native" [fillcolor="lightyellow", label="fen.util.random.backends.native", style="filled", tooltip="packages/util/src/fen/util/random/backends/native.fnl persistent"];
@@ -1319,6 +1320,7 @@ digraph fen_modules_clustered {
   "fen.util.file_mutex" -> "fen.util.clock";
   "fen.util.file_mutex" -> "fen.util.file_mutex_state";
   "fen.util.file_mutex" -> "fen.util.path";
+  "fen.util.file_mutex" -> "fen.util.protect";
   "fen.util.file_mutex" -> "fen.util.sha256";
   "fen.util.flat_extensions" -> "fen.util.path";
   "fen.util.flat_extensions" -> "fen.util.process";
@@ -1346,6 +1348,7 @@ digraph fen_modules_clustered {
   "fen.util.process" -> "fen.util.random";
   "fen.util.process.backend" -> "fen.util.process.backends.posix";
   "fen.util.protect" -> "fen.util.protect.backend";
+  "fen.util.protect" -> "fen.util.protect.state";
   "fen.util.protect.backend" -> "fen.util.protect.backends.native";
   "fen.util.random" -> "fen.util.random.backend";
   "fen.util.random.backend" -> "fen.util.random.backends.native";

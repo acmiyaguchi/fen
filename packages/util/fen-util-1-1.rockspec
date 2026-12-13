@@ -83,6 +83,7 @@ $(CC) $(CFLAGS) -I$(LUA_INCDIR) -shared vendor/fen_random.c -o .lrbuild/fen_rand
          ["fen.util.protect"] = ".lrbuild/util/protect/init.lua",
          ["fen.util.protect.backend"] = ".lrbuild/util/protect/backend.lua",
          ["fen.util.protect.backends.native"] = ".lrbuild/util/protect/backends/native.lua",
+         ["fen.util.protect.state"] = ".lrbuild/util/protect/state.lua",
          ["fen.util.random"] = ".lrbuild/util/random/init.lua",
          ["fen.util.random.backend"] = ".lrbuild/util/random/backend.lua",
          ["fen.util.random.backends.native"] = ".lrbuild/util/random/backends/native.lua",

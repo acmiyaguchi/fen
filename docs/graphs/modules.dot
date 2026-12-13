@@ -262,6 +262,7 @@ digraph fen_modules {
   "fen.util.protect" [fillcolor="lightyellow", label="fen.util.protect", style="filled", tooltip="packages/util/src/fen/util/protect/init.fnl persistent"];
   "fen.util.protect.backend" [fillcolor="lightyellow", label="fen.util.protect.backend", style="filled", tooltip="packages/util/src/fen/util/protect/backend.fnl persistent"];
   "fen.util.protect.backends.native" [fillcolor="lightyellow", label="fen.util.protect.backends.native", style="filled", tooltip="packages/util/src/fen/util/protect/backends/native.fnl persistent"];
+  "fen.util.protect.state" [fillcolor="lightyellow", label="fen.util.protect.state", style="filled", tooltip="packages/util/src/fen/util/protect/state.fnl persistent"];
   "fen.util.random" [fillcolor="lightyellow", label="fen.util.random", style="filled", tooltip="packages/util/src/fen/util/random/init.fnl persistent"];
   "fen.util.random.backend" [fillcolor="lightyellow", label="fen.util.random.backend", style="filled", tooltip="packages/util/src/fen/util/random/backend.fnl persistent"];
   "fen.util.random.backends.native" [fillcolor="lightyellow", label="fen.util.random.backends.native", style="filled", tooltip="packages/util/src/fen/util/random/backends/native.fnl persistent"];
@@ -1084,6 +1085,7 @@ digraph fen_modules {
   "fen.util.file_mutex" -> "fen.util.clock" [label="require"];
   "fen.util.file_mutex" -> "fen.util.file_mutex_state" [label="require"];
   "fen.util.file_mutex" -> "fen.util.path" [label="require"];
+  "fen.util.file_mutex" -> "fen.util.protect" [label="require"];
   "fen.util.file_mutex" -> "fen.util.sha256" [label="require"];
   "fen.util.flat_extensions" -> "fen.util.path" [label="require"];
   "fen.util.flat_extensions" -> "fen.util.process" [color="gray50", label="late", style="dashed"];
@@ -1111,6 +1113,7 @@ digraph fen_modules {
   "fen.util.process" -> "fen.util.random" [label="require"];
   "fen.util.process.backend" -> "fen.util.process.backends.posix" [label="require"];
   "fen.util.protect" -> "fen.util.protect.backend" [label="require"];
+  "fen.util.protect" -> "fen.util.protect.state" [label="require"];
   "fen.util.protect.backend" -> "fen.util.protect.backends.native" [label="require"];
   "fen.util.random" -> "fen.util.random.backend" [label="require"];
   "fen.util.random.backend" -> "fen.util.random.backends.native" [label="require"];

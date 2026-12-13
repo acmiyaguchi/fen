@@ -356,9 +356,9 @@
 
 ;; ---- interpreter ----
 
-(fn keep-error [e]
+(fn keep-error [e ?failed-co]
   ;; Error objects (cancel markers) pass through; strings get the traceback.
-  (if (= (type e) :string) (debug.traceback e 2) e))
+  (if (= (type e) :string) (protect.traceback e ?failed-co) e))
 
 (fn run-held [hid build]
   "The protected body of holder hid: build the body here, inside the
@@ -543,11 +543,11 @@
 ;; @doc fen.core.tasks.in-exclusive-job?
 ;; kind: function
 ;; signature: (in-exclusive-job?) -> bool
-;; summary: Whether the caller runs inside the current exclusive job's own coroutine.
+;; summary: Whether the caller runs inside the current exclusive job's own coroutine (logically, through protected calls).
 ;; tags: tasks runtime
 (fn M.in-exclusive-job? []
   (let [job (M.current-job)]
-    (and (not= job nil) (= job.kind :exclusive) (= job.co (coroutine.running)))))
+    (and (not= job nil) (= job.kind :exclusive) (= job.co (protect.running)))))
 
 ;; @doc fen.core.tasks.run-exclusive!
 ;; kind: function
@@ -556,7 +556,7 @@
 ;; tags: tasks runtime
 (fn M.run-exclusive! [spec]
   (let [job (M.current-job)]
-    (if (and job (= job.kind :exclusive) (= job.co (coroutine.running)))
+    (if (and job (= job.kind :exclusive) (= job.co (protect.running)))
         {:inline? true :result (spec.run job.hid)}
         (M.request-job! spec))))
 

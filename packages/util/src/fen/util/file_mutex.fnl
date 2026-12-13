@@ -7,6 +7,7 @@
 (local path-util (require :fen.util.path))
 (local io-util (require :io))
 (local clock (require :fen.util.clock))
+(local protect (require :fen.util.protect))
 (local sha256 (require :fen.util.sha256))
 (local state (require :fen.util.file_mutex_state))
 (local CANONICAL-CACHE-LIMIT 256)
@@ -101,7 +102,7 @@
             resolved)))))
 
 (fn current-owner []
-  (let [(co main?) (coroutine.running)]
+  (let [(co main?) (protect.running)]
     (if (or (not co) main?) nil co)))
 
 (fn clear-if-idle! [key entry]
