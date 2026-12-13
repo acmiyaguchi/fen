@@ -57,10 +57,13 @@ separator is not a probe and would be a future backend concern.
 `fen.util.http.request` owns the timeout policy, including the `FEN_HTTP_IDLE_TIMEOUT_MS` operator override, which it reads through the `fen.util.path` VFS `getenv` so injected transports and env-less hosts see it too.
 
 `fen.util.clock`, `fen.util.process`, and `fen.util.random` follow the same
-seam. `fen.util.clock` isolates the two clock primitives (`monotonic-ms`,
+seam. `fen.util.clock` isolates the clock primitives (`monotonic-ms`, `now-ms`,
 `sleep-ms`) that sit on the `agent.step` hot path, so `fen.core.agent` measures
-latency through the clock alone and never requires the subprocess module; the
-default backend (`fen.util.clock.backends.native`) wraps `fen_process`.
+latency, `fen.core.tools` measures tool durations, and `fen.core.types` stamps
+message timestamps through the clock alone, never through `os.time` or the
+subprocess module; the default backend (`fen.util.clock.backends.native`) wraps
+`fen_process` for the monotonic clock and sleep, and LuaSocket's `socket.core`
+for the epoch-millisecond wall clock.
 `fen.util.process` keeps its cooperative drain/timeout state machine but routes
 the subprocess surface (`fileno`/`set_nonblock`/`read`/`close_fd`,
 `spawn`/`spawn_shell`/`wait_pid`/`kill_process_group`, `setenv`, and the

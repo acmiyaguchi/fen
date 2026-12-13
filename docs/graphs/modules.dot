@@ -483,9 +483,11 @@ digraph fen_modules {
   "fen.core.tasks" -> "fen.util.coroutines" [label="require"];
   "fen.core.tools" -> "fen.core.extensions.register.hook" [label="require"];
   "fen.core.tools" -> "fen.core.types" [label="require"];
+  "fen.core.tools" -> "fen.util.clock" [label="require"];
   "fen.core.tools" -> "fen.util.json_schema" [label="require"];
   "fen.core.tools" -> "fen.util.path" [label="require"];
   "fen.core.tools" -> "fen.util.text" [label="require"];
+  "fen.core.types" -> "fen.util.clock" [label="require"];
   "fen.extensions.agent_state" -> "fen.core.types" [label="require"];
   "fen.extensions.agent_state" -> "fen.extensions.agent_state.tool" [label="require"];
   "fen.extensions.agent_state" -> "fen.util.json" [label="require"];

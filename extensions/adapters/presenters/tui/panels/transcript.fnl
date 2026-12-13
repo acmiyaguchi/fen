@@ -90,7 +90,7 @@
 
 (fn fmt-duration [seconds]
   (let [s (tonumber seconds)]
-    (if (= s nil) "" (<= s 0) "<1s" (< s 60) (.. (tostring (math.floor s)) "s")
+    (if (= s nil) "" (< s 1) "<1s" (< s 60) (.. (tostring (math.floor s)) "s")
         (string.format "%dm%02ds" (math.floor (/ s 60)) (% (math.floor s) 60)))))
 
 (fn fmt-tokens [n]

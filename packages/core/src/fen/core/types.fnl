@@ -1,11 +1,13 @@
 ;; Canonical provider-agnostic message/tool types; wire shapes (snake_case JSON) live in provider modules.
 
+(local clock (require :fen.util.clock))
+
 ;; @doc fen.core.types.now-ms
 ;; kind: function
 ;; signature: (now-ms) -> number
 ;; summary: Current epoch in milliseconds. Used as the :timestamp field on canonical messages.
 ;; tags: types time
-(fn now-ms [] (* (os.time) 1000))
+(fn now-ms [] (clock.now-ms))
 
 ;; @doc fen.core.types.text-block
 ;; kind: function

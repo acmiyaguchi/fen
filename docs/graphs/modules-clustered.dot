@@ -718,9 +718,11 @@ digraph fen_modules_clustered {
   "fen.core.tasks" -> "fen.util.coroutines";
   "fen.core.tools" -> "fen.core.extensions.register.hook";
   "fen.core.tools" -> "fen.core.types";
+  "fen.core.tools" -> "fen.util.clock";
   "fen.core.tools" -> "fen.util.json_schema";
   "fen.core.tools" -> "fen.util.path";
   "fen.core.tools" -> "fen.util.text";
+  "fen.core.types" -> "fen.util.clock";
   "fen.extensions.agent_state" -> "fen.core.types";
   "fen.extensions.agent_state" -> "fen.extensions.agent_state.tool";
   "fen.extensions.agent_state" -> "fen.util.json";

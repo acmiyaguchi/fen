@@ -331,6 +331,25 @@
                                    (texts (transcript.lines-for-event (. state.transcript
                                                                          1)
                                                                       80)))))
+            (it "formats fractional tool durations without decimals"
+                (fn []
+                  (each [i [seconds want] (ipairs [[0.25 "<1s"] [2.75 "2s"]])]
+                    (reset!)
+                    (let [id (.. "call-frac-" i)]
+                      (ingest.append-event {:type :tool-call
+                                            : id
+                                            :name "write"
+                                            :arguments {:path "out.txt"}})
+                      (ingest.append-event {:type :tool-result
+                                            : id
+                                            :duration-seconds seconds
+                                            :result {:content [{:type :text
+                                                                :text "ok"}]}})
+                      (assert.are.same [(.. "tool> ok  write out.txt (" want
+                                            ")")]
+                                       (texts (transcript.lines-for-event (. state.transcript
+                                                                             1)
+                                                                          80)))))))
             (it "marks non-mutating tool errors in collapsed summaries"
                 (fn []
                   (ingest.append-event {:type :tool-call

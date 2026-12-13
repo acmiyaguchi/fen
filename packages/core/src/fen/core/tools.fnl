@@ -5,6 +5,7 @@
 (local text-util (require :fen.util.text))
 (local json-schema (require :fen.util.json_schema))
 (local path (require :fen.util.path))
+(local clock (require :fen.util.clock))
 
 (fn err [message ?details]
   {:content [(types.text-block (.. "error: " message))]
@@ -144,11 +145,11 @@
 (fn execute-call [reg tool-call ctx ?yield-fn]
   "Execute one canonical ToolCall block and wrap the result as a
    ToolResultMessage. Cooperative when `?yield-fn` is passed."
-  (let [started-at (os.time)
+  (let [started-ms (clock.monotonic-ms)
         raw-result (execute reg tool-call.name tool-call.arguments ctx
                             ?yield-fn)
         result (scrub-result raw-result)
-        duration-seconds (- (os.time) started-at)
+        duration-seconds (/ (- (clock.monotonic-ms) started-ms) 1000)
         msg (types.tool-result-message {:tool-call-id tool-call.id
                                         :tool-name tool-call.name
                                         :content result.content
