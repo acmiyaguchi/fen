@@ -47,7 +47,13 @@
      {:status N :body string :headers table}
                                   transport success (any HTTP status). A
                                   transport with no status line omits
-                                  :status; callers infer it from the body.
+                                  :status. Callers must not compare a nil
+                                  :status: either treat it as unknown and
+                                  accept the response only if the body is a
+                                  valid success payload, or fail with a
+                                  no-HTTP-status error. Provider adapters
+                                  get a derived status from
+                                  fen.extensions.provider_shared.response.
      {:error string :curl-code number?}
                                   transport failure (DNS/TLS/timeout/etc.);
                                   native libcurl failures include CURLE code

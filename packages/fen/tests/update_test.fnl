@@ -148,6 +148,22 @@
                     (assert.are.equal 0 code)
                     (assert.is_truthy (string.find text "already up to date" 1
                                                    true)))))
+            (it "reports a response with no HTTP status instead of crashing"
+                (fn []
+                  (helpers.stub-http! (fn [_] {:body "{}"}))
+                  (force-arch!)
+                  (fake-version! "v0.0.1" "nix")
+                  (let [update (load-update!)
+                        stderr []
+                        real io.stderr]
+                    (set io.stderr
+                         {:write (fn [_ s] (table.insert stderr s) _)})
+                    (let [(ok? code) (pcall update.run! [])]
+                      (set io.stderr real)
+                      (assert.is_true ok? (tostring code))
+                      (assert.are_not.equal 0 code)
+                      (assert.is_truthy (string.find (table.concat stderr)
+                                                     "no HTTP status" 1 true))))))
             (it "downloads, verifies, and atomically swaps the binary"
                 (fn []
                   (run-update-in-tmpdir (.. (sha256.hex-digest FAKE-BIN) "  "

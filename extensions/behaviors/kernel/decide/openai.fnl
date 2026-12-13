@@ -130,20 +130,25 @@
 ;; @doc fen.extensions.decide.openai.parse-response
 ;; kind: function
 ;; signature: (parse-response resp questions) -> (answers usage)|(nil reason)
-;; summary: Map an OpenAI Decisions HTTP response to answers keyed by question id ({:type :noul :noul p} or {:type :choice :choice opt :probabilities tbl :confidence c}) plus raw usage; transport errors, non-200, malformed bodies, refusals, duplicate answers, or missing/mistyped answers return nil and a reason.
+;; summary: Map an OpenAI Decisions HTTP response to answers keyed by question id ({:type :noul :noul p} or {:type :choice :choice opt :probabilities tbl :confidence c}) plus raw usage; transport errors, non-200 (a missing status passes only with a valid body), malformed bodies, refusals, duplicate answers, or missing/mistyped answers return nil and a reason.
 ;; tags: decide openai
 (fn M.parse-response [resp questions]
   (if (= resp nil)
       (values nil "no response")
       resp.error
       (values nil (.. "transport: " (tostring resp.error)))
-      (not= resp.status 200)
+      ;; A transport with no status line omits :status: the body decides,
+      ;; validated below like any 200 body.
+      (and (not= resp.status nil) (not= resp.status 200))
       (values nil (.. "HTTP " (tostring resp.status) ": "
                       (error-message resp.body)))
       (let [(ok? decoded) (pcall json.decode (or resp.body ""))]
         (if (not (and ok? (= (type decoded) :table)
                       (= (type decoded.answers) :table)))
-            (values nil "malformed response")
+            (values nil (if (= resp.status nil)
+                            (.. "no HTTP status and no valid response: "
+                                (error-message resp.body))
+                            "malformed response"))
             (let [raw-list (if (not= (. decoded.answers 1) nil)
                                decoded.answers
                                (let [list []]

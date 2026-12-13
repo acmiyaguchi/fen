@@ -84,20 +84,15 @@
                             :url url
                             :headers {:User-Agent USER-AGENT :Accept "*/*"}})
         status resp.status]
-    (if resp.error (values nil resp.error)
-        (= status 200) (values resp.body nil)
-        (and (>= status 300) (< status 400)) (let [loc (header-get resp.headers
-                                                                   :location)]
-                                               (if (not loc)
-                                                   (values nil
-                                                           (.. "redirect "
-                                                               status
-                                                               " without Location header"))
-                                                   (>= redirects MAX-REDIRECTS)
-                                                   (values nil
-                                                           "too many redirects")
-                                                   (http-get loc
-                                                             (+ redirects 1))))
+    (if resp.error (values nil resp.error) (= status nil)
+        (values nil "no HTTP status in response") (= status 200)
+        (values resp.body nil) (and (>= status 300) (< status 400))
+        (let [loc (header-get resp.headers :location)]
+          (if (not loc)
+              (values nil (.. "redirect " status " without Location header"))
+              (>= redirects MAX-REDIRECTS)
+              (values nil "too many redirects")
+              (http-get loc (+ redirects 1))))
         (values nil (.. "HTTP " status)))))
 
 (fn fetch-latest-tag []
