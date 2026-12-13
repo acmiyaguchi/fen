@@ -19,6 +19,11 @@
                     (clock.sleep-ms 17)
                     (clock.sleep-ms 3)
                     (assert.are.same [17 3] sleeps))))
+            (it "dispatches now-ms through the injected backend"
+                (fn []
+                  (testing.stub-clock! {:now-ms (fn [] 1700000000123)})
+                  (let [clock (testing.reload-module :fen.util.clock)]
+                    (assert.are.equal 1700000000123 (clock.now-ms)))))
             (it "uses the fen_process native backend by default"
                 (fn []
                   (testing.restore-clock!)
@@ -28,6 +33,14 @@
                     (clock.sleep-ms 5)
                     (let [t1 (clock.monotonic-ms)]
                       (assert.is_true (>= t1 t0))))))
+            (it "native now-ms is integer epoch milliseconds near os.time"
+                (fn []
+                  (testing.restore-clock!)
+                  (let [clock (testing.reload-module :fen.util.clock)
+                        ms (clock.now-ms)]
+                    (assert.are.equal ms (math.floor ms))
+                    (assert.is_true (< (math.abs (- ms (* (os.time) 1000)))
+                                       2000)))))
             (it "requiring the clock never pulls in the subprocess module"
                 (fn []
                   (tset package.loaded :fen.util.process nil)

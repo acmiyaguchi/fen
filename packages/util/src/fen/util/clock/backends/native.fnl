@@ -1,6 +1,7 @@
-;; Default backend wrapping fen_process monotonic_ms/sleep_ms.
+;; Default backend: fen_process monotonic_ms/sleep_ms plus LuaSocket's sub-second wall clock (bundled in every fen binary).
 
 (local native (require :fen_process))
+(local socket-core (require :socket.core))
 
 (local M {})
 
@@ -12,6 +13,14 @@
 (fn M.monotonic-ms []
   (let [(ms err) (native.monotonic_ms)]
     (if ms ms (error (.. "monotonic_ms failed: " (tostring err))))))
+
+;; @doc fen.util.clock.backends.native.now-ms
+;; kind: function
+;; signature: (now-ms) -> number
+;; summary: Return wall-clock epoch milliseconds (integer) from LuaSocket's socket.core gettime.
+;; tags: util clock time wall-clock native
+(fn M.now-ms []
+  (math.floor (* (socket-core.gettime) 1000)))
 
 ;; @doc fen.util.clock.backends.native.sleep-ms
 ;; kind: function

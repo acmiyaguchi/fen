@@ -48,6 +48,7 @@
                                                                    path)
                                                      "/physical")})
                   (h.stub-clock! {:monotonic-ms (fn [] 42)
+                                  :now-ms (fn [] 1700000000123)
                                   :sleep-ms (fn [ms]
                                               (table.insert calls.sleep ms))})
                   (h.stub-process! {:setenv (fn [name value]
@@ -91,6 +92,7 @@
                     (assert.are.same ["entry"] (path.list-dir "/host"))
                     (assert.are.equal "/physical" (path.pwd-physical "."))
                     (assert.are.equal 42 (clock.monotonic-ms))
+                    (assert.are.equal 1700000000123 (clock.now-ms))
                     (clock.sleep-ms 7)
                     (process.setenv! :HOST_VALUE "set")
                     (assert.are.equal "xyz" (random.bytes 3))
@@ -170,6 +172,7 @@
                                                  {:status 204 :body ""})}
                         vfs {:getenv (fn [name] (if (= name :HOME) "/host" nil))}
                         clock-backend {:monotonic-ms (fn [] 42)
+                                       :now-ms (fn [] 1700000000123)
                                        :sleep-ms (fn [_] nil)}
                         random-backend {:bytes (fn [n] (string.rep "h" n))}
                         seams [:fen.util.clock
@@ -219,6 +222,7 @@
                                         (. http-calls 1 :url))
                       (assert.are.equal "/host" (path.home))
                       (assert.are.equal 42 (clock.monotonic-ms))
+                      (assert.are.equal 1700000000123 (clock.now-ms))
                       (assert.are.equal "hh" (random.bytes 2))))))
             (it "fails fast for a cooperative-only HTTP backend without yield"
                 (fn []

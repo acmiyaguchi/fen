@@ -44,6 +44,7 @@
                                               :list-dir (fn [_] [])
                                               :pwd-physical (fn [_] "/host")})
                            (h.stub-clock! {:monotonic-ms (fn [] 100)
+                                           :now-ms (fn [] 1700000000100)
                                            :sleep-ms (fn [_] nil)})
                            (h.stub-process! {:setenv (fn []
                                                        (values true nil nil))})

@@ -17,6 +17,7 @@
 (local socket (require :socket))
 (tset package.loaded :fen.util.clock.backend
       {:monotonic-ms #(math.floor (* 1000 (socket.gettime)))
+       :now-ms #(math.floor (* 1000 (socket.gettime)))
        :sleep-ms #(socket.sleep (/ $1 1000))})
 
 (local bench (require :fen.testing.tui_latency))

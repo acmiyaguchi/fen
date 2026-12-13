@@ -139,7 +139,7 @@
 
 (fn stub-clock! [backend]
   "Replace fen.util.clock's backend with a stub for the duration of a test.
-   `backend` is a table exposing monotonic-ms/sleep-ms; missing fields simply
+   `backend` is a table exposing monotonic-ms/now-ms/sleep-ms; missing fields simply
    won't be exercised by the code under test. Pair with restore-clock! in
    after_each."
   (tset package.loaded :fen.util.clock.backend backend)
