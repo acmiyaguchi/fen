@@ -22,34 +22,13 @@
 (set fennel.path (.. fennel.path ";./scripts/?.fnl;./scripts/?/init.fnl"))
 
 (local natives (require :build.natives))
+(local proc (require :lib.proc))
+(local {: env : q} proc)
 
 (local PTY-TEST :extensions/adapters/presenters/tui/tests/smoke/pty_test.fnl)
 (local BUSTED
        (.. "busted --loaders=lua,fennel"
            " --helper=scripts/test/busted-helper.lua --pattern=_test"))
-
-(fn env [name default]
-  (let [v (os.getenv name)]
-    (if (and v (not= v "")) v default)))
-
-(fn q [s]
-  (.. "'" (string.gsub s "'" "'\\''") "'"))
-
-(fn lines-of [cmd]
-  (let [p (assert (io.popen cmd :r))
-        out (icollect [l (p:lines)] l)]
-    (p:close)
-    out))
-
-(fn sh-ok? [cmd]
-  (= true (os.execute cmd)))
-
-(fn read-file [path]
-  (let [f (io.open path :r)]
-    (when f
-      (let [data (f:read :*a)]
-        (f:close)
-        data))))
 
 (fn die [code msg]
   (io.stderr:write (.. "run-tests: " msg "\n"))
@@ -62,10 +41,10 @@
 
 (fn find-tests [roots]
   "Test files under `roots`, sorted; tests/smoke/ only when opted in."
-  (lines-of (.. "find "
-                (table.concat (icollect [_ r (ipairs roots)] (q r)) " ")
-                " -type f -name '*_test.fnl'"
-                (if (smoke?) "" " ! -path '*/tests/smoke/*'") " | sort")))
+  (proc.lines (.. "find " (table.concat (icollect [_ r (ipairs roots)] (q r))
+                                        " ")
+                  " -type f -name '*_test.fnl'"
+                  (if (smoke?) "" " ! -path '*/tests/smoke/*'") " | sort")))
 
 (fn selection [args]
   "Files to run. A directory argument expands like the default run, so it does
@@ -73,7 +52,7 @@
   (if (= 0 (length args)) (find-tests [:packages :extensions :spec]) (smoke?)
       args (let [out []]
             (each [_ a (ipairs args)]
-              (if (sh-ok? (.. "[ -d " (q a) " ]"))
+              (if (proc.ok? (.. "[ -d " (q a) " ]"))
                   (each [_ f (ipairs (find-tests [a]))]
                     (table.insert out f))
                   (table.insert out a)))
@@ -105,7 +84,7 @@
   (let [dir (env :FEN_TEST_COMPILE_CACHE_DIR
                  (.. (env :XDG_CACHE_HOME (.. (env :HOME :/tmp) :/.cache))
                      :/fen/fennel-compile-cache))]
-    (if (sh-ok? (.. "mkdir -p " (q dir) " 2>/dev/null"))
+    (if (proc.ok? (.. "mkdir -p " (q dir) " 2>/dev/null"))
         dir
         (let [fallback (.. test-home :/compile-cache)]
           (os.execute (.. "mkdir -p " (q fallback)))
@@ -117,16 +96,12 @@
   (.. base-env " " BUSTED " " (env :BUSTED_ARGS "") " "
       (table.concat (icollect [_ f (ipairs files)] (q f)) " ")))
 
-(fn default-jobs []
-  (or (tonumber (. (lines-of "getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1")
-                   1)) 1))
-
 (fn job-count [n-files]
   (let [args (.. " " (env :BUSTED_ARGS "") " ")
         jobs (if ;; A custom output handler (json, junit, TAP) stays one document.
                  (or (string.find args " %-o") (string.find args " %-%-output"))
                  1
-                 (or (tonumber (env :FEN_TEST_JOBS "")) (default-jobs)))]
+                 (or (tonumber (env :FEN_TEST_JOBS "")) (proc.cpu-count)))]
     (math.max 1 (math.min jobs n-files))))
 
 (fn chunk [files n]
@@ -152,60 +127,26 @@
 
 (fn run-parallel [test-home base-env files jobs]
   "Run chunks of `files` on `jobs` slots; returns the exit status."
-  (let [chunks (chunk files (* jobs 4))
-        running {}
-        total {:ok 0 :bad 0 :err 0 :pend 0 :secs 0}]
-    (var next-chunk 1)
-    (var active 0)
+  (let [total {:ok 0 :bad 0 :err 0 :pend 0 :secs 0}]
     (var status 0)
-
-    (fn start! [i]
-      (let [dir (.. test-home "/chunk-" i)
-            cmd (busted-command (.. base-env " " (isolated-env dir))
-                                (. chunks i))
-            pid (. (lines-of (.. "( " cmd " > " (q (.. dir :.out))
-                                 " 2>&1; echo $? > " (q (.. dir :.status))
-                                 " ) </dev/null >/dev/null 2>&1 & echo $!"))
-                   1)]
-        (tset running i pid)
-        (set active (+ active 1))))
-
-    (fn reap! []
-      (each [i _ (pairs running)]
-        (let [dir (.. test-home "/chunk-" i)
-              code (read-file (.. dir :.status))]
-          (when (and code (string.match code "%d"))
-            (tset running i nil)
-            (set active (- active 1))
-            (let [out (or (read-file (.. dir :.out)) "")]
-              (io.write out)
-              (io.flush)
-              (add-summaries! total out))
-            (let [c (tonumber (string.match code "%d+"))]
-              (when (not= c 0) (set status c)))))))
-
-    (local (ok? err)
-           (pcall (fn []
-                    (while (or (<= next-chunk (length chunks)) (< 0 active))
-                      (while (and (< active jobs)
-                                  (<= next-chunk (length chunks)))
-                        (start! next-chunk)
-                        (set next-chunk (+ next-chunk 1)))
-                      (reap!)
-                      (when (< 0 active)
-                        (os.execute "sleep 0.05"))))))
-    (when (not ok?)
-      ;; Interrupted: stop every chunk still running, then report.
-      (each [_ pid (pairs running)]
-        (os.execute (.. "kill " pid " 2>/dev/null")))
-      (error err 0))
+    (proc.pool! (icollect [i files (ipairs (chunk files (* jobs 4)))]
+                  {:cmd (busted-command (.. base-env " "
+                                            (isolated-env (.. test-home
+                                                              "/chunk-" i)))
+                                        files)
+                   :done (fn [code out]
+                           (io.write out)
+                           (io.flush)
+                           (add-summaries! total out)
+                           (when (not= code 0) (set status code)))})
+                jobs)
     (print (string.format "run-tests: %d successes / %d failures / %d errors / %d pending : %.1f busted-seconds across %d workers"
                           total.ok total.bad total.err total.pend total.secs
                           jobs))
     status))
 
 (fn main [args]
-  (when (not (sh-ok? "command -v busted >/dev/null 2>&1"))
+  (when (not (proc.ok? "command -v busted >/dev/null 2>&1"))
     (die 127
          "missing busted; install dev deps (for example: nix develop, or luarocks --lua-version=5.4 install fennel busted lua-cjson luasocket luafilesystem)"))
   (let [pty? (or (= (env :FEN_BUILD_PTY_HELPER "") :1) (smoke?)
@@ -214,10 +155,7 @@
                                 :log-prefix :run-tests}))
       (die 1 "native helper build failed")))
   (let [files (selection args)
-        test-home (. (lines-of (.. "mktemp -d "
-                                   (q (.. (env :TMPDIR :/tmp)
-                                          :/fen-test-home.XXXXXX))))
-                     1)
+        test-home (proc.mktemp-dir :fen-test-home)
         cache (compile-cache-dir test-home)
         base-env (.. "FEN_TEST_HOME=" (q test-home)
                      " FEN_TEST_COMPILE_CACHE_DIR=" (q cache) " "
@@ -228,7 +166,7 @@
                                                                               files))]
                                    code)
                                  (run-parallel test-home base-env files jobs)))]
-    (os.execute (.. "rm -rf " (q test-home)))
+    (proc.rm-rf test-home)
     (if ok?
         (os.exit (or result 1))
         (if (string.find (tostring result) "interrupted")

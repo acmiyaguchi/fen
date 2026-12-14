@@ -10,24 +10,18 @@
 ;; (default /usr/include/lua5.4), CURL_INCDIR and CURL_LIBDIR (optional).
 ;; Release builds compile these through the rockspecs and Nix instead.
 
+(local fennel (require :fennel))
+(when (not (string.find fennel.path "./scripts/?.fnl" 1 true))
+  (set fennel.path (.. fennel.path ";./scripts/?.fnl")))
+
+(local proc (require :lib.proc))
+(local {: env : q} proc)
+
 (local M {})
-
-(fn env [name default]
-  (let [v (os.getenv name)]
-    (if (and v (not= v "")) v default)))
-
-(fn q [s]
-  (.. "'" (string.gsub s "'" "'\\''") "'"))
-
-(fn command-output [cmd]
-  (let [p (assert (io.popen cmd :r))
-        out (p:read :*a)]
-    (p:close)
-    (string.gsub out "%s+$" "")))
 
 (fn M.shared-flags []
   "Link flags for a Lua C module on this host."
-  (if (= (command-output "uname -s") :Darwin)
+  (if (= (proc.output "uname -s") :Darwin)
       "-bundle -undefined dynamic_lookup"
       "-shared"))
 
@@ -61,15 +55,10 @@
 
 (fn newer? [a b]
   "True when file `a` is newer than file `b` (POSIX test -nt)."
-  (= 0 (select 3 (os.execute (.. "[ " (q a) " -nt " (q b) " ]")))))
-
-(fn exists? [path]
-  (let [f (io.open path :r)]
-    (when f (f:close))
-    (not= nil f)))
+  (proc.ok? (.. "[ " (q a) " -nt " (q b) " ]")))
 
 (fn stale? [m]
-  (or (not (exists? m.out))
+  (or (not (proc.exists? m.out))
       (accumulate [hit false _ src (ipairs m.sources)]
         (or hit (newer? src m.out)))))
 

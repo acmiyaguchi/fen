@@ -47,7 +47,7 @@ Small *proof models* for individual contracts live beside it in `spec/<domain>/p
 | File | Purpose |
 | --- | --- |
 | `model.qnt` | The model. Pure step functions where the code has them; actions for the environment (network, user, clock, other process). |
-| `checks.tsv` | `main<TAB>invariant<TAB>holds\|violated<TAB>issues`, run by `scripts/spec/check.sh`. `issues` names the GitHub issue(s) a `violated` row records. |
+| `checks.tsv` | `main<TAB>invariant<TAB>holds\|violated<TAB>issues`, run by `scripts/spec/check.fnl`. `issues` names the GitHub issue(s) a `violated` row records. |
 | `FINDINGS.md` | Scope, code it mirrors, input assumptions (what the environment actions can and cannot produce), bugs (counterexample + how it was confirmed against real code), candidate fixes, and the domain's minimal core. |
 | `witnesses.qnt` | Module `witnesses`: deterministic `run` traces checked by `quint test`. `w<issue>...Test` reproduces that issue's counterexample, so a row cannot stay `violated` for a different bug; `reach...Test` shows a `fixed`/`proposed` instance still reaches its interesting cases (completion, cancel, repair, concurrency), so no invariant passes vacuously. `check-spec` fails if an issue has no witness. |
 | `mutants.tsv` | `file<TAB>sed edit<TAB>main<TAB>invariant<TAB>description`: a deliberately broken model that the invariant must catch. |

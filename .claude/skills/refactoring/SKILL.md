@@ -66,7 +66,7 @@ fennel scripts/test/fennel-check.fnl
 make test
 make test TESTS=spec/<domain>   # conformance replays (#slow #spec; skipped by plain `make test`)
 make check-spec SPECS="spec/<domain> spec/core/<primitive>"
-SPEC_MUTANTS=1 sh scripts/spec/check.sh spec/<domain>
+SPEC_MUTANTS=1 fennel scripts/spec/check.fnl spec/<domain>
 ```
 
 When proof models (`verify.tsv`) or module imports change, also run:

@@ -1,7 +1,7 @@
 # Modeling plan: concurrency boundaries
 
 Model first, then code. Each item is one PR on its own branch off `main` (never stacked).
-Each PR passes `make check`, `scripts/spec/check.sh` (mutants killed) and `scripts/spec/verify.sh` (no timeouts).
+Each PR passes `make check`, `scripts/spec/check.fnl` (mutants killed) and `scripts/spec/verify.fnl` (no timeouts).
 
 Rules:
 
