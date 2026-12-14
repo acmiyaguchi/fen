@@ -286,12 +286,6 @@ digraph fen_modules_clustered {
     "fen.extensions.provider_shared.retry" [fillcolor="lightyellow", label="fen.extensions.provider_shared.retry", style="filled", tooltip="extensions/adapters/providers/shared/retry.fnl persistent"];
     "fen.extensions.provider_shared.streaming" [fillcolor="lightyellow", label="fen.extensions.provider_shared.streaming", style="filled", tooltip="extensions/adapters/providers/shared/streaming.fnl persistent"];
   }
-  subgraph cluster_extension_providers {
-    label="extension: providers";
-    style=rounded;
-    color=gray70;
-    "fen.extensions.providers.openai.usage_state" [color="gray", fontcolor="gray", label="fen.extensions.providers.openai.usage_state", style="dashed"];
-  }
   subgraph cluster_extension_queue {
     label="extension: queue";
     style=rounded;
@@ -1124,7 +1118,7 @@ digraph fen_modules_clustered {
   "fen.extensions.tui" -> "fen.extensions.decide.state";
   "fen.extensions.tui" -> "fen.extensions.profiler.activity";
   "fen.extensions.tui" -> "fen.extensions.profiler.state";
-  "fen.extensions.tui" -> "fen.extensions.providers.openai.usage_state";
+  "fen.extensions.tui" -> "fen.extensions.provider_openai.usage_state";
   "fen.extensions.tui" -> "fen.extensions.subagent.runs";
   "fen.extensions.tui" -> "fen.extensions.tui.completion";
   "fen.extensions.tui" -> "fen.extensions.tui.ingest";

@@ -360,7 +360,7 @@
         (and ok? store.tasks (> (length store.tasks) 0)))
       ;; codex usage refresh coroutine
       (let [(ok? u-state) (pcall require
-                                 :fen.extensions.providers.openai.usage_state)]
+                                 :fen.extensions.provider_openai.usage_state)]
         (and ok? u-state.refresh-co)) ;; detached background subagent jobs
       (let [(ok? runs) (pcall require :fen.extensions.subagent.runs)]
         (and ok? runs.jobs (> (length (runs.jobs)) 0)))))

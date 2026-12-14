@@ -144,7 +144,6 @@ digraph fen_modules {
   "fen.extensions.provider_shared.response" [fillcolor="lightyellow", label="fen.extensions.provider_shared.response", style="filled", tooltip="extensions/adapters/providers/shared/response.fnl persistent"];
   "fen.extensions.provider_shared.retry" [fillcolor="lightyellow", label="fen.extensions.provider_shared.retry", style="filled", tooltip="extensions/adapters/providers/shared/retry.fnl persistent"];
   "fen.extensions.provider_shared.streaming" [fillcolor="lightyellow", label="fen.extensions.provider_shared.streaming", style="filled", tooltip="extensions/adapters/providers/shared/streaming.fnl persistent"];
-  "fen.extensions.providers.openai.usage_state" [color="gray", fontcolor="gray", label="fen.extensions.providers.openai.usage_state", style="dashed"];
   "fen.extensions.queue" [fillcolor="lightyellow", label="fen.extensions.queue", style="filled", tooltip="extensions/behaviors/inspectors/queue/init.fnl persistent"];
   "fen.extensions.queue.commands.queue" [fillcolor="lightyellow", label="fen.extensions.queue.commands.queue", style="filled", tooltip="extensions/behaviors/inspectors/queue/commands/queue.fnl persistent"];
   "fen.extensions.queue.state.queue" [fillcolor="lightyellow", label="fen.extensions.queue.state.queue", style="filled", tooltip="extensions/behaviors/inspectors/queue/state/queue.fnl persistent"];
@@ -889,7 +888,7 @@ digraph fen_modules {
   "fen.extensions.tui" -> "fen.extensions.decide.state" [color="gray50", label="optional", style="dotted"];
   "fen.extensions.tui" -> "fen.extensions.profiler.activity" [color="gray50", label="optional", style="dotted"];
   "fen.extensions.tui" -> "fen.extensions.profiler.state" [color="gray50", label="optional", style="dotted"];
-  "fen.extensions.tui" -> "fen.extensions.providers.openai.usage_state" [color="gray50", label="optional", style="dotted"];
+  "fen.extensions.tui" -> "fen.extensions.provider_openai.usage_state" [color="gray50", label="optional", style="dotted"];
   "fen.extensions.tui" -> "fen.extensions.subagent.runs" [color="gray50", label="optional", style="dotted"];
   "fen.extensions.tui" -> "fen.extensions.tui.completion" [label="require"];
   "fen.extensions.tui" -> "fen.extensions.tui.ingest" [label="require"];
