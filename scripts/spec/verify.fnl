@@ -18,6 +18,11 @@
 ;;                   length of the known counterexample it must cover.
 ;;   main@action     names the step action (default `step`).
 ;;
+;; verify-deep.tsv, same format, holds the expensive obligations whose
+;; evidence the cheaper checks already cover (sampled refinement monitors in
+;; check-spec, the plain inductive invariants here); they run only with
+;; SPEC_VERIFY_DEEP=1 (`make verify-spec-deep`).
+;;
 ;; Each obligation reports one of: bounded-safe, inductive, counterexample,
 ;; unsupported (Apalache rejected the model), timeout, error. Only bounded-safe
 ;; and inductive pass.
@@ -26,7 +31,7 @@
 ;; Apalache server (a JVM with a 4 GB heap, plus Z3); a slot takes the next
 ;; obligation as soon as its previous one finishes.
 ;;
-;; Env: QUINT, APALACHE (default apalache-mc), SPEC_VERIFY_JOBS,
+;; Env: QUINT, APALACHE (default apalache-mc), SPEC_VERIFY_JOBS, SPEC_VERIFY_DEEP,
 ;;      SPEC_VERIFY_PORT (first server port, default 18822).
 
 (local fennel (require :fennel))
@@ -39,7 +44,9 @@
 (local APALACHE (env :APALACHE :apalache-mc))
 (local SLOTS (tonumber (env :SPEC_VERIFY_JOBS :4)))
 (local PORT0 (tonumber (env :SPEC_VERIFY_PORT :18822)))
-(local FILES [:verify.tsv])
+(local FILES (if (= (env :SPEC_VERIFY_DEEP :0) :1)
+                 [:verify.tsv :verify-deep.tsv]
+                 [:verify.tsv]))
 
 (fn obligations [args]
   (let [dirs (if (< 0 (length args)) args

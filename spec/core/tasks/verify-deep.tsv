@@ -1,0 +1,2 @@
+# main	invariants	mode	steps	seconds	why
+requestsSpec	refinesInv	inductive	1	810	Refinement on top of the base induction: every step is a `requestsAbstract` step (reqAbsNext over a previous-state copy, the holder proofs' layout).

@@ -16,6 +16,7 @@ make check-spec-full # also mutants, every violated row simulated, 20000 samples
 make check-spec SPECS=spec/network
 make check-spec SPECS=spec/core/turn
 make verify-spec     # Apalache proof obligations (verify.tsv); minutes
+make verify-spec-deep # also the expensive ones (verify-deep.tsv)
 ```
 
 `check-spec` and `verify-spec` are not part of `make check` or CI; the [conformance](#conformance) replays are.
@@ -52,6 +53,7 @@ Small *proof models* for individual contracts live beside it in `spec/<domain>/p
 | `witnesses.qnt` | Module `witnesses`: deterministic `run` traces checked by `quint test`. `w<issue>...Test` reproduces that issue's counterexample, so a row cannot stay `violated` for a different bug; `reach...Test` shows a `fixed`/`proposed` instance still reaches its interesting cases (completion, cancel, repair, concurrency), so no invariant passes vacuously. `check-spec` fails if an issue has no witness. |
 | `mutants.tsv` | `file<TAB>sed edit<TAB>main<TAB>invariant<TAB>description`: a deliberately broken model that the invariant must catch. |
 | `verify.tsv` | `main<TAB>invariants<TAB>bounded\|inductive<TAB>steps<TAB>seconds<TAB>why`: Apalache obligations for `verify-spec`. `why` justifies the bound, e.g. the length of the known counterexample it must cover. |
+| `verify-deep.tsv` | Same format: obligations too slow for the default `verify-spec` whose evidence cheaper checks already cover (the sampled refinement monitors in `check-spec`, the plain inductive invariants in `verify.tsv`). Run with `make verify-spec-deep` before changing the abstract machine they refine. |
 
 A `violated` row records a known bug in the current design: the check passes while the model still finds a counterexample.
 When the code is fixed, update the model, flip the row to `holds`, drop its issue column, and close the issue.

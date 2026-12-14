@@ -1,0 +1,3 @@
+# main	invariants	mode	steps	seconds	why
+proposed	refinesInv	inductive	1	630	Refinement on top of the base induction: every step of the headless protocol is a `requestsAbstract` step (the session holder composed with requests).
+proposedTui	refinesInv	inductive	1	610	Same, with the in-process presenter.
