@@ -55,7 +55,7 @@
         (not c.braced?) (try (string.gsub c.raw TRAILING-PUNCT ""))
         nil)))
 
-;; @doc fen.prompt_images.expand
+;; @doc fen.interactive.prompt_images.expand
 ;; kind: function
 ;; signature: (expand text ?opts) -> content, [note]
 ;; summary: Turn a prompt line into UserMessage content. Each `@path` or `@{path with spaces}` that resolves (~ expanded, relative to opts.cwd) to a regular image file appends an ImageContent block after the unchanged prompt text, in reference order; anything else stays literal and the line stays a plain string. An image over the cap is not attached: its reference stays literal and a note naming the cap is appended to the text and returned. opts: {:cwd (fn [] dir) :yield-fn fn}.

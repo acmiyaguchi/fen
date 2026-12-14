@@ -4,7 +4,7 @@
 ;; write or open failure into a warning and nil, which is the failure signal.
 
 (local types (require :fen.core.types))
-(local session-lifecycle (require :fen.session_lifecycle))
+(local session-lifecycle (require :fen.session.lifecycle))
 (local h (require :fen.testing))
 
 (describe "#641 flush cursor"

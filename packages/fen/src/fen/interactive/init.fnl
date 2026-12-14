@@ -12,10 +12,10 @@
 (local events (require :fen.core.extensions.events))
 (local models-mod (require :fen.core.llm.models))
 (local token-util (require :fen.core.tokens))
-(local run-state (require :fen.run_state))
-(local session-lifecycle (require :fen.session_lifecycle))
-(local turn-lifecycle (require :fen.turn_lifecycle))
-(local turn-submit (require :fen.turn_submit))
+(local run-state (require :fen.interactive.run_state))
+(local session-lifecycle (require :fen.session.lifecycle))
+(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-submit (require :fen.core.turn_submit))
 (local tasks (require :fen.core.tasks))
 (local tool-policy (require :fen.core.tool_policy))
 
@@ -61,11 +61,11 @@
 ;; @doc fen.interactive.user-content
 ;; kind: function
 ;; signature: (user-content line ?yield-fn) -> string|[TextContent|ImageContent]
-;; summary: The host's agent :user-content hook: expands `@path` image references (fen.prompt_images.expand) against the session cwd and shows any oversize note as an :info event.
+;; summary: The host's agent :user-content hook: expands `@path` image references (fen.interactive.prompt_images.expand) against the session cwd and shows any oversize note as an :info event.
 ;; tags: runtime agent images
 (fn M.user-content [line ?yield-fn]
   "Resolved at call time so /reload picks up an edited expander."
-  (let [prompt-images (require :fen.prompt_images)
+  (let [prompt-images (require :fen.interactive.prompt_images)
         (content notes) (prompt-images.expand line
                                               {:cwd #(session-lifecycle.cwd)
                                                :yield-fn ?yield-fn})]

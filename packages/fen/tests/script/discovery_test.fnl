@@ -1,8 +1,8 @@
 (local h (require :fen.testing))
-(local discovery (require :fen.cli_discovery))
+(local discovery (require :fen.script.discovery))
 (local registry (require :fen.core.extensions.register))
 
-(describe "fen.cli_discovery"
+(describe "fen.script.discovery"
           (fn []
             (after_each (fn []
                           (registry.unregister-by-owner :cli-discovery-test)))
@@ -51,12 +51,13 @@
                   (let [pure-json ((. (require :fen.testing.json_backends)
                                       :load-json) :absent)
                         saved-json (. package.loaded :fen.util.json)
-                        saved-discovery (. package.loaded :fen.cli_discovery)]
+                        saved-discovery (. package.loaded :fen.script.discovery)]
                     (tset package.loaded :fen.util.json pure-json)
-                    (tset package.loaded :fen.cli_discovery nil)
-                    (let [(ok? fresh) (pcall require :fen.cli_discovery)]
+                    (tset package.loaded :fen.script.discovery nil)
+                    (let [(ok? fresh) (pcall require :fen.script.discovery)]
                       (tset package.loaded :fen.util.json saved-json)
-                      (tset package.loaded :fen.cli_discovery saved-discovery)
+                      (tset package.loaded :fen.script.discovery
+                            saved-discovery)
                       (assert ok? fresh)
                       (registry.register :tool
                                          {:name :null-meta

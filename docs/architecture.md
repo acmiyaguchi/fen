@@ -13,6 +13,7 @@ packages/util/src/fen/util/command/         Slash-command argument parsing and s
 packages/util/src/fen/util/{wire,turn,panel}/ Shared fen-specific helpers: wire protocol, headless progress, panel chrome
 packages/core/src/fen/core/types.fnl        Canonical Message/Tool/StopReason shapes
 packages/core/src/fen/core/{usage,tokens,turn_result}.fnl Canonical token usage, token estimates, completed-turn summaries
+packages/core/src/fen/core/{turn_submit,turn_lifecycle}.fnl Start, queue, and close user turns; :turn-starting and :agent-turn-complete events
 packages/core/src/fen/core/tasks/fence.fnl  Holder-id cancel fence for turns outside the task system
 packages/core/src/fen/core/llm/             Provider registry, model config, stream accumulator
 packages/core/src/fen/core/agent.fnl        Agent loop over canonical messages
@@ -22,10 +23,11 @@ packages/core/src/fen/core/extensions/      Extension API, loader, events, persi
 packages/core/src/fen/core/extensions/register/ api.register kind dispatcher plus per-kind register/unregister/list modules
 packages/core/src/fen/core/settings.fnl     User preferences (~/.config/fen/settings.json)
 packages/fen/src/fen/main.fnl               CLI entry: arg parse, provider dispatch, extension bootstrap, subcommands
-packages/fen/src/fen/interactive.fnl        Interactive presenter runtime: agent build, cooperative turn loop, presenter lifecycle
-packages/fen/src/fen/run_state.fnl          Interactive presenter/runtime state table construction
-packages/fen/src/fen/session_lifecycle.fnl  Session backend selection, resume, flush, close policy
-packages/fen/src/fen/session_control.fnl    Exact-ID blocking session orchestration for subprocess adapters
+packages/fen/src/fen/cli/                   Flag catalogue, parse records, early help, provider setup help, prompt sources
+packages/fen/src/fen/interactive/           Interactive presenter runtime: agent build, turn loop, run state, @path images
+packages/fen/src/fen/session/               Session lifecycle (backend, resume, flush, close), exact-ID control, `fen session`
+packages/fen/src/fen/script/                `fen run`/`fen eval` script runner and its registry views
+packages/fen/src/fen/{update,version}.fnl   Self-update and build version stamp
 extensions/adapters/providers/              OpenAI family (Chat/Responses/Codex), Anthropic Messages, shared provider transport skeleton (retry/backoff/streaming)
 extensions/adapters/presenters/tui/         Full-screen termbox2 presenter (design: docs/tui.md)
 extensions/adapters/session-backends/jsonl/ Append-only JSONL session backend

@@ -19,7 +19,7 @@
 (local events (require :fen.core.extensions.events))
 (local tasks (require :fen.core.tasks))
 (local testing-tasks (require :fen.testing.tasks))
-(local turn-submit (require :fen.turn_submit))
+(local turn-submit (require :fen.core.turn_submit))
 (local rpc (require :fen.extensions.rpc))
 
 ;; --negative: the scripted agent never drains its queues, so a harness that

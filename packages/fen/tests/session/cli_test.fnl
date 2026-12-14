@@ -1,4 +1,4 @@
-(local session-cli (require :fen.session_cli))
+(local session-cli (require :fen.session.cli))
 (local json (require :fen.util.json))
 (local process (require :fen.util.process))
 (local testing (require :fen.testing))
@@ -55,7 +55,7 @@
                       "(io.write \"io.write noise\\n\")\n(print \"print noise\")\n(io.stdout:write \"stdout noise\\n\")\n{:register (fn [_] true)}\n")
   dir)
 
-(describe "fen.session_cli parsing"
+(describe "fen.session.cli parsing"
           (fn []
             (it "parses an exact-id send with text after the separator"
                 (fn []

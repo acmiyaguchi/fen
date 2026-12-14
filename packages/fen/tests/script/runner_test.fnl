@@ -1,4 +1,4 @@
-(local runner (require :fen.script_runner))
+(local runner (require :fen.script.runner))
 (local lfs (require :lfs))
 
 (fn write-file [path data]

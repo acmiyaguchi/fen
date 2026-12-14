@@ -36,7 +36,7 @@
 (local paint (require :fen.extensions.tui.paint))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
-(local turn-submit (require :fen.turn_submit))
+(local turn-submit (require :fen.core.turn_submit))
 (local fence (require :fen.core.tasks.fence))
 (local log-sink (require :fen.util.log.sink))
 (local openai-responses

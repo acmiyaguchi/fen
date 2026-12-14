@@ -17,7 +17,7 @@
 // actual fold mirrors its code:
 //   json / print   extensions/adapters/presenters/{json,print}/init.fnl
 //                  (turn_result.failed? over ALL agent messages, incl. replay)
-//   session send   packages/fen/src/fen/session_control.fnl run-turn!
+//   session send   packages/fen/src/fen/session/control.fnl run-turn!
 //                  (turn_result over the turn's message suffix)
 //   rpc child      extensions/adapters/presenters/rpc/init.fnl finish!
 //                  (result + `exit done` after any turn that did not throw)

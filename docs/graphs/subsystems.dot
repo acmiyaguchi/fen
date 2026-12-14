@@ -3,7 +3,7 @@ digraph fen_subsystems {
   node [shape=box, fontname="monospace"];
   edge [fontname="monospace"];
   "cli" [fillcolor="lightblue", label="CLI\n2 modules", style="filled"];
-  "core" [fillcolor="palegreen", label="core\n20 modules", style="filled"];
+  "core" [fillcolor="palegreen", label="core\n22 modules", style="filled"];
   "core.extensions" [fillcolor="palegreen", label="core.extensions\n37 modules", style="filled"];
   "core.llm" [fillcolor="palegreen", label="core.llm\n2 modules", style="filled"];
   "extension.agent_state" [fillcolor="lightyellow", label="extension: agent_state\n2 modules", style="filled"];
@@ -44,7 +44,7 @@ digraph fen_subsystems {
   "extension.todo" [fillcolor="lightyellow", label="extension: todo\n2 modules", style="filled"];
   "extension.tui" [fillcolor="lightyellow", label="extension: tui\n20 modules", style="filled"];
   "extension.web" [fillcolor="lightyellow", label="extension: web\n6 modules", style="filled"];
-  "other" [fillcolor="white", label="other\n30 modules", style="filled"];
+  "other" [fillcolor="white", label="other\n28 modules", style="filled"];
   "testing" [fillcolor="white", label="testing\n12 modules", style="filled"];
   "util" [fillcolor="white", label="util\n49 modules", style="filled"];
   "util.http" [fillcolor="white", label="util.http\n4 modules", style="filled"];
@@ -94,13 +94,11 @@ digraph fen_subsystems {
   "extension.handoff" -> "util";
   "extension.json" -> "core";
   "extension.json" -> "core.extensions";
-  "extension.json" -> "other";
   "extension.json" -> "util";
   "extension.mem" -> "util";
   "extension.plan" -> "core";
   "extension.plan" -> "util";
   "extension.print" -> "core";
-  "extension.print" -> "other";
   "extension.print" -> "util";
   "extension.profiler" -> "core";
   "extension.profiler" -> "util";
@@ -129,7 +127,6 @@ digraph fen_subsystems {
   "extension.queue" -> "util";
   "extension.rpc" -> "core";
   "extension.rpc" -> "core.extensions";
-  "extension.rpc" -> "other";
   "extension.rpc" -> "util";
   "extension.session_jsonl" -> "core";
   "extension.session_jsonl" -> "util";

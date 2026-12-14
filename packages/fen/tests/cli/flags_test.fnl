@@ -1,4 +1,4 @@
-(local flags (require :fen.cli_flags))
+(local flags (require :fen.cli.flags))
 
 (describe "CLI flag suggestions"
           (fn []
@@ -17,7 +17,7 @@
 
 (describe "--web-search mode choices"
           (fn []
-            (local parse (require :fen.cli_parse))
+            (local parse (require :fen.cli.parse))
 
             (fn consume [context value]
               (let [opts {}

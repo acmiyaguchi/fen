@@ -1,11 +1,11 @@
 ;; Thin argument and JSON protocol adapter for `fen session`.
 
-(local flags (require :fen.cli_flags))
-(local parse-util (require :fen.cli_parse))
+(local flags (require :fen.cli.flags))
+(local parse-util (require :fen.cli.parse))
 (local json (require :fen.util.json))
-(local control (require :fen.session_control))
+(local control (require :fen.session.control))
 (local tool-policy (require :fen.core.tool_policy))
-(local prompt-source (require :fen.prompt_source))
+(local prompt-source (require :fen.cli.prompt_source))
 
 (local M {})
 

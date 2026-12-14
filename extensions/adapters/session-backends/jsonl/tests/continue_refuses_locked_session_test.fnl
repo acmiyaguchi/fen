@@ -4,7 +4,7 @@
 
 (local types (require :fen.core.types))
 (local test-api (require :fen.core.extensions.test_api))
-(local session-lifecycle (require :fen.session_lifecycle))
+(local session-lifecycle (require :fen.session.lifecycle))
 (local h (require :fen.testing))
 
 (describe "--continue on a locked session (#642)"

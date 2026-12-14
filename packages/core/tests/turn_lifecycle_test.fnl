@@ -1,6 +1,6 @@
 (local test-api (require :fen.core.extensions.test_api))
 (local events (require :fen.core.extensions.events))
-(local turn-lifecycle (require :fen.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn_lifecycle))
 (local types (require :fen.core.types))
 
 (describe "turn lifecycle events"

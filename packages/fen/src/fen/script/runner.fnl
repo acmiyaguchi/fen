@@ -1,7 +1,7 @@
 ;; Portable Lua/Fennel script runner for `fen run`/`fen eval`; intentionally independent of the agent runtime.
 
-(local cli-help (require :fen.cli_help))
-(local cli-flags (require :fen.cli_flags))
+(local cli-help (require :fen.cli.help))
+(local cli-flags (require :fen.cli.flags))
 
 (local M {})
 
@@ -37,21 +37,21 @@ arg and varargs. Eval prints return values separated by tabs unless all are nil.
       (table.insert out (. argv i)))
     out))
 
-;; @doc fen.script_runner.usage
+;; @doc fen.script.runner.usage
 ;; kind: function
 ;; signature: (usage) -> string
 ;; summary: Return command-line usage text for fen run.
 ;; tags: cli scripts
 (fn M.usage [] RUN_USAGE)
 
-;; @doc fen.script_runner.eval-usage
+;; @doc fen.script.runner.eval-usage
 ;; kind: function
 ;; signature: (eval-usage) -> string
 ;; summary: Return command-line usage text for fen eval.
 ;; tags: cli scripts eval
 (fn M.eval-usage [] EVAL_USAGE)
 
-;; @doc fen.script_runner.infer-language
+;; @doc fen.script.runner.infer-language
 ;; kind: function
 ;; signature: (infer-language script ?override) -> :lua|:fennel
 ;; summary: Choose the runner language, using an explicit override before script extension inference.
@@ -59,7 +59,7 @@ arg and varargs. Eval prints return values separated by tabs unless all are nil.
 (fn M.infer-language [script ?override]
   (or ?override (if (ends-with? script ".fnl") :fennel :lua)))
 
-;; @doc fen.script_runner.infer-eval-language
+;; @doc fen.script.runner.infer-eval-language
 ;; kind: function
 ;; signature: (infer-eval-language code ?override) -> :lua|:fennel
 ;; summary: Choose the eval language, using an explicit override before inferring Fennel from a leading ( or ;.
@@ -93,7 +93,7 @@ arg and varargs. Eval prints return values separated by tabs unless all are nil.
           (tset out (- i code-index) v))))
     out))
 
-;; @doc fen.script_runner.parse
+;; @doc fen.script.runner.parse
 ;; kind: function
 ;; signature: (parse argv) -> table|nil, err|nil
 ;; summary: Parse fen run arguments without invoking the general agent option parser.
@@ -129,7 +129,7 @@ arg and varargs. Eval prints return values separated by tabs unless all are nil.
                :language (M.infer-language script parsed.language)
                :args (copy-script-args argv i)})))))
 
-;; @doc fen.script_runner.parse-eval
+;; @doc fen.script.runner.parse-eval
 ;; kind: function
 ;; signature: (parse-eval argv) -> table|nil, err|nil
 ;; summary: Parse fen eval arguments without invoking the general agent option parser.
@@ -228,7 +228,7 @@ arg and varargs. Eval prints return values separated by tabs unless all are nil.
                   (if fennel (fennel.view value) (tostring value))))]
       (io.write (table.concat out "\t") "\n"))))
 
-;; @doc fen.script_runner.run!
+;; @doc fen.script.runner.run!
 ;; kind: function
 ;; signature: (run! argv) -> integer
 ;; summary: Run the script selected by fen run and return the process exit code.
@@ -259,7 +259,7 @@ arg and varargs. Eval prints return values separated by tabs unless all are nil.
                         (io.stderr:write (.. (tostring result) "\n"))
                         1)))))))))
 
-;; @doc fen.script_runner.eval!
+;; @doc fen.script.runner.eval!
 ;; kind: function
 ;; signature: (eval! argv) -> integer
 ;; summary: Evaluate the code selected by fen eval and return the process exit code.

@@ -1,4 +1,4 @@
-;; Shared application of declarative fen.cli_flags parse records.
+;; Shared application of declarative fen.cli.flags parse records.
 
 (local M {})
 

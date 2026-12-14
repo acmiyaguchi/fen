@@ -13,7 +13,8 @@
             (it "writes a structured result blob with usage and stop-reason"
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
-                        old-lifecycle (. package.loaded "fen.turn_lifecycle")
+                        old-lifecycle (. package.loaded
+                                         "fen.core.turn_lifecycle")
                         out-path (os.tmpname)
                         emitted []
                         messages [{:role :user :content "say hello"}
@@ -28,7 +29,7 @@
                                    (assert.are.equal :agent agent.name)
                                    (report-usage! messages)
                                    "hello")})
-                    (tset package.loaded "fen.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn_lifecycle"
                           {:emit-complete! (fn [_state ok? result]
                                              (table.insert emitted
                                                            {:ok? ok?
@@ -41,7 +42,8 @@
                                                debug.traceback)]
                       (tset package.loaded "fen.extensions.json" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.turn_lifecycle" old-lifecycle)
+                      (tset package.loaded "fen.core.turn_lifecycle"
+                            old-lifecycle)
                       (when (not ok?) (error result))
                       (assert.are.equal 0 result))
                     (assert.are.equal 1 (length emitted))
@@ -59,7 +61,8 @@
             (it "sums usage across every assistant message in the turn"
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
-                        old-lifecycle (. package.loaded "fen.turn_lifecycle")
+                        old-lifecycle (. package.loaded
+                                         "fen.core.turn_lifecycle")
                         out-path (os.tmpname)
                         messages [{:role :user :content "go"}
                                   {:role :assistant
@@ -73,7 +76,7 @@
                     (tset package.loaded "fen.extensions.json" nil)
                     (tset package.loaded "fen.core.agent"
                           {:step (fn [_ _] (report-usage! messages) "done")})
-                    (tset package.loaded "fen.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn_lifecycle"
                           {:emit-complete! (fn [_ _ _] nil)})
                     (let [(ok? result) (xpcall #(let [p (require :fen.extensions.json)]
                                                   (p.run {:state {:agent {:name :agent
@@ -83,7 +86,8 @@
                                                debug.traceback)]
                       (tset package.loaded "fen.extensions.json" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.turn_lifecycle" old-lifecycle)
+                      (tset package.loaded "fen.core.turn_lifecycle"
+                            old-lifecycle)
                       (when (not ok?) (error result)))
                     (let [f (assert (io.open out-path :r))
                           text (f:read :*a)]
@@ -96,7 +100,8 @@
             (it "reports a provider-error turn as an error and returns a non-zero exit code"
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
-                        old-lifecycle (. package.loaded "fen.turn_lifecycle")
+                        old-lifecycle (. package.loaded
+                                         "fen.core.turn_lifecycle")
                         out-path (os.tmpname)
                         ;; agent.step records provider errors as stop-reason :error instead of raising; must count as failure.
                         messages [{:role :user :content "go"}
@@ -109,7 +114,7 @@
                     (tset package.loaded "fen.extensions.json" nil)
                     (tset package.loaded "fen.core.agent"
                           {:step (fn [_ _] "[error] boom")})
-                    (tset package.loaded "fen.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn_lifecycle"
                           {:emit-complete! (fn [_ _ _] nil)})
                     (let [(ok? result) (xpcall #(let [p (require :fen.extensions.json)]
                                                   (p.run {:state {:agent {:name :agent
@@ -119,7 +124,8 @@
                                                debug.traceback)]
                       (tset package.loaded "fen.extensions.json" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.turn_lifecycle" old-lifecycle)
+                      (tset package.loaded "fen.core.turn_lifecycle"
+                            old-lifecycle)
                       (when (not ok?) (error result))
                       (assert.are.equal 1 result))
                     (let [f (assert (io.open out-path :r))
@@ -137,7 +143,8 @@
             (it "reports a turn with no final assistant reply as an error"
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
-                        old-lifecycle (. package.loaded "fen.turn_lifecycle")
+                        old-lifecycle (. package.loaded
+                                         "fen.core.turn_lifecycle")
                         out-path (os.tmpname)
                         ;; A final :tool-use means safety-cap exhaustion, not a natural stop.
                         messages [{:role :user :content "go"}
@@ -148,7 +155,7 @@
                     (tset package.loaded "fen.core.agent"
                           {:step (fn [_ _]
                                    "[error] tool-call loop exceeded safety cap")})
-                    (tset package.loaded "fen.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn_lifecycle"
                           {:emit-complete! (fn [_ _ _] nil)})
                     (let [(ok? result) (xpcall #(let [p (require :fen.extensions.json)]
                                                   (p.run {:state {:agent {:name :agent
@@ -158,7 +165,8 @@
                                                debug.traceback)]
                       (tset package.loaded "fen.extensions.json" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.turn_lifecycle" old-lifecycle)
+                      (tset package.loaded "fen.core.turn_lifecycle"
+                            old-lifecycle)
                       (when (not ok?) (error result))
                       (assert.are.equal 1 result))
                     (let [f (assert (io.open out-path :r))

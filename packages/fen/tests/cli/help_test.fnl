@@ -1,6 +1,6 @@
-(local cli-help (require :fen.cli_help))
-(local provider-help (require :fen.provider_help))
-(local runner (require :fen.script_runner))
+(local cli-help (require :fen.cli.help))
+(local provider-help (require :fen.cli.providers))
+(local runner (require :fen.script.runner))
 
 (fn contains? [s needle]
   (not= nil (string.find s needle 1 true)))

@@ -1,4 +1,4 @@
-(local provider-help (require :fen.provider_help))
+(local provider-help (require :fen.cli.providers))
 
 (describe "provider help"
           (fn []

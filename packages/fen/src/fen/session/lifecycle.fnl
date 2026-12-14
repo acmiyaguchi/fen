@@ -17,7 +17,7 @@
   ;; PWD is caller-controlled; session mutation authorization must use a physical probe of `.`.
   (or (path.pwd-physical ".") "/"))
 
-;; @doc fen.session_lifecycle.resolve-backend
+;; @doc fen.session.lifecycle.resolve-backend
 ;; kind: function
 ;; signature: (resolve-backend opts) -> SessionBackend
 ;; summary: Resolve and mark the active session backend, while allowing --no-session to disable writes without disabling replay/discovery.
@@ -33,7 +33,7 @@
       (session-backend-registry.set-info! nil nil))
     backend))
 
-;; @doc fen.session_lifecycle.backend-info
+;; @doc fen.session.lifecycle.backend-info
 ;; kind: function
 ;; signature: (backend-info backend session) -> SessionInfo|nil
 ;; summary: Return backend-specific session info when available, else a generic info record.
@@ -47,7 +47,7 @@
          :path session.path
          :cwd session.cwd})))
 
-;; @doc fen.session_lifecycle.close!
+;; @doc fen.session.lifecycle.close!
 ;; kind: function
 ;; signature: (close! backend session) -> nil
 ;; summary: Close the active session handle and clear cached session info.
@@ -57,7 +57,7 @@
     (backend.close session))
   (session-backend-registry.set-info! nil nil))
 
-;; @doc fen.session_lifecycle.open
+;; @doc fen.session.lifecycle.open
 ;; kind: function
 ;; signature: (open opts backend) -> Session|nil
 ;; summary: Open a new transcript handle unless session writes are disabled.
@@ -68,7 +68,7 @@
       (session-backend-registry.set-info! (M.backend-info backend s) s)
       s)))
 
-;; @doc fen.session_lifecycle.refuse-busy!
+;; @doc fen.session.lifecycle.refuse-busy!
 ;; kind: function
 ;; signature: (refuse-busy! path) -> never
 ;; summary: Exit with status 2 and a clear message when --continue targets a session another fen process is writing.
@@ -79,7 +79,7 @@
                        "Wait for that process to exit, read the transcript with `fen session show`, or start a new session without --continue.\n"))
   (os.exit 2))
 
-;; @doc fen.session_lifecycle.start!
+;; @doc fen.session.lifecycle.start!
 ;; kind: function
 ;; signature: (start! opts agent backend) -> session, replayed-count
 ;; summary: Open or resume the active transcript and replay --continue messages into the agent; a continued session is opened (and its writer lock taken) before it is read, and a session another process is writing is refused.
@@ -115,7 +115,7 @@
       (set found? true)))
   found?)
 
-;; @doc fen.session_lifecycle.make-flush
+;; @doc fen.session.lifecycle.make-flush
 ;; kind: function
 ;; signature: (make-flush backend agent session initial-last-saved) -> (fn [] -> saved-all?)
 ;; summary: Build the flush closure that appends agent messages past the saved cursor, advancing the cursor only on a confirmed append and returning whether everything is saved.
@@ -153,7 +153,7 @@
                  (when state.update-queue-status (state.update-queue-status))))
              OWNER))
 
-;; @doc fen.session_lifecycle.uninstall!
+;; @doc fen.session.lifecycle.uninstall!
 ;; kind: function
 ;; signature: (uninstall!) -> nil
 ;; summary: Remove the process-level session lifecycle event bridge.

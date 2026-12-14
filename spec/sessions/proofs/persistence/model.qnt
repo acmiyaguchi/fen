@@ -1,6 +1,6 @@
 // Proof model: session persistence (torn tail #640, flush cursor #641).
 //
-//   packages/fen/src/fen/session_lifecycle.fnl   make-flush: append mem[saved+1..]
+//   packages/fen/src/fen/session/lifecycle.fnl   make-flush: append mem[saved+1..]
 //                                                one by one; today the cursor
 //                                                advances whether or not the
 //                                                append returned an entry

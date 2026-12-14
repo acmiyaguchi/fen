@@ -2217,6 +2217,13 @@
                           (pump-background-jobs!)
                           (runs.reconcile-background!)))
   (api.on :agent-shutdown (fn [_ev] (shutdown-all-runs!)))
+  ;; Pending background completions ride in front of the next turn's text,
+  ;; framed as subagent output, not user text (#647).
+  (api.on :turn-starting
+          (fn [ev]
+            (let [frame (runs.take-completion-frame!)]
+              (when frame
+                (table.insert ev.preambles frame)))))
   (api.on :reset-conversation (fn [ev]
                                 ;; Only /new is a hard process boundary. Resume and handoff also
                                 ;; reset presenter content but must not silently destroy jobs.

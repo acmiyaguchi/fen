@@ -1,4 +1,4 @@
-(local run-state (require :fen.run_state))
+(local run-state (require :fen.interactive.run_state))
 
 (fn make-cfg []
   (let [calls {:opened []
@@ -108,7 +108,7 @@
      :backend-b backend-b
      :calls calls}))
 
-(describe "fen.run_state"
+(describe "fen.interactive.run_state"
           (fn []
             (it "builds the runtime state and installs it in the state box"
                 (fn []

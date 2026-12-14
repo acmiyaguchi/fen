@@ -4,7 +4,7 @@
 (local session-backend-registry
        (require :fen.core.extensions.register.session_backend))
 
-(local session-lifecycle (require :fen.session_lifecycle))
+(local session-lifecycle (require :fen.session.lifecycle))
 (local path (require :fen.util.path))
 
 (fn make-backend [?opts]
@@ -47,7 +47,7 @@
 (fn register-backend [backend]
   (register.register :session-backend backend :session-lifecycle-test))
 
-(describe "fen.session_lifecycle"
+(describe "fen.session.lifecycle"
           (fn []
             (before_each (fn [] (test-api.reset!)))
             (after_each (fn [] (session-lifecycle.uninstall!)))

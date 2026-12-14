@@ -1,4 +1,4 @@
-(local turn-submit (require :fen.turn_submit))
+(local turn-submit (require :fen.core.turn_submit))
 
 (fn make-state [?busy ?mailbox]
   {:agent {:seen []}
@@ -30,7 +30,7 @@
       (when (not ok?) (error err))
       snap)))
 
-(describe "fen.turn_submit"
+(describe "fen.core.turn_submit"
           (fn []
             (it "rejects empty text"
                 (fn []
@@ -193,7 +193,7 @@
                                                            (. (tasks.snapshot)
                                                               :follow-up)))))))))
 
-(describe "fen.turn_submit holder"
+(describe "fen.core.turn_submit holder"
           (fn []
             (before_each (fn [] (tasks.reset!)))
             (after_each (fn [] (tasks.reset!)))
@@ -217,6 +217,27 @@
                     (coroutine.resume st.turn)
                     (assert.are.equal "newer" (. st.agent.seen 1 :text))
                     (assert.are.same ["older"] (. (tasks.snapshot) :follow-up)))))
+            (it "prepends :turn-starting preambles to the turn's text"
+                (fn []
+                  (let [events (require :fen.core.extensions.events)
+                        st (make-state)]
+                    (events.on :turn-starting
+                               (fn [ev]
+                                 (assert.are.equal "work" ev.text)
+                                 (table.insert ev.preambles "[one]")
+                                 (table.insert ev.preambles "[two]"))
+                               :preamble-test)
+                    (turn-submit.submit! st "work" {} agent-step (make-emit []))
+                    (events.unregister-by-owner :preamble-test)
+                    (coroutine.resume st.turn)
+                    (assert.are.equal "[one]\n\n[two]\n\nwork"
+                                      (. st.agent.seen 1 :text)))))
+            (it "keeps the turn's text as is when no handler adds a preamble"
+                (fn []
+                  (let [st (make-state)]
+                    (turn-submit.submit! st "work" {} agent-step (make-emit []))
+                    (coroutine.resume st.turn)
+                    (assert.are.equal "work" (. st.agent.seen 1 :text)))))
             (it "an idle submit emits no :queued event and one status update"
                 (fn []
                   (let [events (require :fen.core.extensions.events)

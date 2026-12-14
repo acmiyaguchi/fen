@@ -12,7 +12,7 @@
     (when f
       (f ...))))
 
-;; @doc fen.run_state.make
+;; @doc fen.interactive.run_state.make
 ;; kind: function
 ;; signature: (make cfg) -> RunState
 ;; summary: Build the interactive runtime state table and install it in cfg.state-box for reload-safe closures.

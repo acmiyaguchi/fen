@@ -49,29 +49,29 @@
 
 (fn ensure-script-runner! []
   (when (not script-runner)
-    (set script-runner (require :fen.script_runner)))
+    (set script-runner (require :fen.script.runner)))
   script-runner)
 
 (fn ensure-provider-help! []
   (when (not provider-help)
-    (set provider-help (require :fen.provider_help)))
+    (set provider-help (require :fen.cli.providers)))
   provider-help)
 
 (fn ensure-cli-discovery! []
   (when (not cli-discovery)
-    (set cli-discovery (require :fen.cli_discovery)))
+    (set cli-discovery (require :fen.script.discovery)))
   cli-discovery)
 
 (fn ensure-cli-help! []
   (when (not cli-help)
-    (set cli-help (require :fen.cli_help)))
+    (set cli-help (require :fen.cli.help)))
   cli-help)
 
 (fn ensure-cli-flags! []
   (when (not cli-flags)
-    (set cli-flags (require :fen.cli_flags))
-    (set cli-parse (require :fen.cli_parse))
-    (set prompt-source (require :fen.prompt_source)))
+    (set cli-flags (require :fen.cli.flags))
+    (set cli-parse (require :fen.cli.parse))
+    (set prompt-source (require :fen.cli.prompt_source)))
   cli-flags)
 
 (fn ensure-tool-policy! []
@@ -638,7 +638,7 @@
                    (runner.run! argv)))))
   (when (= (. argv 1) :session)
     (ensure-runtime!)
-    (let [session-cli (require :fen.session_cli)]
+    (let [session-cli (require :fen.session.cli)]
       (session-cli.run! argv
                         {:resolve-provider-config resolve-provider-config
                          :write-help! (fn []

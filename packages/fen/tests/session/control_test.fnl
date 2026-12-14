@@ -2,8 +2,8 @@
 (local register (require :fen.core.extensions.register))
 (local agent-mod (require :fen.core.agent))
 (local interactive (require :fen.interactive))
-(local lifecycle (require :fen.session_lifecycle))
-(local control (require :fen.session_control))
+(local lifecycle (require :fen.session.lifecycle))
+(local control (require :fen.session.control))
 
 (fn make-backend [?opts]
   (let [opts (or ?opts {})
@@ -40,7 +40,7 @@
                          :cwd session.cwd}))
     {:backend backend :store store}))
 
-(describe "fen.session_control"
+(describe "fen.session.control"
           (fn []
             (var old-make nil)
             (var old-step nil)

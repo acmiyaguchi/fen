@@ -1,5 +1,5 @@
-(local prompt-source (require :fen.prompt_source))
-(local cli-help (require :fen.cli_help))
+(local prompt-source (require :fen.cli.prompt_source))
+(local cli-help (require :fen.cli.help))
 (local testing (require :fen.testing))
 
 (fn contains? [s needle]

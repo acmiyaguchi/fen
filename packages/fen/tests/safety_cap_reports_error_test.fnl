@@ -62,7 +62,7 @@
                            [])))))
   (and ok (= 0 (length pending))))
 
-(local lifecycle (require :fen.turn_lifecycle))
+(local lifecycle (require :fen.core.turn_lifecycle))
 
 (describe "the safety cap is an ordinary error exit (#610)"
           (fn []

@@ -7,7 +7,7 @@
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local types (require :fen.core.types))
-(local turn-lifecycle (require :fen.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn_lifecycle))
 (local json (require :fen.util.json))
 
 ;; Drive the real goal companion and the real goal_headless presenter. Each

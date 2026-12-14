@@ -1,6 +1,6 @@
 ;; Focused CLI help for early subcommands; keep dependency-light so --help renders before the runtime loads.
 
-(local flags (require :fen.cli_flags))
+(local flags (require :fen.cli.flags))
 
 (local M {})
 

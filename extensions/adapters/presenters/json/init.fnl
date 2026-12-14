@@ -2,7 +2,7 @@
 
 (local usage-ledger (require :fen.core.extensions.usage_ledger))
 (local agent-mod (require :fen.core.agent))
-(local turn-lifecycle (require :fen.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn_lifecycle))
 (local json (require :fen.util.json))
 (local text (require :fen.util.text))
 (local turn-result (require :fen.core.turn_result))

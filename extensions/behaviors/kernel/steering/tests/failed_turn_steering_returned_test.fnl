@@ -9,7 +9,7 @@
 (local agent-mod (require :fen.core.agent))
 (local steering (require :fen.extensions.steering.service))
 (local tasks (require :fen.core.tasks))
-(local turn-submit (require :fen.turn_submit))
+(local turn-submit (require :fen.core.turn_submit))
 (local events (require :fen.core.extensions.events))
 
 (fn reset! []

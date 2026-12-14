@@ -2,7 +2,7 @@
 ;; a line takes to become a UserMessage (idle submit, steering, follow-up, a
 ;; start delayed behind an exclusive job).
 
-(local prompt-images (require :fen.prompt_images))
+(local prompt-images (require :fen.interactive.prompt_images))
 (local images (require :fen.testing.images))
 (local image-util (require :fen.util.image))
 (local h (require :fen.testing))
@@ -23,7 +23,7 @@
     (when (= opts.cwd nil) (set opts.cwd #dir))
     (prompt-images.expand text opts)))
 
-(describe "fen.prompt_images.expand"
+(describe "fen.interactive.prompt_images.expand"
           (fn []
             (before_each (fn []
                            (set dir (h.make-tmpdir))
@@ -111,7 +111,7 @@
 
 (local tasks (require :fen.core.tasks))
 (local hold (require :fen.testing.tasks))
-(local turn-submit (require :fen.turn_submit))
+(local turn-submit (require :fen.core.turn_submit))
 (local agent-mod (require :fen.core.agent))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local test-api (require :fen.core.extensions.test_api))
@@ -157,7 +157,7 @@
                              (set p.name :mock)
                              (register-registry.register :provider p :test))
                            ;; The hook resolves relative references against the session cwd.
-                           (let [lifecycle (require :fen.session_lifecycle)]
+                           (let [lifecycle (require :fen.session.lifecycle)]
                              (set saved-lifecycle
                                   {:mod lifecycle :cwd lifecycle.cwd})
                              (set lifecycle.cwd #dir))))

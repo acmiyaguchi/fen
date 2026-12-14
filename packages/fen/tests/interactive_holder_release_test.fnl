@@ -9,7 +9,7 @@
                 :fen.core.extensions.loader.reload
                 :fen.core.extensions.register.presenter
                 :fen.core.llm.models
-                :fen.session_lifecycle
+                :fen.session.lifecycle
                 :fen.interactive])
 
 (var saved {})
@@ -30,7 +30,7 @@
                                  (values true (presenter-run ctx)))
          :shutdown-active-presenter (fn []
                                       true)})
-  (tset package.loaded :fen.session_lifecycle
+  (tset package.loaded :fen.session.lifecycle
         {:resolve-backend (fn [] {})
          :start! (fn [] (values {} 0))
          :make-flush (fn [] (fn [] nil))

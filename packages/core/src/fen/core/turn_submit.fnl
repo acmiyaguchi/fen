@@ -1,6 +1,7 @@
 ;; Small helper for submitting normal user turns from presenters/extensions.
 
 (local coroutines (require :fen.util.coroutines))
+(local events (require :fen.core.extensions.events))
 (local tasks (require :fen.core.tasks))
 (local fence (require :fen.core.tasks.fence))
 (local M {})
@@ -9,13 +10,13 @@
   (when (and emit opts.emit-user?)
     (emit {:type :user :text text})))
 
-(fn subagent-output-frame []
-  "Pending background-subagent completions, framed as subagent output (#647).
-   The subagent extension is optional and reloadable: resolved at call time."
-  (let [(ok? runs) (pcall require :fen.extensions.subagent.runs)]
-    (when ok?
-      (let [(ok2? frame) (pcall runs.take-completion-frame!)]
-        (when (and ok2? frame) frame)))))
+(fn preambles [text]
+  "Blocks extensions prepend to a turn's text, gathered from a :turn-starting
+   event: a handler appends to ev.preambles (the subagent extension adds
+   pending background completions, #647). Core names no extension."
+  (let [ev {:type :turn-starting : text :preambles []}]
+    (events.emit ev)
+    ev.preambles))
 
 (fn reset-turn-fields! [state]
   (set state.turn-id (+ (or state.turn-id 0) 1))
@@ -23,8 +24,10 @@
   (set state.turn-error nil))
 
 (fn framed [text]
-  (let [frame (subagent-output-frame)]
-    (if frame (.. frame "\n\n" text) text)))
+  (let [blocks (preambles text)]
+    (if (> (length blocks) 0)
+        (.. (table.concat blocks "\n\n") "\n\n" text)
+        text)))
 
 (fn mailbox-turn [state agent-step]
   "Options for a mailbox turn start: the body builder (called inside the held

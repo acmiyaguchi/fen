@@ -1,6 +1,6 @@
 ;; Provider setup help for first-run errors and `fen providers`; dependency-light so it runs before the runtime loads.
 
-(local cli-help (require :fen.cli_help))
+(local cli-help (require :fen.cli.help))
 
 (local M {})
 

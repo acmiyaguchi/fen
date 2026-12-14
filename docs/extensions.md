@@ -580,6 +580,9 @@ Common event types include:
   cancellation cleanup, and the presenter returning to idle.
   Its `:status` is `:ok`, `:cancelled`, or `:error`, and `:state` is the run-state that ran the turn.
   The status is the step's own Outcome (`:outcome`, see [the step contract](architecture.md#one-step-one-close)), not a guess from the last message: a safety-cap or refused-twice turn ends in tool results and is still `:error`.
+- `:turn-starting` — `{:type :turn-starting :text str :preambles []}`, emitted as each user turn starts, before its text reaches the agent.
+  A handler may append strings to `:preambles`; they are joined ahead of the turn's text, separated by blank lines.
+  The subagent extension uses it to deliver finished background runs.
 - `:dismiss` — emitted by the TUI on `Esc`; extensions owning a togglable
   panel should subscribe and close it (no-op when not displayed)
 - `:hint` — `{:type :hint :text str :key str}`, a short dismissable suggestion the TUI shows as its empty-input placeholder, never as a transcript row.

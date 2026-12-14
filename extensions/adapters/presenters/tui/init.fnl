@@ -569,6 +569,7 @@
          {:runtime-tick true
           :model-catalog-updated true
           :agent-turn-complete true
+          :turn-starting true
           :message-appended true
           :reset-conversation true
           :reinit-presenter true

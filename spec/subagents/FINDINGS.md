@@ -13,7 +13,7 @@ How an outcome reaches the parent model is modelled too: a blocking tool result,
 Inheritance is modelled for three inputs: thinking level, hosted web search, and the background "read-only" promise.
 The wire protocol (acks, seq, the child state table, result-once) belongs to [wire](../wire/); here the channel is a black box.
 
-Code: `extensions/behaviors/companions/subagent/{init,runs,state,channel,manifest}.fnl`, `extensions/behaviors/kernel/steering/service.fnl`, `extensions/behaviors/inspectors/queue/commands/queue.fnl` (`/cancel-all`), `packages/fen/src/fen/interactive.fnl` (`thinking-status`, `make-agent-from-opts`, `on-tick`, shutdown), `packages/core/src/fen/core/agent.fnl` (`tool-context`, `inject-after-natural-stop!`), `packages/fen/src/fen/main.fnl` (child-side flag validation, settings defaults), `extensions/adapters/presenters/tui/{input,workspaces}.fnl`.
+Code: `extensions/behaviors/companions/subagent/{init,runs,state,channel,manifest}.fnl`, `extensions/behaviors/kernel/steering/service.fnl`, `extensions/behaviors/inspectors/queue/commands/queue.fnl` (`/cancel-all`), `packages/fen/src/fen/interactive/init.fnl` (`thinking-status`, `make-agent-from-opts`, `on-tick`, shutdown), `packages/core/src/fen/core/agent.fnl` (`tool-context`, `inject-after-natural-stop!`), `packages/fen/src/fen/main.fnl` (child-side flag validation, settings defaults), `extensions/adapters/presenters/tui/{input,workspaces}.fnl`.
 
 ## Input assumptions
 

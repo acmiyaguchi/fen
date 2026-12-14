@@ -1,7 +1,7 @@
 ;; One-shot stdout presenter for `fen --print`: one agent step, no UI slot; the shared runner owns shutdown.
 
 (local agent-mod (require :fen.core.agent))
-(local turn-lifecycle (require :fen.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn_lifecycle))
 (local turn-result (require :fen.core.turn_result))
 (local headless-progress (require :fen.util.turn.progress))
 

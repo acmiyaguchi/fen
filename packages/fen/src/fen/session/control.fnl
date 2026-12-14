@@ -5,9 +5,9 @@
 (local session-backends (require :fen.core.extensions.register.session_backend))
 (local turn-result (require :fen.core.turn_result))
 (local interactive (require :fen.interactive))
-(local session-lifecycle (require :fen.session_lifecycle))
-(local turn-lifecycle (require :fen.turn_lifecycle))
-(local turn-submit (require :fen.turn_submit))
+(local session-lifecycle (require :fen.session.lifecycle))
+(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-submit (require :fen.core.turn_submit))
 
 (local M {})
 

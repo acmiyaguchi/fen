@@ -7,7 +7,7 @@
 // so the check is "for every configuration in the finite domain". Mirrors
 // extensions/behaviors/companions/subagent/init.fnl (`effective-routing`,
 // `child-tool-policy`, `child-argv`, `task-with-cwd-context`),
-// packages/fen/src/fen/interactive.fnl (`thinking-status`), and the child's
+// packages/fen/src/fen/interactive/init.fnl (`thinking-status`), and the child's
 // flag checks and settings defaults in packages/fen/src/fen/main.fnl.
 //
 // Abstractions: `edit` stands for every mutating tool (edit, write); `bash`
