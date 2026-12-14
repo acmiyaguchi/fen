@@ -5,7 +5,7 @@
 (local tokens (require :fen.util.tokens))
 (local util (require :fen.extensions.status.util))
 (local panel (require :fen.util.panel))
-(local panel-toggle (require :fen.util.panel_toggle))
+(local panel-toggle (require :fen.util.panel.toggle))
 (local panel-state (require :fen.extensions.status.state.status))
 
 (local M {})

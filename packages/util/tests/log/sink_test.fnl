@@ -1,4 +1,4 @@
-(local log-sink (require :fen.util.log_sink))
+(local log-sink (require :fen.util.log.sink))
 (local log (require :fen.util.log))
 
 (fn read-file [path]
@@ -12,7 +12,7 @@
   (.. (or (os.getenv :TMPDIR) "/tmp") "/fen-log-sink-test-"
       (tostring (os.time)) "-" (tostring (math.random 1000000)) "-" name))
 
-(describe "util.log_sink"
+(describe "util.log.sink"
           (fn []
             (it "is inactive before open!"
                 (fn []

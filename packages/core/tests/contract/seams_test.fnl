@@ -124,7 +124,7 @@
                                                                 :manifest {:name :host-extension}}])})
                   (let [storage (require :fen.core.storage)
                         discover (require :fen.core.extensions.loader.discover)
-                        log-sink (require :fen.util.log_sink)
+                        log-sink (require :fen.util.log.sink)
                         log (require :fen.util.log)]
                     (storage.write! "host://settings.json"
                                     "{\"theme\":\"dark\"}")

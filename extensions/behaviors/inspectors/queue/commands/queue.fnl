@@ -7,7 +7,7 @@
 (local args-util (require :fen.util.args))
 (local truncate-line (. (require :fen.util.text) :truncate-line))
 (local panel (require :fen.util.panel))
-(local panel-toggle (require :fen.util.panel_toggle))
+(local panel-toggle (require :fen.util.panel.toggle))
 (local panel-state (require :fen.extensions.queue.state.queue))
 (local steering (require :fen.extensions.steering.service))
 (local types (require :fen.core.types))

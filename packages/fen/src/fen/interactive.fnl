@@ -308,7 +308,7 @@
         ;; If the presenter slot was lost (e.g. botched reload), force termbox2 teardown so the terminal leaves raw/no-echo mode.
         (let [(ok-state? tui-state) (pcall require :fen.extensions.tui.state)
               (ok-tb? termbox2) (pcall require :termbox2)
-              (ok-sink? log-sink) (pcall require :fen.util.log_sink)]
+              (ok-sink? log-sink) (pcall require :fen.util.log.sink)]
           (when (and ok-state? ok-tb? tui-state.tb-initialized?)
             (pcall (fn [] (termbox2.shutdown)))
             (set tui-state.tb-initialized? false)

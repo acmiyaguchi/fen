@@ -9,6 +9,7 @@ is indexed by the [generated sitemap](sitemap.html).
 
 ```
 packages/util/src/fen/util/                 JSON, HTTP, SSE, path, process, checksum helpers
+packages/util/src/fen/util/{wire,turn,panel}/ Shared fen-specific helpers: wire protocol, turn results/progress, panel chrome
 packages/core/src/fen/core/types.fnl        Canonical Message/Tool/StopReason shapes
 packages/core/src/fen/core/llm/             Provider registry, model config, stream accumulator
 packages/core/src/fen/core/agent.fnl        Agent loop over canonical messages
@@ -36,11 +37,11 @@ scripts/dev/fen-dev                         Source-checkout dev wrapper for the 
 `empty_array`, and `array_mt` sentinels).
 lua-cjson is optional: hosts without it get the built-in pure fallback, and the
 contract any backend must meet is documented at the top of
-`packages/util/src/fen/util/json.fnl`.
+`packages/util/src/fen/util/json/init.fnl`.
 
 `fen.util.log` is the logging seam.
 Its threshold defaults from `FEN_LOG` (read through the `fen.util.path` VFS `getenv`), and `fen.util.log.set-level!` overrides it at runtime so an embedded host needs no environment variable.
-The non-reloadable `fen.util.log_sink` holds the threshold, the open log file handle, and a `fallback` writer (default `io.stderr`, replaced with `log_sink.set-fallback!`), so all three survive `/reload`.
+The non-reloadable `fen.util.log.sink` holds the threshold, the open log file handle, and a `fallback` writer (default `io.stderr`, replaced with `sink.set-fallback!`), so all three survive `/reload`.
 
 `fen.util.http` and `fen.util.path` are injectable backend seams built the same
 way: an `init` dispatches to a backend resolved via `require`, a `backend`

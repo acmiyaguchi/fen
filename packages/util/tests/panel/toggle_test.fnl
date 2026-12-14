@@ -1,4 +1,4 @@
-(local panel-toggle (require :fen.util.panel_toggle))
+(local panel-toggle (require :fen.util.panel.toggle))
 
 (fn fake-api []
   (let [registered []

@@ -1,11 +1,11 @@
 ;; Table conformance: the Quint wire model's decide/advance tables
 ;; (spec/wire/conform.qnt, exported as an ITF state) must agree with
-;; fen.util.wire_session pair by pair, and must cover every state, control,
+;; fen.util.wire.session pair by pair, and must cover every state, control,
 ;; and event the code's tables define. See spec/README.md#conformance.
 
 (local testing (require :fen.testing))
 (local json (require :fen.util.json))
-(local ws (require :fen.util.wire_session))
+(local ws (require :fen.util.wire.session))
 
 (fn covered [rows field]
   (let [seen {}]
@@ -78,7 +78,7 @@
 
 (describe "wire table conformance #slow #spec"
           (fn []
-            (it "the model's decide/advance tables equal fen.util.wire_session"
+            (it "the model's decide/advance tables equal fen.util.wire.session"
                 (fn []
                   (let [[path] (testing.quint-traces {:cwd "spec/wire"
                                                       :model "conform.qnt"

@@ -1,7 +1,7 @@
 ;; Conformance suite for the cjson API surface that fen.util.json depends on.
 ;;
 ;; This exercises the contract documented at the top of
-;; packages/util/src/fen/util/json.fnl against every backend: whatever `cjson`
+;; packages/util/src/fen/util/json/init.fnl against every backend: whatever `cjson`
 ;; is loaded (when one is) and the pure fallback fen.util.json.pure. An
 ;; embedded host substituting cjson can run this same suite against its
 ;; substitute (set `package.loaded.cjson` to the substitute before requiring

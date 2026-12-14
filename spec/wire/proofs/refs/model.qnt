@@ -19,7 +19,7 @@
 //
 // The decide/advance rows are copied from the integration model
 // (../../model.qnt), which conformance pins to
-// packages/util/src/fen/util/wire_session.fnl; the follow-up control and the
+// packages/util/src/fen/util/wire/session.fnl; the follow-up control and the
 // fatal event are added. Batching, acks, and the parent mirror are the other
 // proofs' (../acks, ../../model.qnt): here a control is acked and applied in
 // one step. Mirrors extensions/adapters/presenters/rpc/init.fnl

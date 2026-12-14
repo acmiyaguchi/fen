@@ -9,7 +9,7 @@
 ;; No-file-sink writer; hosts and tests set it via set-fallback!. nil means io.stderr-when-present.
 (set M.fallback nil)
 
-;; @doc fen.util.log_sink.set-fallback!
+;; @doc fen.util.log.sink.set-fallback!
 ;; kind: function
 ;; signature: (set-fallback! writer) -> nil
 ;; summary: Set the no-file-sink fallback writer, or nil to restore stderr routing. Embedded hosts and tests use this instead of mutating sink state directly.
@@ -17,7 +17,7 @@
 (fn M.set-fallback! [writer]
   (set M.fallback writer))
 
-;; @doc fen.util.log_sink.open!
+;; @doc fen.util.log.sink.open!
 ;; kind: function
 ;; signature: (open! path) -> boolean,?string
 ;; summary: Open path in append mode as the active log sink, closing any prior handle. Returns ok?, err.
@@ -33,7 +33,7 @@
           (values true nil))
         (values false err))))
 
-;; @doc fen.util.log_sink.close!
+;; @doc fen.util.log.sink.close!
 ;; kind: function
 ;; signature: (close!) -> nil
 ;; summary: Close and clear the active log sink handle, returning log routing to stderr.
@@ -43,7 +43,7 @@
     (pcall #(M.handle:close)))
   (set M.handle nil))
 
-;; @doc fen.util.log_sink.active?
+;; @doc fen.util.log.sink.active?
 ;; kind: function
 ;; signature: (active?) -> boolean
 ;; summary: True when a file sink is currently open and write-line will land in the file.
@@ -51,7 +51,7 @@
 (fn M.active? []
   (not= M.handle nil))
 
-;; @doc fen.util.log_sink.write-line
+;; @doc fen.util.log.sink.write-line
 ;; kind: function
 ;; signature: (write-line s) -> boolean,?string
 ;; summary: Append s plus a newline to the active sink and flush. Returns true on success; on write failure clears the handle (so callers can fall back to stderr) and returns false plus the error. No-op true when the sink is inactive.
@@ -70,7 +70,7 @@
                                        (values true nil)))))))]
     (if ok? (values a b) (values false a))))
 
-;; @doc fen.util.log_sink.write-fallback
+;; @doc fen.util.log.sink.write-fallback
 ;; kind: function
 ;; signature: (write-fallback line) -> nil
 ;; summary: Emit line when no file sink is active. Uses the configured fallback writer when set, otherwise io.stderr when it exists; on a host with neither the line survives only in the recent ring.

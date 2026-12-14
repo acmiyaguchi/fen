@@ -107,7 +107,7 @@
 ;; summary: Route no-sink log lines to writer for a test. Pair with restore-log-fallback! in after_each.
 ;; tags: testing logging stubs
 (fn stub-log-fallback! [writer]
-  (let [log-sink (require :fen.util.log_sink)]
+  (let [log-sink (require :fen.util.log.sink)]
     (log-sink.set-fallback! writer)))
 
 ;; @doc fen.testing.restore-log-fallback!
@@ -116,7 +116,7 @@
 ;; summary: Clear the test log fallback writer so later tests use stderr routing again.
 ;; tags: testing logging stubs
 (fn restore-log-fallback! []
-  (let [log-sink (require :fen.util.log_sink)]
+  (let [log-sink (require :fen.util.log.sink)]
     (log-sink.set-fallback! nil)))
 
 (fn stub-path-vfs! [backend]

@@ -1,5 +1,5 @@
 (local mutex (require :fen.util.file_mutex))
-(local state (require :fen.util.file_mutex_state))
+(local state (require :fen.util.file_mutex.state))
 (local h (require :fen.testing))
 (import-macros {: with-tmpdir : with-tmpfile} :fen.testing.macros)
 

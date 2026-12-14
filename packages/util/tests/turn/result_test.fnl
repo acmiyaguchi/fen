@@ -1,8 +1,8 @@
-;; Tests for fen.util.turn_result helpers.
+;; Tests for fen.util.turn.result helpers.
 
-(local turn-result (require :fen.util.turn_result))
+(local turn-result (require :fen.util.turn.result))
 
-(describe "fen.util.turn_result"
+(describe "fen.util.turn.result"
           (fn []
             (describe "last-assistant"
                       (fn []

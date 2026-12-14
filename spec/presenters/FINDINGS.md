@@ -9,7 +9,7 @@ A `--continue` replay can put an earlier turn in `agent.messages` before the ste
 The reference fold computes the true outcome of the step from how it ended and its own messages: `refStatus` (ok | error | cancelled), `refFinal` (the last assistant text only on ok), `refUsage` (this step's assistants), `refDetails`, and `refExit` (0 iff ok).
 Each presenter's actual fold is modelled next to it, and the invariants compare the two.
 
-Code: `extensions/adapters/presenters/{print,json,stdio,web,rpc,goal_headless}/init.fnl`, `extensions/adapters/presenters/web/ingest.fnl`, `packages/util/src/fen/util/{turn_result,headless_progress}.fnl`, `packages/fen/src/fen/{turn_lifecycle,interactive,session_control,session_cli,main}.fnl`, `extensions/behaviors/companions/goal/init.fnl` (`on-turn-complete`, `handle-success!`), `packages/core/src/fen/core/agent.fnl` (`step`, `step-loop`, `finish-stream-display`), `packages/core/src/fen/core/types.fnl` (`assistant-error`).
+Code: `extensions/adapters/presenters/{print,json,stdio,web,rpc,goal_headless}/init.fnl`, `extensions/adapters/presenters/web/ingest.fnl`, `packages/util/src/fen/util/turn/{result,progress}.fnl`, `packages/fen/src/fen/{turn_lifecycle,interactive,session_control,session_cli,main}.fnl`, `extensions/behaviors/companions/goal/init.fnl` (`on-turn-complete`, `handle-success!`), `packages/core/src/fen/core/agent.fnl` (`step`, `step-loop`, `finish-stream-display`), `packages/core/src/fen/core/types.fnl` (`assistant-error`).
 
 ## Input assumptions
 

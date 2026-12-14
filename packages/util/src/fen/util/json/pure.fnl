@@ -2,7 +2,7 @@
 ;; Mirrors lua-cjson 2.1.0.10 with fen's configuration (default decode_invalid_numbers, so
 ;; numbers follow C strtod: `+1`, `01`, `1.`, hex, inf/nan are accepted, `.5` is not; a raw
 ;; NUL ends the input as it does for cjson's C strings). The contract lives at the top of
-;; fen/util/json.fnl; sentinels and the array_mt flag live in the non-reloadable
+;; fen/util/json/init.fnl; sentinels and the array_mt flag live in the non-reloadable
 ;; fen.util.json.state. The encode_*/decode_* tuning knobs fen never calls are not provided.
 
 (local state (require :fen.util.json.state))

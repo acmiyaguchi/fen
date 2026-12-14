@@ -4,7 +4,7 @@ Model: [`model.qnt`](model.qnt).
 Scope: two fen processes (TUI + subagent child, or two terminals) sharing one `auth.json` and one `codex-usage.json`.
 The model covers access-token expiry, refresh-token rotation (the server invalidates the old refresh token when it issues a new one, and rejects a reused one), concurrent refresh, cancel or transport loss mid-POST, crash at each step of the tmp-and-rename write, logout and login while a refresh is in flight, pinned provider credentials, the usage cache lock, and quota refresh vs `usage_limit_reached` vs `reset_at`.
 
-Code: `extensions/adapters/providers/openai/{openai_codex_oauth,openai_codex_keychain,openai_codex_login,openai_codex_responses,usage}.fnl`, `packages/fen/src/fen/main.fnl` (auth-backend branch of provider resolution), `packages/fen/src/fen/interactive.fnl` (`make-agent-from-opts`), `packages/util/src/fen/util/file_mutex.fnl`, `packages/core/src/fen/core/extensions/register/auth_backend.fnl`.
+Code: `extensions/adapters/providers/openai/{openai_codex_oauth,openai_codex_keychain,openai_codex_login,openai_codex_responses,usage}.fnl`, `packages/fen/src/fen/main.fnl` (auth-backend branch of provider resolution), `packages/fen/src/fen/interactive.fnl` (`make-agent-from-opts`), `packages/util/src/fen/util/file_mutex/init.fnl`, `packages/core/src/fen/core/extensions/register/auth_backend.fnl`.
 
 Proof models for the individual contracts live in [`proofs/`](#proof-models): [`rotation`](proofs/rotation/model.qnt), [`pinning`](proofs/pinning/model.qnt), and [`quota`](proofs/quota/model.qnt).
 

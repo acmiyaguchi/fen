@@ -10,7 +10,7 @@
 (local lfs (require :lfs))
 (local clock (require :fen.util.clock))
 (local mutex (require :fen.util.file_mutex))
-(local panel-toggle (require :fen.util.panel_toggle))
+(local panel-toggle (require :fen.util.panel.toggle))
 (local M {})
 
 (fn number? [n]

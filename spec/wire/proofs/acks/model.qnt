@@ -6,7 +6,7 @@
 // event-file reader are the integration model's (../../model.qnt).
 //
 // The decide/advance rows are copied from the integration model, which
-// conformance pins to packages/util/src/fen/util/wire_session.fnl; only
+// conformance pins to packages/util/src/fen/util/wire/session.fnl; only
 // rows for the controls modelled here are kept (prompt, steer, finalize,
 // close, cancel; turn-done, final-turn-done). Mirrors
 // extensions/adapters/presenters/rpc/init.fnl (`poll-controls!`,

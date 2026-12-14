@@ -18,7 +18,7 @@
 //
 // Code: extensions/behaviors/kernel/builtin-tools/write.fnl,
 // extensions/behaviors/kernel/builtin-tools/edit.fnl (validate-edit-file,
-// write-edit-file), packages/util/src/fen/util/file_mutex.fnl.
+// write-edit-file), packages/util/src/fen/util/file_mutex/init.fnl.
 //
 // The target design (all four fixes), against the five guarantees of
 // FINDINGS.md:

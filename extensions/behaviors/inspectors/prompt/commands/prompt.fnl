@@ -2,7 +2,7 @@
 ;; /prompt rendered: emit the rendered prompt as a transcript blob.
 
 (local panel (require :fen.util.panel))
-(local panel-toggle (require :fen.util.panel_toggle))
+(local panel-toggle (require :fen.util.panel.toggle))
 (local panel-state (require :fen.extensions.prompt.state.prompt))
 (local system-prompt (require :fen.core.prompt))
 (local tokens (require :fen.util.tokens))

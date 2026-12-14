@@ -9,7 +9,7 @@
 (local clock (require :fen.util.clock))
 (local protect (require :fen.util.protect))
 (local sha256 (require :fen.util.sha256))
-(local state (require :fen.util.file_mutex_state))
+(local state (require :fen.util.file_mutex.state))
 (local CANONICAL-CACHE-LIMIT 256)
 (local KERNEL-LOCK-WAIT-MS 30000)
 (local KERNEL-LOCK-POLL-MS 10)

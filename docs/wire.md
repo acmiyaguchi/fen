@@ -2,7 +2,7 @@
 
 The wire protocol is the JSONL message format between a parent and a live child agent.
 It covers both directions: the child emits events and the parent sends control messages.
-`packages/util/src/fen/util/wire.fnl` (`fen.util.wire`) is the authoritative schema; this page summarizes it and does not restate field types.
+`packages/util/src/fen/util/wire/init.fnl` (`fen.util.wire`) is the authoritative schema; this page summarizes it and does not restate field types.
 Golden examples of every message live in `packages/util/tests/fixtures/wire/`.
 
 ## Envelope
@@ -51,7 +51,7 @@ A child answers any other rejected control line with `control-ack` built by `fen
 
 ## Run state machine
 
-`packages/util/src/fen/util/wire_session.fnl` (`fen.util.wire_session`) is the authoritative state table; the child presenter drives it and a parent mirrors it.
+`packages/util/src/fen/util/wire/session.fnl` (`fen.util.wire.session`) is the authoritative state table; the child presenter drives it and a parent mirrors it.
 `decide` looks up a (state, control) pair, `advance` looks up an internal child event, and `terminal?` marks the exit statuses.
 
 ```

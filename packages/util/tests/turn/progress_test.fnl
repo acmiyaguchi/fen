@@ -1,4 +1,4 @@
-(local progress (require :fen.util.headless_progress))
+(local progress (require :fen.util.turn.progress))
 
 (describe "headless progress"
           (fn []

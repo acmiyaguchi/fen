@@ -1,5 +1,5 @@
 // Export the model's wire_session tables as data so spec/wire/table_test.fnl
-// can compare them, pair by pair, with packages/util/src/fen/util/wire_session.fnl.
+// can compare them, pair by pair, with packages/util/src/fen/util/wire/session.fnl.
 module conform {
   import wire(FIXES = Set("664", "665", "666", "667")) as W from "./model"
 

@@ -10,7 +10,7 @@
 (local paint (require :fen.extensions.tui.paint))
 (local input (require :fen.extensions.tui.input))
 (local state (require :fen.extensions.provider_openai.usage_state))
-(local panel-toggle (require :fen.util.panel_toggle))
+(local panel-toggle (require :fen.util.panel.toggle))
 (local module :fen.extensions.provider_openai.usage)
 (local auth-name :fen.extensions.provider_openai.openai_codex_oauth)
 (local http-name :fen.util.http)

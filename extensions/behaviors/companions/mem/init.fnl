@@ -5,7 +5,7 @@
 ;; sparkline. /mem toggles visibility; /mem gc forces a GC pass.
 
 (local state (require :fen.extensions.mem.state))
-(local panel-toggle (require :fen.util.panel_toggle))
+(local panel-toggle (require :fen.util.panel.toggle))
 
 (local OWNER :mem)
 (local M {})

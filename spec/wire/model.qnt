@@ -11,7 +11,7 @@
 //                 (`decide` on each non-rejected ack, `advance` on
 //                 turn-complete, `exit` sets the terminal state)
 //
-// Child: packages/util/src/fen/util/wire_session.fnl (table),
+// Child: packages/util/src/fen/util/wire/session.fnl (table),
 //        extensions/adapters/presenters/rpc/init.fnl (apply-control!,
 //        perform!, turn-ended!, finish!, drop-queued!, take-ref!,
 //        check-deadline!, result-line/spill-final-text).

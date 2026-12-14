@@ -3,7 +3,7 @@
 ;; A live child: it tails a private control JSONL file, drives one long-lived
 ;; conversation through the cooperative turn tick, and appends wire events to
 ;; an event JSONL file. `fen.util.wire` owns the message schema and
-;; `fen.util.wire_session` owns the state table; this module only wires them
+;; `fen.util.wire.session` owns the state table; this module only wires them
 ;; to the agent loop.
 
 (local agent-mod (require :fen.core.agent))
@@ -13,9 +13,9 @@
 (local turn-submit (require :fen.turn_submit))
 (local clock (require :fen.util.clock))
 (local text (require :fen.util.text))
-(local turn-result (require :fen.util.turn_result))
+(local turn-result (require :fen.util.turn.result))
 (local wire (require :fen.util.wire))
-(local wire-session (require :fen.util.wire_session))
+(local wire-session (require :fen.util.wire.session))
 
 (local M {})
 
@@ -463,7 +463,7 @@
 ;; @doc fen.extensions.rpc.run
 ;; kind: function
 ;; signature: (run ctx) -> exit-code
-;; summary: Serve one live wire-protocol run: emit `ready`, apply parent controls through the `fen.util.wire_session` table while stepping the agent cooperatively, and return 0 after `exit done` or 1 after any other exit status.
+;; summary: Serve one live wire-protocol run: emit `ready`, apply parent controls through the `fen.util.wire.session` table while stepping the agent cooperatively, and return 0 after `exit done` or 1 after any other exit status.
 ;; tags: rpc presenter wire subagent
 (fn M.run [ctx]
   (when (not (?. ctx :state :wire-channel)) (M.init ctx))

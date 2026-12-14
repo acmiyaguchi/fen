@@ -10,7 +10,7 @@
 
 (local M {})
 
-;; @doc fen.util.wire_session.STATES
+;; @doc fen.util.wire.session.STATES
 ;; kind: data
 ;; signature: [state]
 ;; summary: Every run state in lifecycle order: starting, ready, running, closing, finalizing, then the terminal done, cancelled, failed, and timed-out.
@@ -45,7 +45,7 @@
 
 (local CANCEL (accept :abort :cancelled))
 
-;; @doc fen.util.wire_session.TRANSITIONS
+;; @doc fen.util.wire.session.TRANSITIONS
 ;; kind: data
 ;; signature: {state {control {:status :action :next :reason}}}
 ;; summary: The (state, control) table. :status is the control-ack status (accepted, applied, or rejected), :next the state after the control (absent when rejected), and :action what the child does.
@@ -99,7 +99,7 @@
 (local ABORT-EVENTS {:deadline (go :abort :timed-out)
                      :fatal (go :abort :failed)})
 
-;; @doc fen.util.wire_session.EVENTS
+;; @doc fen.util.wire.session.EVENTS
 ;; kind: data
 ;; signature: {state {event {:action :next}}}
 ;; summary: The (state, internal event) table for turn ends, the deadline, and fatal errors; a missing entry means the event cannot happen in that state.
@@ -129,7 +129,7 @@
     (each [k v (pairs t)] (tset out k v))
     out))
 
-;; @doc fen.util.wire_session.decide
+;; @doc fen.util.wire.session.decide
 ;; kind: function
 ;; signature: (decide state control-type) -> {:status :action :next :reason}
 ;; summary: Look up the transition for CONTROL-TYPE in STATE. Unknown states or controls are rejected; the returned entry is a copy.
@@ -141,7 +141,7 @@
         (reject (.. "no transition for " (tostring control-type) " in state "
                     (tostring state))))))
 
-;; @doc fen.util.wire_session.advance
+;; @doc fen.util.wire.session.advance
 ;; kind: function
 ;; signature: (advance state event) -> {:action :next}|nil
 ;; summary: Look up the internal-event transition for EVENT in STATE, or nil when that event cannot occur there.
@@ -150,7 +150,7 @@
   (let [entry (?. EVENTS state event)]
     (when entry (copy entry))))
 
-;; @doc fen.util.wire_session.terminal?
+;; @doc fen.util.wire.session.terminal?
 ;; kind: function
 ;; signature: (terminal? state) -> boolean
 ;; summary: True for done, cancelled, failed, and timed-out; the terminal state is also the `exit` status.
@@ -167,7 +167,7 @@
                          :result true
                          :exit true})
 
-;; @doc fen.util.wire_session.lifecycle-event?
+;; @doc fen.util.wire.session.lifecycle-event?
 ;; kind: function
 ;; signature: (lifecycle-event? type) -> boolean
 ;; summary: True for the lifecycle wire events (ready, turn-started, turn-complete, control-ack, result, exit) that only the child's run loop emits.

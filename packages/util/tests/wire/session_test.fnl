@@ -1,10 +1,10 @@
 (local wire (require :fen.util.wire))
-(local ws (require :fen.util.wire_session))
+(local ws (require :fen.util.wire.session))
 
 ;; spec/wire/table_test.fnl compares every (state, control) and (state,
 ;; event) pair with the Quint model; these tests cover what it does not.
 
-(describe "fen.util.wire_session transitions"
+(describe "fen.util.wire.session transitions"
           (fn []
             (it "covers exactly the wire control types"
                 (fn []
@@ -35,7 +35,7 @@
                     (assert.are.equal :running
                                       (. (ws.decide :ready :prompt) :next)))))))
 
-(describe "fen.util.wire_session internal events"
+(describe "fen.util.wire.session internal events"
           (fn []
             (it "marks exactly the exit statuses terminal"
                 (fn []

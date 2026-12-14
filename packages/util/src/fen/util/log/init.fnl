@@ -1,4 +1,4 @@
-(local log-sink (require :fen.util.log_sink))
+(local log-sink (require :fen.util.log.sink))
 (local clock (require :fen.util.clock))
 (local path (require :fen.util.path))
 (local time (require :fen.util.time))

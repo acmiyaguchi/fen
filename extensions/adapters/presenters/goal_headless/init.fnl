@@ -1,9 +1,9 @@
 ;; Headless presenter for `fen goal`; goal policy/prompts/persistence stay owned by the goal companion.
 
 (local goal-state (require :fen.extensions.goal.state))
-(local headless-progress (require :fen.util.headless_progress))
+(local headless-progress (require :fen.util.turn.progress))
 (local json (require :fen.util.json))
-(local turn-result (require :fen.util.turn_result))
+(local turn-result (require :fen.util.turn.result))
 (local M {})
 
 (local EXIT-CODES {:done 0 :blocked 2 :cap-reached 2 :stopped 2 :error 1})

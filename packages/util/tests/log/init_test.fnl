@@ -1,4 +1,4 @@
-(local log-sink (require :fen.util.log_sink))
+(local log-sink (require :fen.util.log.sink))
 (local log (require :fen.util.log))
 
 (fn reset! []

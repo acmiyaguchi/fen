@@ -38,7 +38,7 @@
 (local agent-mod (require :fen.core.agent))
 (local turn-submit (require :fen.turn_submit))
 (local fence (require :fen.util.cancel_fence))
-(local log-sink (require :fen.util.log_sink))
+(local log-sink (require :fen.util.log.sink))
 (local openai-responses
        (require :fen.extensions.provider_openai.openai_responses))
 

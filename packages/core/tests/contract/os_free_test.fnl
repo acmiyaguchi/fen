@@ -2,7 +2,7 @@
 ;; seams: their functions run with global `os` removed (#698 groundwork).
 
 (local h (require :fen.testing))
-(local log-sink (require :fen.util.log_sink))
+(local log-sink (require :fen.util.log.sink))
 
 (local ENV {:FEN_LOG "debug" :AGENT_FENNEL_RETRY "0"})
 (local NOW-MS 1445412470000)

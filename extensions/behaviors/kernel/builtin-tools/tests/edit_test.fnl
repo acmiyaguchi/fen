@@ -5,7 +5,7 @@
 (local json th.json)
 (local h th.h)
 (local file-mutex (require :fen.util.file_mutex))
-(local file-mutex-state (require :fen.util.file_mutex_state))
+(local file-mutex-state (require :fen.util.file_mutex.state))
 (local read-file th.read-file)
 (local first-text th.first-text)
 (local execute th.execute)

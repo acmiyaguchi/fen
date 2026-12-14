@@ -3,12 +3,12 @@
 ;; `send!` appends control lines to the private control file and `poll` reads
 ;; the child's event file. The channel is plain data kept on the run's job, so
 ;; it survives /reload; `fen.util.wire` owns the schema and
-;; `fen.util.wire_session` the state table the mirror follows. The mirrored
+;; `fen.util.wire.session` the state table the mirror follows. The mirrored
 ;; `status` derives only from received events.
 
 (local text (require :fen.util.text))
 (local wire (require :fen.util.wire))
-(local wire-session (require :fen.util.wire_session))
+(local wire-session (require :fen.util.wire.session))
 
 (local M {})
 
