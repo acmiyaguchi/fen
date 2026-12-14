@@ -10,7 +10,7 @@
                 (or (= prev " ") (= prev "-") (= prev "_") (= prev "/")
                     (= prev ":") (= prev ".")))))
 
-;; @doc fen.util.fuzzy.score
+;; @doc fen.util.text.fuzzy.score
 ;; kind: function
 ;; signature: (score query candidate) -> number|nil
 ;; summary: Return a fuzzy-match score when all query characters appear in order within candidate; higher is better.
@@ -56,7 +56,7 @@
                  (- score (math.min 20 (- (or last cn) (. positions 1) -1 qn))))
             score)))))
 
-;; @doc fen.util.fuzzy.edit-distance
+;; @doc fen.util.text.fuzzy.edit-distance
 ;; kind: function
 ;; signature: (edit-distance a b) -> number
 ;; summary: Return case-insensitive edit distance between two values rendered as strings, counting one adjacent transposition as one typo.
@@ -108,7 +108,7 @@
         (set best (M.score query texts)))
     best))
 
-;; @doc fen.util.fuzzy.ranked
+;; @doc fen.util.text.fuzzy.ranked
 ;; kind: function
 ;; signature: (ranked query items text-fn ?opts) -> [item]
 ;; summary: Return fuzzy matches sorted by descending score while preserving input order for equal scores; ?opts.min-score drops weak matches.

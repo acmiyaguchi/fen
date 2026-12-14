@@ -2,7 +2,7 @@
 (local events (require :fen.core.extensions.events))
 (local register-registry (require :fen.core.extensions.register))
 (local command-registry (require :fen.core.extensions.register.command))
-(local frontmatter (require :fen.util.frontmatter))
+(local frontmatter (require :fen.util.text.frontmatter))
 (local tool-registry (require :fen.core.extensions.register.tool))
 
 (local real-process (require :fen.util.process))

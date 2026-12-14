@@ -1,6 +1,6 @@
-(local bitap (require :fen.util.search.bitap))
+(local bitap (require :fen.util.text.bitap))
 
-(describe "fen.util.search.bitap"
+(describe "fen.util.text.bitap"
           (fn []
             (it "matches exact text"
                 (fn []

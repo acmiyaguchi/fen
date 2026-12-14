@@ -5,7 +5,7 @@
 (local contrib (require :fen.core.extensions.contrib))
 (local contribution (require :fen.core.extensions.register.contribution))
 (local sort (require :fen.util.sort))
-(local json-schema (require :fen.util.json_schema))
+(local json-schema (require :fen.util.json.schema))
 (local protect (require :fen.util.protect))
 
 (local M {})

@@ -316,7 +316,7 @@ Every extension may register an owner-scoped action, and the loader supplies tha
 
 Action names are scoped by owner, so a privileged caller invokes `:stop` from the `:goal` extension as `(api.actions.invoke :goal :stop {} ctx)`.
 `api.actions.list` returns frozen descriptors with `:owner`, `:name`, `:description`, and `:parameters` but never the invoke callback.
-`api.actions.invoke` validates arguments with `fen.util.json_schema` and returns either `{:ok true :owner ... :action ... :state ...}` or `{:ok false :owner ... :action ... :error ... :state ... :details ...}` when a domain rejection supplies its state snapshot.
+`api.actions.invoke` validates arguments with `fen.util.json.schema` and returns either `{:ok true :owner ... :action ... :state ...}` or `{:ok false :owner ... :action ... :error ... :state ... :details ...}` when a domain rejection supplies its state snapshot.
 Unknown owners or action names and schema-invalid arguments are structured failures rather than thrown command text.
 
 Actions are not tools, do not appear in tool descriptors, do not enter tool transcripts, and do not pass through model tool policy.
@@ -346,11 +346,11 @@ Command handlers receive:
 - `args` — text after the command name
 - `ctx` — the interactive run state used by built-ins
 
-Commands with subcommands can use `fen.util.subcommands` to avoid ad-hoc argument parsing.
+Commands with subcommands can use `fen.util.command.subcommands` to avoid ad-hoc argument parsing.
 The helper builds trim/lowercase dispatch, generated `/cmd help`, unknown-argument feedback, `:usage`, and a presenter-agnostic `:subcommands` descriptor that command completion can consume:
 
 ```fennel
-(local subcommands (require :fen.util.subcommands))
+(local subcommands (require :fen.util.command.subcommands))
 
 (let [sub (subcommands.build
             {:name :mem
@@ -378,7 +378,7 @@ An unknown subcommand emits an error plus that help table; set `:default-takes-a
 #### Argument completion
 
 A command may add an optional `:complete` function to supply argument completions to the TUI's inline completion menu.
-Alternatively, a command may set `:subcommands` to a descriptor from `fen.util.subcommands`; the registry uses it as a completion fallback when no `:complete` hook is present.
+Alternatively, a command may set `:subcommands` to a descriptor from `fen.util.command.subcommands`; the registry uses it as a completion fallback when no `:complete` hook is present.
 The menu filters as you type and opens above the input while editing a `/command`:
 
 ```fennel

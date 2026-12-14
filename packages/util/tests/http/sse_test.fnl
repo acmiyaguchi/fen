@@ -1,4 +1,4 @@
-(local sse (require :fen.util.sse))
+(local sse (require :fen.util.http.sse))
 
 (describe "util.sse"
           (fn []

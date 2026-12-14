@@ -1,6 +1,6 @@
-(local chunks (require :fen.util.stream_chunks))
+(local chunks (require :fen.util.text.chunks))
 
-(describe "fen.util.stream_chunks"
+(describe "fen.util.text.chunks"
           (fn []
             (it "appends deltas without mutating the public string until materialized"
                 (fn []

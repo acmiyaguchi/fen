@@ -8,7 +8,7 @@
 ;; it's an action with audit-trail value.
 
 (local tokens (require :fen.core.tokens))
-(local args-util (require :fen.util.args))
+(local args-util (require :fen.util.command.args))
 (local panel (require :fen.util.panel))
 (local types (require :fen.core.types))
 (local reload-request (require :fen.core.reload_request))

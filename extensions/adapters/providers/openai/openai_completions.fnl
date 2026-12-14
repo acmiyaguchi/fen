@@ -14,7 +14,7 @@
 (local json (require :fen.util.json))
 (local image (require :fen.util.image))
 (local log (require :fen.util.log))
-(local stream-chunks (require :fen.util.stream_chunks))
+(local stream-chunks (require :fen.util.text.chunks))
 (local streaming (require :fen.extensions.provider_shared.streaming))
 (local model-catalog
        (require :fen.extensions.provider_openai.openai_model_catalog))

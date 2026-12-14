@@ -1,7 +1,7 @@
 (local h (require :fen.testing))
 (local lfs (require :lfs))
 
-(local module :fen.util.durable_store)
+(local module :fen.util.file_mutex.durable)
 
 (fn fresh-store [?lfs]
   (let [saved-lfs (. package.loaded :lfs)]
@@ -12,7 +12,7 @@
       (tset package.loaded module nil)
       store)))
 
-(describe "fen.util.durable_store"
+(describe "fen.util.file_mutex.durable"
           (fn []
             (var tmp nil)
             (before_each (fn [] (set tmp (h.make-tmpdir))))

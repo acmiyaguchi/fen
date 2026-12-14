@@ -4,7 +4,7 @@
 
 (local state (require :fen.extensions.tui.state))
 (local command-registry (require :fen.core.extensions.register.command))
-(local fuzzy (require :fen.util.fuzzy))
+(local fuzzy (require :fen.util.text.fuzzy))
 
 (local M {})
 

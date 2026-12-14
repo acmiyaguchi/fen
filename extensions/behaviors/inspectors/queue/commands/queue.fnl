@@ -4,7 +4,7 @@
 ;; /queue clear and /queue mode keep their existing transcript-emit
 ;; behavior since they're actions with audit-trail value.
 
-(local args-util (require :fen.util.args))
+(local args-util (require :fen.util.command.args))
 (local truncate-line (. (require :fen.util.text) :truncate-line))
 (local panel (require :fen.util.panel))
 (local panel-toggle (require :fen.util.panel.toggle))

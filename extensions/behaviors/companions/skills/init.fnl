@@ -17,7 +17,7 @@
 (local clock (require :fen.util.clock))
 (local ignore (require :fen.extensions.skills.ignore))
 (local bundled (require :fen.extensions.skills.bundled))
-(local frontmatter (require :fen.util.frontmatter))
+(local frontmatter (require :fen.util.text.frontmatter))
 (local types (require :fen.core.types))
 (local panel-state (require :fen.extensions.skills.state))
 

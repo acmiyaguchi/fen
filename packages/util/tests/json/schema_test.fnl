@@ -1,4 +1,4 @@
-(local schema (require :fen.util.json_schema))
+(local schema (require :fen.util.json.schema))
 (local json (require :fen.util.json))
 
 (describe "util.json-schema.validate"

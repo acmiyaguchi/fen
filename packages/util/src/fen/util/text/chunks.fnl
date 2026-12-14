@@ -5,7 +5,7 @@
 (fn string? [x]
   (= (type x) :string))
 
-;; @doc fen.util.stream_chunks.append!
+;; @doc fen.util.text.chunks.append!
 ;; kind: function
 ;; signature: (append! rec value-key chunks-key delta) -> nil
 ;; summary: Append a non-empty string delta to an internal chunk list without concatenating the accumulated value.
@@ -22,7 +22,7 @@
     (table.insert chunks delta))
   nil)
 
-;; @doc fen.util.stream_chunks.value
+;; @doc fen.util.text.chunks.value
 ;; kind: function
 ;; signature: (value rec value-key chunks-key) -> string
 ;; summary: Return the current logical string value, concatenating chunks only for this read.
@@ -36,7 +36,7 @@
             (let [value (. rec value-key)]
               (if (string? value) value ""))))))
 
-;; @doc fen.util.stream_chunks.materialize!
+;; @doc fen.util.text.chunks.materialize!
 ;; kind: function
 ;; signature: (materialize! rec value-key chunks-key) -> string
 ;; summary: Concatenate any pending chunks into value-key, clear the chunk list, and return the materialized string.
@@ -50,7 +50,7 @@
           (tset rec chunks-key nil))
         (M.value rec value-key chunks-key))))
 
-;; @doc fen.util.stream_chunks.set!
+;; @doc fen.util.text.chunks.set!
 ;; kind: function
 ;; signature: (set! rec value-key chunks-key value) -> string
 ;; summary: Replace a streamed value with the final string and discard pending chunks.

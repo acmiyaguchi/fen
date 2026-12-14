@@ -8,7 +8,8 @@ is indexed by the [generated sitemap](sitemap.html).
 ## Module map
 
 ```
-packages/util/src/fen/util/                 JSON, HTTP, SSE, path, process, checksum helpers
+packages/util/src/fen/util/                 Generic libraries (json/, text/, http/, file_mutex/) and host seams
+packages/util/src/fen/util/command/         Slash-command argument parsing and subcommand tables
 packages/util/src/fen/util/{wire,turn,panel}/ Shared fen-specific helpers: wire protocol, headless progress, panel chrome
 packages/core/src/fen/core/types.fnl        Canonical Message/Tool/StopReason shapes
 packages/core/src/fen/core/{usage,tokens,turn_result}.fnl Canonical token usage, token estimates, completed-turn summaries

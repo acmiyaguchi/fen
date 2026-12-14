@@ -3,7 +3,7 @@
 (local types (require :fen.core.types))
 (local hook-registry (require :fen.core.extensions.register.hook))
 (local text-util (require :fen.util.text))
-(local json-schema (require :fen.util.json_schema))
+(local json-schema (require :fen.util.json.schema))
 (local path (require :fen.util.path))
 (local clock (require :fen.util.clock))
 

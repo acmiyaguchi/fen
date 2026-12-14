@@ -26,7 +26,7 @@
 //
 // Since #605 the code carries all six fixes below, so `current` (today's
 // code) imports the same FIXES as `fixed`: the refresh runs under
-// keychain.with-auth-lock (fen.util.durable_store: process mutex + lfs.lock
+// keychain.with-auth-lock (fen.util.file_mutex.durable: process mutex + lfs.lock
 // on auth.json.lock), re-reads inside the lock and after a failed POST,
 // writes back with keychain.compare-and-set!, shields the POST from cancel;
 // resolve-creds calls get-fresh-creds! per request; save creates the tmp

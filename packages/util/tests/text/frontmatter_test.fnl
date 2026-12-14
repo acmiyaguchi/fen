@@ -1,4 +1,4 @@
-(local frontmatter (require :fen.util.frontmatter))
+(local frontmatter (require :fen.util.text.frontmatter))
 
 (describe "util.frontmatter"
           (fn []

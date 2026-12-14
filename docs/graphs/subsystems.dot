@@ -47,8 +47,8 @@ digraph fen_subsystems {
   "extension.web" [fillcolor="lightyellow", label="extension: web\n6 modules", style="filled"];
   "other" [fillcolor="white", label="other\n30 modules", style="filled"];
   "testing" [fillcolor="white", label="testing\n12 modules", style="filled"];
-  "util" [fillcolor="white", label="util\n52 modules", style="filled"];
-  "util.http" [fillcolor="white", label="util.http\n3 modules", style="filled"];
+  "util" [fillcolor="white", label="util\n51 modules", style="filled"];
+  "util.http" [fillcolor="white", label="util.http\n4 modules", style="filled"];
   "cli" -> "core";
   "cli" -> "core.extensions";
   "cli" -> "core.llm";

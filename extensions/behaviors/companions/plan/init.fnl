@@ -7,7 +7,7 @@
 (local state (require :fen.extensions.plan.state))
 (local types (require :fen.core.types))
 (local text-util (require :fen.util.text))
-(local args-util (require :fen.util.args))
+(local args-util (require :fen.util.command.args))
 (local trim (. text-util :trim))
 (local truncate-line (. text-util :truncate-line))
 (local first-arg (. args-util :first-arg))

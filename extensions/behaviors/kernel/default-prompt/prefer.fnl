@@ -6,7 +6,7 @@
 
 (local path (require :fen.util.path))
 (local text (require :fen.util.text))
-(local subcommands (require :fen.util.subcommands))
+(local subcommands (require :fen.util.command.subcommands))
 
 (local M {})
 

@@ -4,7 +4,7 @@
 ;;
 ;; RELOADABLE: every export is a field on M, so hot reload is picked up on the next call.
 
-(local args-util (require :fen.util.args))
+(local args-util (require :fen.util.command.args))
 (local trim (. (require :fen.util.text) :trim))
 
 (local M {})
@@ -95,7 +95,7 @@
                             (.. "  " row.name pad row.description))))))
     lines))
 
-;; @doc fen.util.subcommands.help-text
+;; @doc fen.util.command.subcommands.help-text
 ;; kind: function
 ;; signature: (help-text descriptor) -> string
 ;; summary: Join the generated help lines for a subcommand descriptor into a single newline-delimited string.

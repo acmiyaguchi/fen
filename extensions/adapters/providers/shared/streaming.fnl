@@ -8,7 +8,7 @@
 (local json (require :fen.util.json))
 (local log (require :fen.util.log))
 (local provider-http (require :fen.extensions.provider_shared.response))
-(local sse (require :fen.util.sse))
+(local sse (require :fen.util.http.sse))
 (local retry (require :fen.extensions.provider_shared.retry))
 
 (local M {})

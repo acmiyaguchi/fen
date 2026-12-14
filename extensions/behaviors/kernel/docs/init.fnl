@@ -5,9 +5,9 @@
 ;; those files are build/check artifacts, not part of the single-file runtime.
 
 (local json (require :fen.util.json))
-(local args-util (require :fen.util.args))
+(local args-util (require :fen.util.command.args))
 (local tokens (require :fen.core.tokens))
-(local bitap (require :fen.util.search.bitap))
+(local bitap (require :fen.util.text.bitap))
 (local types (require :fen.core.types))
 (local panel-state (require :fen.extensions.docs.state))
 

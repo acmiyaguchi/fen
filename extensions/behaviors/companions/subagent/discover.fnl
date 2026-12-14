@@ -9,7 +9,7 @@
 ;; timeout-seconds; the body is the child agent's system prompt.
 
 (local path (require :fen.util.path))
-(local frontmatter (require :fen.util.frontmatter))
+(local frontmatter (require :fen.util.text.frontmatter))
 (local text (require :fen.util.text))
 (local log (require :fen.util.log))
 (local bundled (require :fen.extensions.subagent.bundled))

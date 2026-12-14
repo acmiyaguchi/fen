@@ -14,7 +14,7 @@
 (local json (require :fen.util.json))
 (local log (require :fen.util.log))
 (local path (require :fen.util.path))
-(local durable (require :fen.util.durable_store))
+(local durable (require :fen.util.file_mutex.durable))
 
 ;; A waiter outlasts one refresh POST (30 s total, 10 s connect) plus slack.
 (local AUTH-LOCK-TIMEOUT-MS 45000)

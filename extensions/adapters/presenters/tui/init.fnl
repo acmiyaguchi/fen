@@ -20,7 +20,7 @@
 (local path (require :fen.util.path))
 (local clock (require :fen.util.clock))
 (local tokens (require :fen.core.tokens))
-(local first-arg (. (require :fen.util.args) :first-arg))
+(local first-arg (. (require :fen.util.command.args) :first-arg))
 
 (fn version-info []
   (let [(ok? v) (pcall require :fen.version)]

@@ -50,14 +50,14 @@
      :pwd-physical (fn [d] d)}))
 
 (fn stub-frontmatter! [meta-by-path]
-  (tset package.loaded :fen.util.frontmatter
+  (tset package.loaded :fen.util.text.frontmatter
         {:parse-file (fn [p]
                        (let [m (. meta-by-path p)]
                          (if m (values m nil nil)
                              (values nil :missing "no frontmatter"))))}))
 
 (fn restore-frontmatter! []
-  (tset package.loaded :fen.util.frontmatter nil))
+  (tset package.loaded :fen.util.text.frontmatter nil))
 
 ;; Install a VFS backend + frontmatter stub and reload the skills modules so
 ;; their captured `path`/`frontmatter` bindings pick up the stubs.

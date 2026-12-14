@@ -15,7 +15,7 @@
 ;; at most one ~64 KiB slice, so the gap stays near a single delay.
 
 (local http (require :fen.util.http))
-(local sse (require :fen.util.sse))
+(local sse (require :fen.util.http.sse))
 (local json (require :fen.util.json))
 (local socket (require :socket))
 (local clock (require :fen.util.clock))

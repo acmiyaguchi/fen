@@ -2,7 +2,7 @@
 (local util (require :fen.core.extensions.util))
 (local contrib (require :fen.core.extensions.contrib))
 (local sort (require :fen.util.sort))
-(local json-schema (require :fen.util.json_schema))
+(local json-schema (require :fen.util.json.schema))
 (local logs (require :fen.core.extensions.logs))
 
 (local M {})

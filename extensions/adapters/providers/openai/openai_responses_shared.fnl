@@ -17,8 +17,8 @@
 (local log (require :fen.util.log))
 (local http (require :fen.util.http))
 (local path (require :fen.util.path))
-(local sse (require :fen.util.sse))
-(local stream-chunks (require :fen.util.stream_chunks))
+(local sse (require :fen.util.http.sse))
+(local stream-chunks (require :fen.util.text.chunks))
 (local text-util (require :fen.util.text))
 (local streaming (require :fen.extensions.provider_shared.streaming))
 

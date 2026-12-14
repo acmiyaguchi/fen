@@ -9,7 +9,7 @@
 
 (local state (require :fen.extensions.goal.state))
 (local text-util (require :fen.util.text))
-(local args-util (require :fen.util.args))
+(local args-util (require :fen.util.command.args))
 (local tokens (require :fen.core.tokens))
 (local types (require :fen.core.types))
 

@@ -1,6 +1,6 @@
 ;; Visibility stays in each extension's persistent state module; this reloadable module only wires lifecycle.
 
-(local subcommands (require :fen.util.subcommands))
+(local subcommands (require :fen.util.command.subcommands))
 
 (local M {})
 

@@ -9,7 +9,7 @@
 (local auth-backend-registry
        (require :fen.core.extensions.register.auth_backend))
 
-(local fuzzy (require :fen.util.fuzzy))
+(local fuzzy (require :fen.util.text.fuzzy))
 (local sort (require :fen.util.sort))
 
 ;; @doc fen.core.llm.models.config-dir

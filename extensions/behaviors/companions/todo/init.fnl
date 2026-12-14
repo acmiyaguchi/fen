@@ -37,7 +37,7 @@
 (local text-util (require :fen.util.text))
 (local trim (. text-util :trim))
 (local truncate-line (. text-util :truncate-line))
-(local first-arg (. (require :fen.util.args) :first-arg))
+(local first-arg (. (require :fen.util.command.args) :first-arg))
 
 (fn status-string [s]
   (let [v (tostring (or s ""))]

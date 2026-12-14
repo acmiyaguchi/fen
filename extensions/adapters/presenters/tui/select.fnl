@@ -4,7 +4,7 @@
 (local tb (require :termbox2))
 (local paint (require :fen.extensions.tui.paint))
 (local draw (require :fen.extensions.tui.draw))
-(local fuzzy (require :fen.util.fuzzy))
+(local fuzzy (require :fen.util.text.fuzzy))
 
 (local M {})
 

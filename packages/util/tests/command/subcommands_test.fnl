@@ -1,4 +1,4 @@
-(local subcommands (require :fen.util.subcommands))
+(local subcommands (require :fen.util.command.subcommands))
 
 (fn recorder []
   "Return (emit events) where emit collects into the events list."
@@ -12,7 +12,7 @@
       (set found ev)))
   found)
 
-(describe "fen.util.subcommands"
+(describe "fen.util.command.subcommands"
           (fn []
             (it "requires :name and :emit"
                 (fn []

@@ -14,7 +14,7 @@
 (fn windows? []
   (= (string.sub package.config 1 1) "\\"))
 
-;; @doc fen.util.durable_store.ensure-private-dir!
+;; @doc fen.util.file_mutex.durable.ensure-private-dir!
 ;; kind: function
 ;; signature: (ensure-private-dir! dir) -> boolean
 ;; summary: Create dir and missing parents readable only by the owner (umask 077); existing directories keep their mode.

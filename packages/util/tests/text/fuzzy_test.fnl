@@ -1,4 +1,4 @@
-(local fuzzy (require :fen.util.fuzzy))
+(local fuzzy (require :fen.util.text.fuzzy))
 
 (describe "util.fuzzy"
           (fn []

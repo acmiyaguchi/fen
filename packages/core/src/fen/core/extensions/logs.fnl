@@ -2,7 +2,7 @@
 
 (local state (require :fen.core.extensions.state))
 (local json (require :fen.util.json))
-(local jsonl (require :fen.util.jsonl))
+(local jsonl (require :fen.util.json.lines))
 (local redact (require :fen.util.redact))
 (local path (require :fen.util.path))
 (local stderr-log (require :fen.util.log))

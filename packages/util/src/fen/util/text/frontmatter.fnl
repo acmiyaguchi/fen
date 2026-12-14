@@ -15,7 +15,7 @@
     (when k
       (tset fields k (strip-quotes (trim v))))))
 
-;; @doc fen.util.frontmatter.parse
+;; @doc fen.util.text.frontmatter.parse
 ;; kind: function
 ;; signature: (parse text) -> (values fields body) | nil
 ;; summary: Parse leading `---` frontmatter out of a string. Returns nil when
@@ -56,7 +56,7 @@
                   (set pos next-pos)))))
         (if header? (values fields body) nil))))
 
-;; @doc fen.util.frontmatter.parse-file
+;; @doc fen.util.text.frontmatter.parse-file
 ;; kind: function
 ;; signature: (parse-file path ?with-body) -> (values fields body) | (values nil reason err)
 ;; summary: Read `path` and parse its frontmatter line-by-line, stopping at the

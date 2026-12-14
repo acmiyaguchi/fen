@@ -11,7 +11,7 @@
 (local process (require :fen.util.process))
 (local path (require :fen.util.path))
 (local trim (. (require :fen.util.text) :trim))
-(local first-arg (. (require :fen.util.args) :first-arg))
+(local first-arg (. (require :fen.util.command.args) :first-arg))
 
 (local M {})
 

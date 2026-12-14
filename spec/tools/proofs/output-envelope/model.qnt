@@ -10,7 +10,7 @@
 //
 // Code: extensions/behaviors/kernel/builtin-tools/bash.fnl (result-text,
 // exit-tag), packages/core/src/fen/core/tools.fnl (scrub-result),
-// packages/util/src/fen/util/text.fnl (scrub-tool-text).
+// packages/util/src/fen/util/text/init.fnl (scrub-tool-text).
 //
 // The #652 fix: the cap reserves the trailer's size, keeps the head of the
 // body within the rest, and appends the trailer last.

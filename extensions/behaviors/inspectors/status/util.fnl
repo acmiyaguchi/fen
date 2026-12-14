@@ -1,5 +1,5 @@
 ;; Status-specific helpers. Token/arg primitives live in fen.core.tokens and
-;; fen.util.args; only the status-only formatting stays here.
+;; fen.util.command.args; only the status-only formatting stays here.
 
 (local M {})
 

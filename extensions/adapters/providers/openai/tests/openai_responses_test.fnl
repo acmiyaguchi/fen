@@ -2,7 +2,7 @@
 (local responses (require :fen.extensions.provider_openai.openai_responses))
 (local types (require :fen.core.types))
 (local json (require :fen.util.json))
-(local sse (require :fen.util.sse))
+(local sse (require :fen.util.http.sse))
 (local diagnostics (require :fen.core.diagnostics))
 
 (fn run-events [events emit]

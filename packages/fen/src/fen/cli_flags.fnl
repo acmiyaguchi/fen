@@ -1,6 +1,6 @@
 ;; Declarative CLI flag catalogue; only depends on the standalone fuzzy helper so --help renders before runtime modules load.
 
-(local fuzzy (require :fen.util.fuzzy))
+(local fuzzy (require :fen.util.text.fuzzy))
 
 (local M {})
 

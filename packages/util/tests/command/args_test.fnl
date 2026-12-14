@@ -1,6 +1,6 @@
-(local args (require :fen.util.args))
+(local args (require :fen.util.command.args))
 
-(describe "fen.util.args"
+(describe "fen.util.command.args"
           (fn []
             (it "extracts positional whitespace-delimited arguments"
                 (fn []

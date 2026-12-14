@@ -49,7 +49,7 @@ In practice: parallel subagent children spawned while the token is near expiry, 
 The provider at startup (`main.fnl:236`) turns this into "defaultProvider openai-codex is unavailable".
 If the server treats reuse as theft and revokes the whole token family (the OAuth security BCP recommends this), both processes lose their tokens and the user has to log in again (see Open questions).
 
-**Fixed in #605.** `get-fresh-creds!` now refreshes under `openai_codex_keychain.with-auth-lock` (the new `fen.util.durable_store.with-lock`: the process-local FIFO mutex plus an `lfs.lock` on the stable `auth.json.lock` inode, released by the kernel if the holder dies).
+**Fixed in #605.** `get-fresh-creds!` now refreshes under `openai_codex_keychain.with-auth-lock` (the new `fen.util.file_mutex.durable.with-lock`: the process-local FIFO mutex plus an `lfs.lock` on the stable `auth.json.lock` inode, released by the kernel if the holder dies).
 Inside the lock it re-reads `auth.json` and returns the record untouched if another process already refreshed it, and after a rejected POST it re-reads the file and uses a valid record written meanwhile.
 Regression test: `codex_refresh_lock_test.fnl` (the two-coroutine trace now ends with both holding `R1` after one POST; a rejected refresh picks up a login written outside the lock).
 
@@ -152,7 +152,7 @@ A5 tmp perms before chmod:	/tmp/tmp.CxkZwmnimS/auth.json.lua_d5xvSg rw-r--r--
 A5 final perms:	rw-------
 ```
 
-**Fixed in #605.** `keychain.save` writes through `fen.util.durable_store.write-private!`, which creates the sibling temp file exclusively with `umask 077` (mode 0600) before any byte is written, removes it on a failed write or rename, and then renames it over `auth.json`; `ensure-private-dir!` creates a missing auth dir 0700.
+**Fixed in #605.** `keychain.save` writes through `fen.util.file_mutex.durable.write-private!`, which creates the sibling temp file exclusively with `umask 077` (mode 0600) before any byte is written, removes it on a failed write or rename, and then renames it over `auth.json`; `ensure-private-dir!` creates a missing auth dir 0700.
 On Windows, where POSIX modes do not apply, the file is opened directly and permissions come from the directory ACL.
 A kill between create and rename can still leave a temp file, but it is private.
 Regression test: `auth_store_private_write_test.fnl`.
@@ -293,5 +293,5 @@ The two-process races (#611, #612) are run as two coroutines in one Lua process 
 The essential contract is small: *one credential record, one writer at a time; a refresh is read-check-POST-write inside that critical section, and the write is conditional on the record still being the one refreshed*.
 Rotation makes the refresh token a linear resource: it can be spent once, so "who may spend it" has to be serialized across processes, and the result has to be persisted before anyone can interrupt.
 Before #605 fen had the pieces (atomic rename, an fcntl lock helper, a coroutine mutex) but used the lock only for the quota cache, and pinned access tokens so refresh rarely ran where it mattered.
-#605 adds that single `with-auth-lock` around refresh, login, and logout (on `fen.util.durable_store`, the one-writer primitive of #669), plus per-request resolution (#675), which removes #611, #612, #613, #614.
+#605 adds that single `with-auth-lock` around refresh, login, and logout (on `fen.util.file_mutex.durable`, the one-writer primitive of #669), plus per-request resolution (#675), which removes #611, #612, #613, #614.
 The quota cache keeps its own `with-cache-lock` (same pattern, a 1 s fail-closed wait); it could move onto `durable_store.with-lock`.

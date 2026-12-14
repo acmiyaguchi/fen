@@ -11,7 +11,7 @@
 ;; reloadable and stateless; senders and receivers are plain data tables.
 
 (local json (require :fen.util.json))
-(local json-schema (require :fen.util.json_schema))
+(local json-schema (require :fen.util.json.schema))
 (local text (require :fen.util.text))
 (local image (require :fen.util.image))
 (local clock (require :fen.util.clock))
