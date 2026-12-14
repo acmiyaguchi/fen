@@ -159,7 +159,6 @@ digraph fen_subsystems {
   "extension.tui" -> "extension.profiler";
   "extension.tui" -> "extension.provider_openai";
   "extension.tui" -> "extension.subagent";
-  "extension.tui" -> "other";
   "extension.tui" -> "util";
   "extension.web" -> "core";
   "extension.web" -> "util";

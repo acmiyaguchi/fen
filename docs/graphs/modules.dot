@@ -307,6 +307,7 @@ digraph fen_modules {
   "c:packages/fen/fen.c" -> "native:termbox2" [label="preload"];
   "fen.cli.flags" -> "fen.util.text.fuzzy" [label="require"];
   "fen.cli.help" -> "fen.cli.flags" [label="require"];
+  "fen.cli.parse" -> "fen.cli.flags" [color="gray50", label="late", style="dashed"];
   "fen.cli.providers" -> "fen.cli.help" [label="require"];
   "fen.core.agent" -> "fen.core.extensions.register.session_backend" [label="require"];
   "fen.core.agent" -> "fen.core.llm" [label="require"];
@@ -968,13 +969,14 @@ digraph fen_modules {
   "fen.extensions.tui.select" -> "fen.extensions.tui.state" [label="require"];
   "fen.extensions.tui.select" -> "fen.util.text.fuzzy" [label="require"];
   "fen.extensions.tui.selection" -> "fen.extensions.tui.state" [label="require"];
+  "fen.extensions.tui.side_chat" -> "fen.core.agent" [color="gray50", label="late", style="dashed"];
   "fen.extensions.tui.side_chat" -> "fen.core.tasks.fence" [label="require"];
   "fen.extensions.tui.side_chat" -> "fen.core.tool_policy" [label="require"];
+  "fen.extensions.tui.side_chat" -> "fen.core.turn_submit" [color="gray50", label="late", style="dashed"];
   "fen.extensions.tui.side_chat" -> "fen.core.usage" [label="require"];
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.state" [color="gray50", label="late", style="dashed"];
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.state" [color="gray50", label="optional", style="dotted"];
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.workspaces" [label="require"];
-  "fen.extensions.tui.side_chat" -> "fen.interactive" [color="gray50", label="optional", style="dotted"];
   "fen.extensions.tui.side_chat" -> "fen.util.text" [label="require"];
   "fen.extensions.tui.stories" -> "fen.extensions.tui.state" [label="require"];
   "fen.extensions.tui.workspaces" -> "fen.core.usage" [label="require"];
@@ -1050,7 +1052,6 @@ digraph fen_modules {
   "fen.script.discovery" -> "fen.util.json" [label="require"];
   "fen.script.runner" -> "fen.cli.flags" [label="require"];
   "fen.script.runner" -> "fen.cli.help" [label="require"];
-  "fen.session.cli" -> "fen.cli.flags" [label="require"];
   "fen.session.cli" -> "fen.cli.parse" [label="require"];
   "fen.session.cli" -> "fen.cli.prompt_source" [label="require"];
   "fen.session.cli" -> "fen.core.tool_policy" [label="require"];

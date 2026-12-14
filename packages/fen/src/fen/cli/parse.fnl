@@ -77,4 +77,42 @@
             (tset opts parse.mark true))
           (values (+ i 1) nil)))))
 
+;; @doc fen.cli.parse.scan
+;; kind: function
+;; signature: (scan argv start context opts ?claim) -> positionals, error-message|nil
+;; summary: Walk ARGV from START: ?CLAIM (token i) sees each token first and returns the next index to take it, nil and a message to stop, or nil to pass; then a flag CONTEXT accepts is applied into OPTS, another context's flag or an unknown flag stops with its message, and any other token is positional.
+;; tags: cli flags parse
+(fn M.scan [argv start context opts ?claim]
+  (let [flags (require :fen.cli.flags)
+        positionals []]
+    (var i start)
+    (var err nil)
+    (while (and (not err) (<= i (length argv)))
+      (let [token (. argv i)
+            (claimed claim-err) (when ?claim (?claim token i))]
+        (if claim-err (set err claim-err)
+            claimed (set i claimed)
+            (M.option-token? token) (let [known (flags.find-any token)
+                                          flag (and known
+                                                    (flags.find token context))]
+                                      (if flag
+                                          (let [(next-index parse-err) (M.consume! opts
+                                                                                   flag
+                                                                                   argv
+                                                                                   i)]
+                                            (if parse-err
+                                                (set err parse-err)
+                                                (set i next-index)))
+                                          known
+                                          (set err
+                                               (flags.invalid-message known
+                                                                      context))
+                                          (set err
+                                               (flags.unknown-message token
+                                                                      context))))
+            (do
+              (table.insert positionals token)
+              (set i (+ i 1))))))
+    (values positionals err)))
+
 M

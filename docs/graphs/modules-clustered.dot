@@ -537,6 +537,7 @@ digraph fen_modules_clustered {
   "c:packages/fen/fen.c" -> "native:termbox2";
   "fen.cli.flags" -> "fen.util.text.fuzzy";
   "fen.cli.help" -> "fen.cli.flags";
+  "fen.cli.parse" -> "fen.cli.flags";
   "fen.cli.providers" -> "fen.cli.help";
   "fen.core.agent" -> "fen.core.extensions.register.session_backend";
   "fen.core.agent" -> "fen.core.llm";
@@ -1198,13 +1199,14 @@ digraph fen_modules_clustered {
   "fen.extensions.tui.select" -> "fen.extensions.tui.state";
   "fen.extensions.tui.select" -> "fen.util.text.fuzzy";
   "fen.extensions.tui.selection" -> "fen.extensions.tui.state";
+  "fen.extensions.tui.side_chat" -> "fen.core.agent";
   "fen.extensions.tui.side_chat" -> "fen.core.tasks.fence";
   "fen.extensions.tui.side_chat" -> "fen.core.tool_policy";
+  "fen.extensions.tui.side_chat" -> "fen.core.turn_submit";
   "fen.extensions.tui.side_chat" -> "fen.core.usage";
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.state";
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.state";
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.workspaces";
-  "fen.extensions.tui.side_chat" -> "fen.interactive";
   "fen.extensions.tui.side_chat" -> "fen.util.text";
   "fen.extensions.tui.stories" -> "fen.extensions.tui.state";
   "fen.extensions.tui.workspaces" -> "fen.core.usage";
@@ -1280,7 +1282,6 @@ digraph fen_modules_clustered {
   "fen.script.discovery" -> "fen.util.json";
   "fen.script.runner" -> "fen.cli.flags";
   "fen.script.runner" -> "fen.cli.help";
-  "fen.session.cli" -> "fen.cli.flags";
   "fen.session.cli" -> "fen.cli.parse";
   "fen.session.cli" -> "fen.cli.prompt_source";
   "fen.session.cli" -> "fen.core.tool_policy";

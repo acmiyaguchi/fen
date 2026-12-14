@@ -205,10 +205,9 @@
 
 (fn submit-agent-turn! [entry line emit]
   ;; Resolved every turn so the implementation follows /reload.
-  (let [(ok? interactive) (pcall require :fen.interactive)]
-    (if (and ok? interactive.submit-agent-turn!)
-        (interactive.submit-agent-turn! entry line {:emit-user? true} emit)
-        {:ok false :error "side turn submitter is unavailable; retry /btw"})))
+  (let [turn-submit (require :fen.core.turn_submit)
+        agent (require :fen.core.agent)]
+    (turn-submit.submit! entry line {:emit-user? true} agent.step emit)))
 
 (fn start! [ws line]
   (let [entry (entry-for! ws)]

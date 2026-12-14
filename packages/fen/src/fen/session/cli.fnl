@@ -1,6 +1,5 @@
 ;; Thin argument and JSON protocol adapter for `fen session`.
 
-(local flags (require :fen.cli.flags))
 (local parse-util (require :fen.cli.parse))
 (local json (require :fen.util.json))
 (local control (require :fen.session.control))
@@ -24,52 +23,36 @@
               opts {:session-backend :jsonl
                     :extension-paths []
                     :extra-skill-paths []}
-              positionals []
               prompt-parts []]
-          (var i 3)
           (var after-separator? false)
-          (var err nil)
-          (while (and (<= i (length argv)) (not err))
-            (let [token (. argv i)]
-              (if after-separator?
-                  (do
-                    (table.insert prompt-parts (tostring token))
-                    (set i (+ i 1)))
-                  (= token :--)
-                  (do
-                    (set after-separator? true)
-                    (set i (+ i 1)))
-                  (and (= verb :doctor) (= token :--repair))
-                  (do
-                    (set opts.repair? true)
-                    (set i (+ i 1)))
-                  (parse-util.option-token? token)
-                  (let [known (flags.find-any token)
-                        flag (and known (flags.find token context))]
-                    (if (not flag)
-                        (set err
-                             (if known
-                                 (flags.invalid-message known context)
-                                 (flags.unknown-message token context)))
-                        (let [(next-index parse-error) (parse-util.consume! opts
-                                                                            flag
-                                                                            argv
-                                                                            i)]
-                          (if parse-error
-                              (set err parse-error)
-                              (set i next-index)))))
-                  (do
-                    (table.insert positionals token)
-                    (set i (+ i 1))))))
-          (if err
-              (values nil err)
-              (do
-                (set opts.verb verb)
-                (set opts.session-id (. positionals 1))
-                (set opts.positional-count (length positionals))
-                (when (> (length prompt-parts) 0)
-                  (set opts.inline-prompt (table.concat prompt-parts " ")))
-                (values opts nil)))))))
+          (let [(positionals err) (parse-util.scan argv 3 context opts
+                                                   (fn [token i]
+                                                     (if after-separator?
+                                                         (do
+                                                           (table.insert prompt-parts
+                                                                         (tostring token))
+                                                           (+ i 1))
+                                                         (= token :--)
+                                                         (do
+                                                           (set after-separator?
+                                                                true)
+                                                           (+ i 1))
+                                                         (and (= verb :doctor)
+                                                              (= token
+                                                                 :--repair))
+                                                         (do
+                                                           (set opts.repair?
+                                                                true)
+                                                           (+ i 1)))))]
+            (if err
+                (values nil err)
+                (do
+                  (set opts.verb verb)
+                  (set opts.session-id (. positionals 1))
+                  (set opts.positional-count (length positionals))
+                  (when (> (length prompt-parts) 0)
+                    (set opts.inline-prompt (table.concat prompt-parts " ")))
+                  (values opts nil))))))))
 
 (fn validate [opts]
   (let [conflict (tool-policy.conflict-error opts)]

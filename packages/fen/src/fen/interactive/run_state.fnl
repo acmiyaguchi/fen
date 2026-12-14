@@ -71,7 +71,6 @@
                :turn nil
                :turn-result nil
                :turn-error nil
-               :submit-agent-turn! cfg.submit-agent-turn!
                :submit-user-turn! nil}]
     (set state.submit-user-turn!
          (fn [line ?opts]

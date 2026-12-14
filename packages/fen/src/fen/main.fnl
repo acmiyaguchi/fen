@@ -1,31 +1,10 @@
-(var llm nil)
-(var models-mod nil)
-(var thinking nil)
-(var settings nil)
-(var provider-registry nil)
-(var auth-backend-registry nil)
-(var extension-loader nil)
-(var log nil)
-(var rocks nil)
-(var script-runner nil)
-(var version-mod nil)
-(var diagnostics nil)
-(var provider-help nil)
-(var interactive nil)
-(var cli-discovery nil)
-(var cli-help nil)
-(var cli-flags nil)
-(var cli-parse nil)
-(var prompt-source nil)
-(var tool-policy nil)
-
-(fn ensure-version! []
-  (when (not version-mod)
-    (set version-mod (require :fen.version)))
-  version-mod)
+;; CLI entry: argument parsing, provider resolution, extension bootstrap, subcommands.
+;; Modules are required where they are used, not cached here: `fen --help`
+;; never loads the runtime, and this module is not reloaded, so a cached
+;; table would outlive a /reload of the module it points at.
 
 (fn version-line []
-  (let [v (ensure-version!)]
+  (let [v (require :fen.version)]
     (if (= (type v) :table)
         (if (= (type v.format) :function)
             (v.format)
@@ -34,73 +13,31 @@
                 (if v.targetSystem (.. ", " (tostring v.targetSystem)) "") ")"))
         (.. "fen " (tostring (or v "unknown"))))))
 
-(fn install-runtime-info! []
-  (when diagnostics
-    (let [v (ensure-version!)]
-      (when (and (= (type v) :table) (= (type v.info) :function))
-        (let [(ok? info) (pcall v.info)]
-          (when ok?
-            (diagnostics.set-runtime-info! info)))))))
+(fn load-runtime! []
+  "Load the agent runtime and record build info for diagnostics; called only
+   once --help and --version are ruled out."
+  (require :fen.core.llm)
+  (let [v (require :fen.version)
+        diagnostics (require :fen.core.diagnostics)]
+    (when (and (= (type v) :table) (= (type v.info) :function))
+      (let [(ok? info) (pcall v.info)]
+        (when ok?
+          (diagnostics.set-runtime-info! info))))))
 
-(fn ensure-rocks! []
-  (when (not rocks)
-    (set rocks (require :fen.core.extensions.rocks)))
-  rocks)
+(fn prepend-rocks-tree! []
+  ((. (require :fen.core.extensions.rocks) :prepend-tree!)))
 
-(fn ensure-script-runner! []
-  (when (not script-runner)
-    (set script-runner (require :fen.script.runner)))
-  script-runner)
-
-(fn ensure-provider-help! []
-  (when (not provider-help)
-    (set provider-help (require :fen.cli.providers)))
-  provider-help)
-
-(fn ensure-cli-discovery! []
-  (when (not cli-discovery)
-    (set cli-discovery (require :fen.script.discovery)))
-  cli-discovery)
-
-(fn ensure-cli-help! []
-  (when (not cli-help)
-    (set cli-help (require :fen.cli.help)))
-  cli-help)
-
-(fn ensure-cli-flags! []
-  (when (not cli-flags)
-    (set cli-flags (require :fen.cli.flags))
-    (set cli-parse (require :fen.cli.parse))
-    (set prompt-source (require :fen.cli.prompt_source)))
-  cli-flags)
-
-(fn ensure-tool-policy! []
-  (when (not tool-policy)
-    (set tool-policy (require :fen.core.tool_policy)))
-  tool-policy)
+(fn load-extensions! [opts interactive?]
+  "Load extensions, then register models.json providers after them."
+  ((. (require :fen.core.extensions.loader) :load!) opts
+                                                    {:interactive? interactive?})
+  ((. (require :fen.core.llm.models) :register-providers!)))
 
 (local GOAL-DEFAULT-MAX-ITERATIONS 10)
 (local GOAL-MAX-ITERATIONS 100)
 
 (fn goal-iterations-error []
   (.. "--max-iterations must be an integer from 1 to " GOAL-MAX-ITERATIONS "\n"))
-
-(fn ensure-runtime! []
-  "Load runtime modules lazily so `fen --help` can run from the single-file
-   prototype without loading JSON/HTTP/TUI/provider C dependencies."
-  (when (not llm)
-    (set llm (require :fen.core.llm))
-    (set models-mod (require :fen.core.llm.models))
-    (set thinking (require :fen.core.thinking))
-    (set settings (require :fen.core.settings))
-    (set diagnostics (require :fen.core.diagnostics))
-    (install-runtime-info!)
-    (set provider-registry (require :fen.core.extensions.register.provider))
-    (set auth-backend-registry
-         (require :fen.core.extensions.register.auth_backend))
-    (set extension-loader (require :fen.core.extensions.loader))
-    (set log (require :fen.util.log))
-    (set interactive (require :fen.interactive))))
 
 (fn model-id-present? [provider id]
   (var found? false)
@@ -111,7 +48,8 @@
   found?)
 
 (fn provider-default-model [provider]
-  (or provider.default-model (models-mod.first-model-id provider)))
+  (or provider.default-model
+      ((. (require :fen.core.llm.models) :first-model-id) provider)))
 
 ;; Headless presenters fail fast on unknown --model; interactive keeps the id since /model can recover and startup avoids forced catalog calls.
 (local HEADLESS-PRESENTERS {:print true
@@ -120,7 +58,8 @@
                             :rpc true})
 
 (fn cli-model-suggestion-lines [candidates]
-  (let [lines []]
+  (let [models-mod (require :fen.core.llm.models)
+        lines []]
     (each [_ m (ipairs (or candidates []))]
       (table.insert lines (.. "  " (models-mod.canonical-model-id m))))
     lines))
@@ -136,7 +75,8 @@
   (if (or (not model) (not opts.model-explicit?)
           (not (. HEADLESS-PRESENTERS opts.presenter)))
       model
-      (let [resolved (models-mod.resolve-cli-model model provider-name {})]
+      (let [models-mod (require :fen.core.llm.models)
+            resolved (models-mod.resolve-cli-model model provider-name {})]
         (if (= resolved.status :unavailable)
             model
             (= resolved.status :ok)
@@ -168,7 +108,8 @@
   "A persisted default should not brick startup. Warn once, then fall back to
    the built-in provider default. If the built-in fallback is also unusable,
    resolve-provider-config will report the normal hard error on the second pass."
-  (log.warn (.. "settings: " reason "; falling back to openai"))
+  ((. (require :fen.util.log) :warn) (.. "settings: " reason
+                                         "; falling back to openai"))
   (set opts.provider :openai)
   (set opts.model nil)
   (set opts.provider-from-settings? false)
@@ -195,15 +136,17 @@
    same name overrides the built-in entry. Built-ins require their configured
    auth; custom providers may have no api-key at all (Ollama-style local
    servers)."
-       (let [name opts.provider
+       (let [provider-registry (require :fen.core.extensions.register.provider)
+             auth-backend-registry (require :fen.core.extensions.register.auth_backend)
+             provider-help (require :fen.cli.providers)
+             log (require :fen.util.log)
+             name opts.provider
              provider (provider-registry.find name)]
          (if (not provider)
              (fail-provider! opts
                              (.. "defaultProvider " (tostring name)
                                  " is not configured")
-                             (let [help (ensure-provider-help!)]
-                               (help.unknown-provider-message name))
-                             2)
+                             (provider-help.unknown-provider-message name) 2)
              (let [default-model (provider-default-model provider)
                    model (validate-cli-model! opts name
                                               (if (and opts.model
@@ -255,14 +198,14 @@
                          (fail-provider! opts
                                          (.. "defaultProvider " (tostring name)
                                              " requires " (tostring key-var))
-                                         (let [help (ensure-provider-help!)
+                                         (let [
                                                ;; By the time this renders, the provider is either explicit or the built-in fallback.
                                                source (if opts.provider-explicit?
                                                           :explicit
                                                           :default)]
-                                           (help.missing-provider-message name
-                                                                          key-var
-                                                                          source))
+                                           (provider-help.missing-provider-message name
+                                                                                   key-var
+                                                                                   source))
                                          1)
                          {:name name
                           :provider-name provider.name
@@ -272,24 +215,14 @@
                           :base-url provider.base-url
                           :compat provider.compat}))))))))
 
-(fn starts-with? [s prefix]
-  (= (string.sub (tostring s) 1 (length prefix)) prefix))
-
 (fn cli-context [goal-mode?]
   (if goal-mode? :goal :top))
 
 (fn die-usage! [message]
-  (io.stderr:write (.. message "\n"))
+  (io.stderr:write message)
+  (when (not= (string.sub message -1) "\n")
+    (io.stderr:write "\n"))
   (os.exit 2))
-
-(fn option-token? [token]
-  (cli-parse.option-token? token))
-
-(fn consume-flag! [opts flag argv i]
-  "Apply a declarative flag parse action and return the next argv index."
-  (let [(next-index err) (cli-parse.consume! opts flag argv i)]
-    (when err (die-usage! err))
-    next-index))
 
 (fn parse-args [argv ?start-index ?goal-mode]
   ;; Keep :max-tokens nil unless --max-tokens is passed, so /reload picks up a changed make-agent default without a restart.
@@ -299,36 +232,40 @@
               :dev-paths []
               :extension-roots []
               :session-backend :jsonl}
-        flags (ensure-cli-flags!)
+        cli-parse (require :fen.cli.parse)
+        flags (require :fen.cli.flags)
+        prompt-source (require :fen.cli.prompt_source)
         context (cli-context ?goal-mode)]
-    (var i (or ?start-index 1))
     (var collecting-objective? false)
     (when ?goal-mode
       (set opts.goal? true)
       (set opts.presenter :goal-headless)
       (set opts.objective-parts []))
-    (while (<= i (length argv))
-      (let [a (. argv i)
-            known-flag (and (option-token? a) (flags.find-any a))
-            flag (and known-flag (flags.find a context))]
-        (if flag
-            (set i (consume-flag! opts flag argv i))
-            known-flag
-            (die-usage! (flags.invalid-message known-flag context))
-            (and ?goal-mode (= a :--))
-            (do
-              (set collecting-objective? true)
-              (set i (+ i 1)))
-            (and ?goal-mode (or collecting-objective? (not (option-token? a))))
-            (do
-              (set collecting-objective? true)
-              (table.insert opts.objective-parts (tostring a))
-              (set i (+ i 1)))
-            (option-token? a)
-            (do
-              (io.stderr:write (flags.unknown-message a context))
-              (os.exit 2))
-            (die-usage! (.. "unknown arg: " a)))))
+    (let [(_positionals err) (cli-parse.scan argv (or ?start-index 1) context
+                                             opts
+                                             (fn [a i]
+                                               (if (and (cli-parse.option-token? a)
+                                                        (flags.find-any a))
+                                                   nil
+                                                   (and ?goal-mode (= a :--))
+                                                   (do
+                                                     (set collecting-objective?
+                                                          true)
+                                                     (+ i 1))
+                                                   (and ?goal-mode
+                                                        (or collecting-objective?
+                                                            (not (cli-parse.option-token? a))))
+                                                   (do
+                                                     (set collecting-objective?
+                                                          true)
+                                                     (table.insert opts.objective-parts
+                                                                   (tostring a))
+                                                     (+ i 1))
+                                                   (not (cli-parse.option-token? a))
+                                                   (values nil
+                                                           (.. "unknown arg: "
+                                                               a)))))]
+      (when err (die-usage! err)))
     (when ?goal-mode
       (let [inline (table.concat opts.objective-parts " ")]
         (set opts.objective-parts nil)
@@ -366,7 +303,7 @@
         (f:close)))
     (when (= opts.print "-")
       (set opts.print (io.read :*a)))
-    (let [policy (ensure-tool-policy!)
+    (let [policy (require :fen.core.tool_policy)
           conflict (policy.conflict-error opts)]
       (when conflict
         (io.stderr:write (.. conflict "\n"))
@@ -375,12 +312,11 @@
       ;; --print defaults to the print presenter only when no non-default presenter was requested; order-independent with --presenter.
       (set opts.presenter :print))
     (when opts.thinking
-      (when (not thinking)
-        (set thinking (require :fen.core.thinking)))
-      (when (not (thinking.valid-level? opts.thinking))
-        (io.stderr:write (.. "invalid --thinking: " (tostring opts.thinking)
-                             " (expected " (thinking.level-list) ")\n"))
-        (os.exit 2)))
+      (let [thinking (require :fen.core.thinking)]
+        (when (not (thinking.valid-level? opts.thinking))
+          (io.stderr:write (.. "invalid --thinking: " (tostring opts.thinking)
+                               " (expected " (thinking.level-list) ")\n"))
+          (os.exit 2))))
     (when (and (not= opts.presenter :tui) (not= opts.presenter :stdio)
                (not= opts.presenter :web) (not= opts.presenter :print)
                (not= opts.presenter :json) (not= opts.presenter :rpc)
@@ -414,7 +350,7 @@
    canonical form. This runs order-independently after parsing so
    `--model X/Y --provider X` and `--provider X --model X/Y` behave alike."
   (when opts.model
-    (let [(prefix bare) (models-mod.split-model-ref opts.model)]
+    (let [(prefix bare) ((. (require :fen.core.llm.models) :split-model-ref) opts.model)]
       (when (and prefix
                  (or (not opts.provider-explicit?)
                      (= (tostring opts.provider) prefix)))
@@ -426,7 +362,9 @@
 (fn apply-defaults [opts]
   "Apply persisted default provider/model after CLI parsing. CLI flags win;
    settings.json wins over the built-in openai fallback."
-  (let [s (settings.load)]
+  (let [s ((. (require :fen.core.settings) :load))
+        thinking (require :fen.core.thinking)
+        log (require :fen.util.log)]
     (if (not opts.provider)
         (if s.default-provider
             (do
@@ -446,7 +384,8 @@
     ;; --no-tools disables hosted tools too, so it also skips the settings default.
     (when (and (= opts.web-search nil) (not opts.no-tools?)
                s.default-web-search)
-      (let [flags (ensure-cli-flags!)]
+      (let [flags (require :fen.cli.flags)
+            cli-parse (require :fen.cli.parse)]
         (if (cli-parse.valid-choice? (flags.find-any "--web-search")
                                      s.default-web-search)
             (set opts.web-search s.default-web-search)
@@ -460,9 +399,7 @@
 
 (fn run-ext-subcommand [argv]
   (if (and (= (. argv 1) :ext) (= (. argv 2) :build) (. argv 3))
-      (do
-        (ensure-rocks!)
-        (os.exit (rocks.build! (. argv 3))))
+      (os.exit ((. (require :fen.core.extensions.rocks) :build!) (. argv 3)))
       (do
         (io.stderr:write "usage: fen ext build <dir>\n")
         (os.exit 2))))
@@ -472,13 +409,13 @@
     (os.exit (update.run! argv))))
 
 (fn run-provider-help-subcommand [argv]
-  (let [help (ensure-provider-help!)
+  (let [help (require :fen.cli.providers)
         (output code) (help.dispatch argv)]
     (io.write output)
     (os.exit code)))
 
 (fn argv-has-help? [argv ?start-index]
-  (let [help (ensure-cli-help!)]
+  (let [help (require :fen.cli.help)]
     (var found? false)
     (for [i (or ?start-index 1) (length argv)]
       (when (help.help? (. argv i))
@@ -486,12 +423,12 @@
     found?))
 
 (fn write-subcommand-help-and-exit! [name]
-  (let [help (ensure-cli-help!)]
+  (let [help (require :fen.cli.help)]
     (help.write-subcommand-help! name)
     (os.exit 0)))
 
 (fn write-top-level-help-and-exit! [?all?]
-  (let [help (ensure-cli-help!)]
+  (let [help (require :fen.cli.help)]
     (help.write-top-level-help! ?all?)
     (os.exit 0)))
 
@@ -499,26 +436,9 @@
   "Load the ordinary extension registry, then expose it without starting a
    presenter, session, or provider completion."
   (let [verb (. argv 1)
-        context verb
-        positional []
-        flags (ensure-cli-flags!)
-        parsed {:extension-paths []}]
-    (var i 2)
-    (while (<= i (length argv))
-      (let [arg (. argv i)
-            known-flag (and (option-token? arg) (flags.find-any arg))
-            flag (and known-flag (flags.find arg context))]
-        (if flag
-            (set i (consume-flag! parsed flag argv i))
-            known-flag
-            (die-usage! (flags.invalid-message known-flag context))
-            (option-token? arg)
-            (do
-              (io.stderr:write (flags.unknown-message arg context))
-              (os.exit 2))
-            (do
-              (table.insert positional arg)
-              (set i (+ i 1))))))
+        parsed {:extension-paths []}
+        (positional err) ((. (require :fen.cli.parse) :scan) argv 2 verb parsed)]
+    (when err (die-usage! err))
     (let [surface (. positional 1)
           name (. positional 2)
           json? parsed.json?
@@ -534,16 +454,14 @@
                      (not (or (= surface :providers) (= surface :provider)))))
         (io.stderr:write "--check is only valid for `fen list providers`\n")
         (os.exit 2))
-      (ensure-rocks!)
-      (rocks.prepend-tree!)
-      (ensure-runtime!)
+      (prepend-rocks-tree!)
+      (load-runtime!)
       ;; interactive? only so slash-command/presenter extensions register metadata; no presenter lifecycle runs.
-      (extension-loader.load! {:presenter :tui
-                               :extra-skill-paths []
-                               :extension-paths extension-paths}
-                              {:interactive? true})
-      (models-mod.register-providers!)
-      (let [discovery (ensure-cli-discovery!)
+      (load-extensions! {:presenter :tui
+                         :extra-skill-paths []
+                         :extension-paths extension-paths}
+                        true)
+      (let [discovery (require :fen.script.discovery)
             opts {:provider provider :check? check?}]
         (if (= verb :show)
             (let [(entry err) (discovery.show surface name opts)]
@@ -575,7 +493,7 @@
    adoption stays deterministic if several providers share an auth backend."
   (var exact nil)
   (var any nil)
-  (each [_ p (ipairs (provider-registry.list))]
+  (each [_ p (ipairs ((. (require :fen.core.extensions.register.provider) :list)))]
     (when (= p.auth-backend backend-name)
       (when (not any) (set any p))
       (when (= p.name backend-name) (set exact p))))
@@ -588,11 +506,12 @@
    never mask a successful login."
   (let [p (provider-for-auth-backend backend-name)]
     (when (and p p.default-model)
-      (let [(ok? wrote?) (pcall settings.adopt-default-if-unset! p.name
+      (let [settings (require :fen.core.settings)
+            (ok? wrote?) (pcall settings.adopt-default-if-unset! p.name
                                 p.default-model)]
         (if (not ok?)
-            (log.warn (.. "login: could not persist default provider: "
-                          (tostring wrote?)))
+            ((. (require :fen.util.log) :warn) (.. "login: could not persist default provider: "
+                                                   (tostring wrote?)))
             wrote?
             (io.write (.. "\nDefault provider set to " (tostring p.name) " ("
                           (tostring p.default-model) "). Run `fen` to start.\n")))))))
@@ -601,7 +520,7 @@
   "Dispatch --login/--logout to the named provider's auth-backend.
    action is the name string the user passed; method-key is :login!
    or :logout!. Returns the exit code."
-  (let [backend (auth-backend-registry.find action)]
+  (let [backend ((. (require :fen.core.extensions.register.auth_backend) :find) action)]
     (when (not backend)
       (io.stderr:write (.. "unknown auth backend: " (tostring action) "\n"))
       (os.exit 2))
@@ -629,26 +548,23 @@
     (run-discovery-subcommand argv))
   (when (= (. argv 1) :update)
     (run-update-subcommand argv))
-  (ensure-rocks!)
-  (rocks.prepend-tree!)
+  (prepend-rocks-tree!)
   (when (or (= (. argv 1) :run) (= (. argv 1) :eval))
-    (let [runner (ensure-script-runner!)]
+    (let [runner (require :fen.script.runner)]
       (os.exit (if (= (. argv 1) :eval)
                    (runner.eval! argv)
                    (runner.run! argv)))))
   (when (= (. argv 1) :session)
-    (ensure-runtime!)
+    (load-runtime!)
     (let [session-cli (require :fen.session.cli)]
       (session-cli.run! argv
                         {:resolve-provider-config resolve-provider-config
                          :write-help! (fn []
-                                        (let [help (ensure-cli-help!)]
+                                        (let [help (require :fen.cli.help)]
                                           (help.write-subcommand-help! :session)))
                          :prepare! (fn [opts send?]
                                      (set opts.presenter :session)
-                                     (extension-loader.load! opts
-                                                             {:interactive? false})
-                                     (models-mod.register-providers!)
+                                     (load-extensions! opts false)
                                      (when send?
                                        (apply-model-prefix! opts)
                                        (apply-defaults opts)
@@ -663,18 +579,18 @@
     (when parsed.version?
       (io.write (.. (version-line) "\n"))
       (os.exit 0))
-    (ensure-runtime!)
+    (load-runtime!)
     (apply-model-prefix! parsed)
     (let [opts (apply-defaults parsed)]
       ;; Load non-interactive extensions before provider resolution so extension-contributed providers/auth backends are selectable; TUI loads later in interactive.run!.
-      (extension-loader.load! opts {:interactive? false})
-      (models-mod.register-providers!)
+      (load-extensions! opts false)
       ;; --login/--logout run after extension load so the auth-backend registry is populated.
       (when opts.login (run-auth-action! opts opts.login :login!))
       (when opts.logout (run-auth-action! opts opts.logout :logout!))
       ;; Eager validation so misconfiguration fails before TUI/session open; the repeat call in make-agent-from-opts is cheap and idempotent.
       (resolve-provider-config opts)
-      (let [exit-code (interactive.run! opts resolve-provider-config)]
+      (let [interactive (require :fen.interactive)
+            exit-code (interactive.run! opts resolve-provider-config)]
         (when (= (type exit-code) :number)
           (os.exit exit-code))))))
 

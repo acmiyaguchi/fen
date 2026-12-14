@@ -57,9 +57,6 @@
             :model opts.model
             :messages []
             :on-event on-event}))
-    (set rt.submit-agent-turn!
-         (fn [turn-state line opts emit]
-           (turn-submit.submit! turn-state line opts agent-mod.step emit)))
     rt))
 
 (fn reset! []
@@ -228,28 +225,26 @@
                     (assert.are.equal "main untouched"
                                       (. state.transcript 1 :text))
                     (assert.is_truthy ws))))
-            (it "resolves the current interactive submitter after a module reload"
+            (it "resolves the current turn submitter after a module reload"
                 (fn []
                   (let [ws (side-chat.open! runtime nil)
-                        old-interactive (. package.loaded :fen.interactive)
+                        old-submit (. package.loaded :fen.core.turn_submit)
                         marker {:line nil}
-                        replacement {:submit-agent-turn! (fn [turn-state
-                                                              line
-                                                              opts
-                                                              emit]
-                                                           (set marker.line
-                                                                line)
-                                                           (turn-submit.submit! turn-state
-                                                                                line
-                                                                                {}
-                                                                                agent-mod.step
-                                                                                emit))}]
-                    (tset package.loaded :fen.interactive replacement)
+                        replacement {:submit! (fn [turn-state
+                                                   line
+                                                   opts
+                                                   step
+                                                   emit]
+                                                (set marker.line line)
+                                                (turn-submit.submit! turn-state
+                                                                     line opts
+                                                                     step emit))}]
+                    (tset package.loaded :fen.core.turn_submit replacement)
                     (let [result (side-chat.submit! ws "new-module turn")]
                       (assert.is_true result.ok)
                       (assert.are.equal "new-module turn" marker.line))
                     (finish-side-turn!)
-                    (tset package.loaded :fen.interactive old-interactive)
+                    (tset package.loaded :fen.core.turn_submit old-submit)
                     (assert.are.equal "new-module turn"
                                       (. ws.side.history 1 :content)))))
             (it "retries a failed side-agent construction instead of keeping a dead tab"

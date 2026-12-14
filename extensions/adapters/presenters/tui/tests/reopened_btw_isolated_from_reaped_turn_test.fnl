@@ -10,7 +10,6 @@
 (local test-api (require :fen.core.extensions.test_api))
 (local command-registry (require :fen.core.extensions.register.command))
 (local agent-mod (require :fen.core.agent))
-(local turn-submit (require :fen.core.turn_submit))
 (local original-step agent-mod.step)
 (local state (require :fen.extensions.tui.state))
 (local original-presenter-ctx state.presenter-ctx)
@@ -44,10 +43,7 @@
                            {:provider-name opts.provider
                             :model opts.model
                             :messages []
-                            : on-event})
-   :submit-agent-turn! (fn [turn-state line opts emit]
-                         (turn-submit.submit! turn-state line opts
-                                              agent-mod.step emit))})
+                            : on-event})})
 
 (fn reset! []
   (side-chat.reset!)
