@@ -23,6 +23,12 @@ case " ${FEN_BUILD_PTY_HELPER:-} ${FEN_INCLUDE_SMOKE_TESTS:-0} $* " in
 esac
 
 CC=${CC:-cc}
+# Lua C modules resolve lua_* symbols from the host interpreter. Linux allows
+# undefined symbols in a -shared object; macOS needs a bundle that defers them.
+case "$(uname -s)" in
+  Darwin) SHARED_FLAGS="-bundle -undefined dynamic_lookup" ;;
+  *) SHARED_FLAGS="-shared" ;;
+esac
 CFLAGS=${CFLAGS:-"-O2 -fPIC -Wall"}
 LUA_INCDIR=${LUA_INCDIR:-/usr/include/lua5.4}
 CURL_INCDIR=${CURL_INCDIR:-}
@@ -66,7 +72,7 @@ if needs_rebuild "$TERMBOX_SO" \
   $CC $CFLAGS \
     -I"$LUA_INCDIR" \
     -Iextensions/adapters/presenters/tui/vendor \
-    -shared extensions/adapters/presenters/tui/vendor/lua_termbox2.c \
+    $SHARED_FLAGS extensions/adapters/presenters/tui/vendor/lua_termbox2.c \
     -o "$TERMBOX_SO"
 fi
 
@@ -77,7 +83,7 @@ if needs_rebuild "$FEN_HTTP_SO" packages/util/vendor/fen_http.c; then
   $CC $CFLAGS \
     -I"$LUA_INCDIR" \
     $CURL_INC_FLAG \
-    -shared packages/util/vendor/fen_http.c \
+    $SHARED_FLAGS packages/util/vendor/fen_http.c \
     $CURL_LIB_FLAG \
     -lcurl \
     -o "$FEN_HTTP_SO"
@@ -89,7 +95,7 @@ if needs_rebuild "$FEN_PROCESS_SO" packages/util/vendor/fen_process.c; then
   # shellcheck disable=SC2086
   $CC $CFLAGS \
     -I"$LUA_INCDIR" \
-    -shared packages/util/vendor/fen_process.c \
+    $SHARED_FLAGS packages/util/vendor/fen_process.c \
     -o "$FEN_PROCESS_SO"
 fi
 
@@ -99,7 +105,7 @@ if needs_rebuild "$FEN_RANDOM_SO" packages/util/vendor/fen_random.c; then
   # shellcheck disable=SC2086
   $CC $CFLAGS \
     -I"$LUA_INCDIR" \
-    -shared packages/util/vendor/fen_random.c \
+    $SHARED_FLAGS packages/util/vendor/fen_random.c \
     -o "$FEN_RANDOM_SO"
 fi
 
@@ -109,7 +115,7 @@ if [ "$need_pty" -eq 1 ] && needs_rebuild "$FEN_PTY_SO" packages/testing/vendor/
   # shellcheck disable=SC2086
   $CC $CFLAGS \
     -I"$LUA_INCDIR" \
-    -shared packages/testing/vendor/fen_pty.c \
+    $SHARED_FLAGS packages/testing/vendor/fen_pty.c \
     -lutil \
     -o "$FEN_PTY_SO"
 fi

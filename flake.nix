@@ -9,6 +9,27 @@
   };
 
   outputs = { self, nixpkgs, nixpkgs-unstable, flake-utils }:
+    let
+      # Override only busted (test-only) with unstable's 2.3.0, which ships
+      # the fennel busted loader missing from 25.11's 2.2.0. busted is not in
+      # checkPins and never enters a shipped artifact.
+      # quint (test dependency and dev shell; see spec/README.md) also comes from unstable:
+      # 25.11's 0.25.1 simulates about 13x slower than 0.32+.
+      devOverlay = system: (_final: prev: {
+        lua54Packages = prev.lua54Packages // {
+          inherit (nixpkgs-unstable.legacyPackages.${system}.lua54Packages) busted;
+        };
+        inherit (nixpkgs-unstable.legacyPackages.${system}) quint;
+      });
+      mkPkgs = system: import nixpkgs { inherit system; overlays = [ (devOverlay system) ]; };
+      mkDevShell = pkgs: import ./nix/dev-shell.nix {
+        targetPkgs = pkgs;
+        lua = pkgs.lua5_4;
+        devLuaPackages = with pkgs.lua54Packages; [ lua-cjson luasocket ];
+        testRocks = with pkgs.lua54Packages; [ busted ];
+        apalache = pkgs.callPackage ./nix/apalache.nix {};
+      };
+    in
     {
       overlays.default = final: _prev:
         let
@@ -32,28 +53,13 @@
             inherit version versionInfo;
           };
         };
-    } // flake-utils.lib.eachSystem [
+    } // nixpkgs.lib.recursiveUpdate (flake-utils.lib.eachSystem [
       "x86_64-linux"
       "aarch64-linux"
       "armv7l-linux"
     ] (system:
       let
-        pkgs = import nixpkgs {
-          inherit system;
-          # Override only busted (test-only) with unstable's 2.3.0, which ships
-          # the fennel busted loader missing from 25.11's 2.2.0. busted is not in
-          # checkPins and never enters a shipped artifact.
-          # quint (test dependency and dev shell; see spec/README.md) also comes from unstable:
-          # 25.11's 0.25.1 simulates about 13x slower than 0.32+.
-          overlays = [
-            (_final: prev: {
-              lua54Packages = prev.lua54Packages // {
-                inherit (nixpkgs-unstable.legacyPackages.${system}.lua54Packages) busted;
-              };
-              inherit (nixpkgs-unstable.legacyPackages.${system}) quint;
-            })
-          ];
-        };
+        pkgs = mkPkgs system;
         lib = pkgs.lib;
         fenLib = import ./nix/lib.nix { inherit lib; };
         envVersion = builtins.getEnv "FEN_VERSION";
@@ -86,13 +92,7 @@
 
         # The dev shell uses the dynamic build-host packages directly (native
         # compilers, curl, graphviz), not the static cross/runtime set.
-        devShell = import ./nix/dev-shell.nix {
-          targetPkgs = pkgs;
-          lua = pkgs.lua5_4;
-          devLuaPackages = with pkgs.lua54Packages; [ lua-cjson luasocket ];
-          testRocks = with pkgs.lua54Packages; [ busted ];
-          apalache = pkgs.callPackage ./nix/apalache.nix {};
-        };
+        devShell = mkDevShell pkgs;
 
         # Guard the non-Nix build's pinned third-party versions against drift
         # from the canonical Nix sources. Pure eval, no network: read the pins
@@ -313,5 +313,10 @@
         } // crossApps;
 
         devShells.default = devShell;
-      });
+      }))
+    # macOS: a dev shell only, so `nix develop` runs the checks and the Busted
+    # suite on a Mac. Packages, artifacts and flake checks stay Linux-only.
+    (flake-utils.lib.eachSystem [ "aarch64-darwin" "x86_64-darwin" ] (system: {
+      devShells.default = mkDevShell (mkPkgs system);
+    }));
 }

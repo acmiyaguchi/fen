@@ -187,28 +187,32 @@
                       (assert.are.equal 1 spawns)
                       ;; The steer is visible in the child's own conversation.
                       (assert.is_true (saw-event? id :steering-injected))))))
-            (it "cancels mid-tool and leaves no orphan process"
-                (fn []
-                  (let [cancel {:type :cancel-marker}
-                        seen {:tool? false}
-                        (ok? err) (pcall (. (tool) :execute)
-                                         {:agent :e2e
-                                          :task "ORPHAN-CHECK"
-                                          :cwd tmp
-                                          :timeout-seconds 60}
-                                         {}
-                                         (fn []
-                                           (clock.sleep-ms 30)
-                                           ;; Cancel only once the scan sees the tool's
-                                           ;; `sleep`, which proves the check works.
-                                           (when (> (length (orphan-pids)) 0)
-                                             (set seen.tool? true)
-                                             (error cancel))))]
-                    (assert.is_true seen.tool?
-                                    "orphan scan never saw the tool process")
-                    (assert.is_false ok?)
-                    (assert.are.equal cancel err)
-                    (assert.are.equal :cancelled
-                                      (. (run-record "subagent-1") :status))
-                    (clock.sleep-ms 200)
-                    (assert.are.same [] (orphan-pids)))))))
+            ;; The orphan scan reads /proc, which macOS and the BSDs lack.
+            ((if ((. (require :lfs) :attributes) "/proc/self/cmdline") it
+                 pending) "cancels mid-tool and leaves no orphan process"
+                          (fn []
+                            (let [cancel {:type :cancel-marker}
+                                  seen {:tool? false}
+                                  (ok? err) (pcall (. (tool) :execute)
+                                                   {:agent :e2e
+                                                    :task "ORPHAN-CHECK"
+                                                    :cwd tmp
+                                                    :timeout-seconds 60}
+                                                   {}
+                                                   (fn []
+                                                     (clock.sleep-ms 30)
+                                                     ;; Cancel only once the scan sees the tool's
+                                                     ;; `sleep`, which proves the check works.
+                                                     (when (> (length (orphan-pids))
+                                                              0)
+                                                       (set seen.tool? true)
+                                                       (error cancel))))]
+                              (assert.is_true seen.tool?
+                                              "orphan scan never saw the tool process")
+                              (assert.is_false ok?)
+                              (assert.are.equal cancel err)
+                              (assert.are.equal :cancelled
+                                                (. (run-record "subagent-1")
+                                                   :status))
+                              (clock.sleep-ms 200)
+                              (assert.are.same [] (orphan-pids)))))))

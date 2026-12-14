@@ -47,6 +47,10 @@ make smoke-mock                     # deterministic local provider/tool smoke
 make check                          # fennel-check + format check + doc validation + tests
 ```
 
+Run these inside `nix develop` (direnv's `use flake` enters it automatically).
+The dev shell exists for Linux and macOS; packages, artifacts, and `nix flake check` are Linux-only.
+On macOS (arm64), `util.json.pure`'s lua-cjson differential tests fail on a key above `INT_MAX`, where lua-cjson's float-to-int cast differs by architecture, and the subagent orphan-process test is pending because it scans `/proc`.
+
 `make test` is an alias for `make test-fast`, the normal edit-loop suite that excludes Busted tests tagged `#slow` when no files are selected.
 An explicit `TESTS=...` selection is passed through without that exclusion, so a named slow test always runs.
 Run `make test-all` before merging when the focused loop is insufficient; `make check` and CI always run the full suite.
