@@ -42,4 +42,4 @@ fi
 
 echo "stall-check: delay=${FEN_DEBUG_CHUNK_DELAY_MS}ms budget=${FEN_STALL_BUDGET_MS}ms body=${FEN_STALL_BODY_KB}KB ${PREFIX:+constraint=\"$PREFIX\"}"
 # shellcheck disable=SC2086
-exec $PREFIX sh scripts/test/run-tests.sh "$TEST"
+exec $PREFIX fennel scripts/test/run-tests.fnl "$TEST"

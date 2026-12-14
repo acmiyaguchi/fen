@@ -9,7 +9,7 @@
                 (fn []
                   (let [root (os.getenv :FEN_TEST_HOME)]
                     (assert.is_truthy root
-                                      "run tests through scripts/test/run-tests.sh")
+                                      "run tests through scripts/test/run-tests.fnl")
                     (each [_ dir (ipairs [(path.home)
                                           (path.config-home)
                                           (path.state-home)

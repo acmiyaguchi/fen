@@ -29,17 +29,8 @@ for cmd in fennel termtosvg agg gifsicle; do
   }
 done
 
-# Build the test-only PTY helper if absent (same recipe as run-tests.sh).
-PTY_SO=packages/testing/dist/fen_pty.so
-if [ ! -f "$PTY_SO" ]; then
-  echo "record-hero-cast: building $PTY_SO ..." >&2
-  CC=${CC:-cc}
-  CFLAGS=${CFLAGS:-"-O2 -fPIC -Wall"}
-  LUA_INCDIR=${LUA_INCDIR:-/usr/include/lua5.4}
-  mkdir -p "$(dirname "$PTY_SO")"
-  # shellcheck disable=SC2086
-  $CC $CFLAGS -I"$LUA_INCDIR" -shared packages/testing/vendor/fen_pty.c -lutil -o "$PTY_SO"
-fi
+# Build the test-only PTY helper if absent or stale.
+fennel scripts/build/natives.fnl --pty
 
 CAST=docs/assets/casts/what-is-fen.cast
 echo "record-hero-cast: recording a live fen turn (provider=${FEN_HERO_PROVIDER:-openai})..." >&2

@@ -96,29 +96,29 @@ test: test-fast
 
 test-fast:
 ifneq ($(strip $(TESTS)),)
-	sh scripts/test/run-tests.sh $(TESTS)
+	fennel scripts/test/run-tests.fnl $(TESTS)
 else
-	BUSTED_ARGS="$${BUSTED_ARGS:+$$BUSTED_ARGS }--exclude-tags=slow" sh scripts/test/run-tests.sh
+	BUSTED_ARGS="$${BUSTED_ARGS:+$$BUSTED_ARGS }--exclude-tags=slow" fennel scripts/test/run-tests.fnl
 endif
 
 test-all:
-	sh scripts/test/run-tests.sh $(TESTS)
+	fennel scripts/test/run-tests.fnl $(TESTS)
 
 test-compile-cache-clear:
 	rm -rf "$${FEN_TEST_COMPILE_CACHE_DIR:-$${XDG_CACHE_HOME:-$$HOME/.cache}/fen/fennel-compile-cache}"
 
 test-list:
-	BUSTED_ARGS="$${BUSTED_ARGS:-} --list" sh scripts/test/run-tests.sh $(TESTS)
+	BUSTED_ARGS="$${BUSTED_ARGS:-} --list" fennel scripts/test/run-tests.fnl $(TESTS)
 
 test-shuffle:
-	BUSTED_ARGS="$${BUSTED_ARGS:-} --shuffle --repeat=$${REPEAT:-3}" sh scripts/test/run-tests.sh $(TESTS)
+	BUSTED_ARGS="$${BUSTED_ARGS:-} --shuffle --repeat=$${REPEAT:-3}" fennel scripts/test/run-tests.fnl $(TESTS)
 
 test-pty:
-	FEN_BUILD_PTY_HELPER=1 sh scripts/test/run-tests.sh extensions/adapters/presenters/tui/tests/smoke/pty_test.fnl
+	FEN_BUILD_PTY_HELPER=1 fennel scripts/test/run-tests.fnl extensions/adapters/presenters/tui/tests/smoke/pty_test.fnl
 
 profile-tui-scroll:
 	FEN_BUILD_PTY_HELPER=1 BUSTED_ARGS='--tags=scrollprofile' \
-		sh scripts/test/run-tests.sh extensions/adapters/presenters/tui/tests/smoke/pty_test.fnl
+		fennel scripts/test/run-tests.fnl extensions/adapters/presenters/tui/tests/smoke/pty_test.fnl
 
 check-tui-scroll-perf:
 	FEN_SCROLL_PROFILE_MAX_MS="$${FEN_SCROLL_PROFILE_MAX_MS:-250}" \

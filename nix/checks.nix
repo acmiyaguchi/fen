@@ -183,8 +183,8 @@ EOF
     '';
 
   # The unit suite runs host-side under a stock Lua interpreter and `require`s
-  # native helpers (fen_http/process/random, termbox2) that run-tests.sh builds
-  # as `-shared` .so modules to dlopen. That needs a dynamic toolchain + lua, so
+  # native helpers (fen_http/process/random, termbox2) that scripts/build/natives.fnl
+  # builds as `-shared` .so modules to dlopen. That needs a dynamic toolchain + lua, so
   # this check deliberately uses the native dynamic `pkgs` rather than the
   # static `buildPkgs`/`targetPkgs` set (which cannot produce shared objects).
   tests = pkgs.runCommand "fen-${version}-${artifactSystem}-tests"
@@ -212,7 +212,7 @@ EOF
       # binary read FEN_BIN, since `fen` is intentionally not on PATH here.
       export FEN_BIN=${fenBinaryRun}
       ${pkgs.lib.optionalString (!hasQuint) "export BUSTED_ARGS=--exclude-tags=spec"}
-      sh scripts/test/run-tests.sh
+      fennel scripts/test/run-tests.fnl
       touch "$out"
     '';
 

@@ -17,7 +17,7 @@ targetPkgs.mkShell {
     targetPkgs.quint
     apalache
   ] ++ linuxOnly [
-    # macOS uses the stdenv clang; run-tests.sh picks the bundle link flags.
+    # macOS uses the stdenv clang; scripts/build/natives.fnl picks the bundle link flags.
     targetPkgs.gcc
     targetPkgs.libxcrypt
     targetPkgs.xdot

@@ -14,9 +14,9 @@ if [ "${1-}" = "--negative" ]; then
   fi
   table_status=0
   lifecycle_status=0
-  sh scripts/test/run-tests.sh spec/wire/table_test.fnl || table_status=$?
-  sh scripts/test/run-tests.sh spec/wire/lifecycle_test.fnl || lifecycle_status=$?
+  fennel scripts/test/run-tests.fnl spec/wire/table_test.fnl || table_status=$?
+  fennel scripts/test/run-tests.fnl spec/wire/lifecycle_test.fnl || lifecycle_status=$?
   [ "$table_status" -ne 0 ] && [ "$lifecycle_status" -ne 0 ] && exit 1
   exit 0
 fi
-exec sh scripts/test/run-tests.sh spec/wire/table_test.fnl spec/wire/lifecycle_test.fnl
+exec fennel scripts/test/run-tests.fnl spec/wire/table_test.fnl spec/wire/lifecycle_test.fnl

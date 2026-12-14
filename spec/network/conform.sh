@@ -13,5 +13,5 @@ fi
 export SPEC_NETWORK_MAIN
 export SPEC_REPLAY_TRACES=${SPEC_REPLAY_TRACES:-200}
 export SPEC_REPLAY_TRACES_NOCANCEL=${SPEC_REPLAY_TRACES_NOCANCEL:-100}
-exec sh scripts/test/run-tests.sh spec/network/replay_test.fnl \
+exec fennel scripts/test/run-tests.fnl spec/network/replay_test.fnl \
   spec/network/producer_test.fnl
