@@ -4,7 +4,7 @@
 (local tb-stub (tui-test.install-termbox-stub!))
 (tui-test.install-markdown-stub!)
 
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 (local state (require :fen.extensions.tui.state))
 (local input (require :fen.extensions.tui.input))
 (local completion (require :fen.extensions.tui.completion))

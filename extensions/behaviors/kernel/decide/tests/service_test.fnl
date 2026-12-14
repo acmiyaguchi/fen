@@ -1,4 +1,4 @@
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local ext-state (require :fen.core.extensions.state))
 (local events (require :fen.core.extensions.events))
 (local json (require :fen.util.json))

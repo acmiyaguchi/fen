@@ -1,7 +1,7 @@
 ;; /status command: togglable panel showing model, provider, message count,
 ;; token usage, and session info.
 
-(local usage-ledger (require :fen.core.extensions.usage_ledger))
+(local usage-ledger (require :fen.core.usage.ledger))
 (local tokens (require :fen.core.tokens))
 (local util (require :fen.extensions.status.util))
 (local panel (require :fen.util.panel))

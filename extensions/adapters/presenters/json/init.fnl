@@ -1,11 +1,11 @@
 ;; One-shot structured presenter: writes the result blob to FEN_JSON_OUTPUT_PATH (a file avoids stdout corruption) or stdout.
 
-(local usage-ledger (require :fen.core.extensions.usage_ledger))
+(local usage-ledger (require :fen.core.usage.ledger))
 (local agent-mod (require :fen.core.agent))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
 (local json (require :fen.util.json))
 (local text (require :fen.util.text))
-(local turn-result (require :fen.core.turn_result))
+(local turn-result (require :fen.core.turn.result))
 (local headless-progress (require :fen.util.turn.progress))
 
 (local M {})

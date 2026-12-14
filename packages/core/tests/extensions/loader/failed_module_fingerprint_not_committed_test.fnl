@@ -1,7 +1,7 @@
 ;; Regression for #625: a failed module's fingerprint is not committed, so the next /reload retries it and never reports the broken source as :loaded.
 
 (local h (require :fen.testing))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local ext-state (require :fen.core.extensions.state))
 
 (local PROBE-MODULE :probe.alpha)

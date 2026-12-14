@@ -12,8 +12,9 @@ packages/util/src/fen/util/                 Generic libraries (json/, text/, htt
 packages/util/src/fen/util/command/         Slash-command argument parsing and subcommand tables
 packages/util/src/fen/util/{wire,turn,panel}/ Shared fen-specific helpers: wire protocol, headless progress, panel chrome
 packages/core/src/fen/core/types.fnl        Canonical Message/Tool/StopReason shapes
-packages/core/src/fen/core/{usage,tokens,turn_result}.fnl Canonical token usage, token estimates, completed-turn summaries
-packages/core/src/fen/core/{turn_submit,turn_lifecycle}.fnl Start, queue, and close user turns; :turn-starting and :agent-turn-complete events
+packages/core/src/fen/core/usage/          Canonical token usage fields and arithmetic, plus the per-session usage ledger
+packages/core/src/fen/core/tokens.fnl      Token estimates and context-window info
+packages/core/src/fen/core/turn/           Start, queue, and close user turns (:turn-starting, :agent-turn-complete) and completed-turn summaries
 packages/core/src/fen/core/tasks/fence.fnl  Holder-id cancel fence for turns outside the task system
 packages/core/src/fen/core/llm/             Provider registry, model config, stream accumulator
 packages/core/src/fen/core/agent.fnl        Agent loop over canonical messages

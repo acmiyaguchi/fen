@@ -2,7 +2,7 @@
 ;; the run's idle boundary instead of swapping the registry under a live turn.
 
 (local h (require :fen.testing))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local tools (require :fen.core.tools))
 (local tasks (require :fen.core.tasks))

@@ -198,7 +198,7 @@ If a reload module or the register function fails, the previous version keeps se
 `register :tool` requires `:name` and an `:execute` function, and tools reach providers in canonical name order regardless of registration order.
 The model-facing `extension` tool's `reload` action only queues a `reload_request`, run at the idle boundary.
 
-Provider usage lives in a per-session append-only ledger (`fen.core.extensions.usage_ledger`).
+Provider usage lives in a per-session append-only ledger (`fen.core.usage.ledger`).
 `events.emit` appends every `:llm-end` usage (compaction summary and handoff calls included); `mark!` plus `delta` give a turn, run, or invocation view, `session-totals` the session total (usage replayed from a resumed session counts only there), and `context-info` ignores provider-reported context size from before the latest history rewrite (`rewrite!`, called by compaction).
 
 ```fennel
@@ -1271,7 +1271,7 @@ Non-slash user input is dispatched through an ordered `:input-handler` pipeline
 before a turn starts (issue #53 phase 2), rather than through the notification
 event bus — `api.emit` ignores return values, so it is a poor fit for ordered
 input transforms/intercepts. The run loop calls
-`fen.core.extensions.input.handle` with `{:kind :user-input :text line}` and
+`fen.core.extensions.register.input.handle` with `{:kind :user-input :text line}` and
 a small runtime-owned context `{:busy? bool :state runtime-state}`.
 
 Handlers register with `(api.register :input-handler {:name ... :order ... :handle fn})`

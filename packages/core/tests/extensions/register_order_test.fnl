@@ -8,7 +8,7 @@
 (local sort (require :fen.util.sort))
 (local contribution (require :fen.core.extensions.register.contribution))
 (local tool (require :fen.core.extensions.register.tool))
-(local extensions (require :fen.core.extensions.test_api))
+(local extensions (require :fen.testing.api))
 
 ;; Few values per field, so ties on every key are common.
 (fn record [rng]

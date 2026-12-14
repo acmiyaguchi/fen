@@ -1,4 +1,4 @@
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local prompt-registry (require :fen.core.extensions.register.prompt))
 

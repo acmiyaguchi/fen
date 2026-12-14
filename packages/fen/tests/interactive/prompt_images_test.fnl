@@ -111,10 +111,10 @@
 
 (local tasks (require :fen.core.tasks))
 (local hold (require :fen.testing.tasks))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 (local agent-mod (require :fen.core.agent))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 
 (var saved-lifecycle nil)

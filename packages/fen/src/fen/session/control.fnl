@@ -3,11 +3,11 @@
 (local agent-mod (require :fen.core.agent))
 (local events (require :fen.core.extensions.events))
 (local session-backends (require :fen.core.extensions.register.session_backend))
-(local turn-result (require :fen.core.turn_result))
+(local turn-result (require :fen.core.turn.result))
 (local interactive (require :fen.interactive))
 (local session-lifecycle (require :fen.session.lifecycle))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
+(local turn-submit (require :fen.core.turn.submit))
 
 (local M {})
 

@@ -3,12 +3,12 @@
 ;; old size as exact (provider-reported) while compaction's own hint says the
 ;; context is now a few dozen tokens.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local types (require :fen.core.types))
 (local tokens (require :fen.core.tokens))
-(local ledger (require :fen.core.extensions.usage_ledger))
+(local ledger (require :fen.core.usage.ledger))
 
 (local original-agent-mod (. package.loaded :fen.core.agent))
 

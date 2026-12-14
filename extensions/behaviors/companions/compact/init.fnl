@@ -13,7 +13,7 @@
 ;; results before summarizing, and picking a good moment inside the soft
 ;; window below the threshold. Both do nothing while decide is disabled.
 
-(local usage-ledger (require :fen.core.extensions.usage_ledger))
+(local usage-ledger (require :fen.core.usage.ledger))
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))
 (local tokens (require :fen.core.tokens))

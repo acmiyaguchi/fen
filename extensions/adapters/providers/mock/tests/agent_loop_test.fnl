@@ -1,4 +1,4 @@
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local agent-mod (require :fen.core.agent))

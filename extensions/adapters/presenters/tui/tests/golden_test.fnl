@@ -5,7 +5,7 @@
 (local tb (tui-test.install-termbox-stub! {:capture? true :cols 80 :rows 24}))
 (tui-test.install-markdown-stub!)
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local state (require :fen.extensions.tui.state))
 
 ;; Version text is captured at module load; pin it before require so status placement is deterministic.

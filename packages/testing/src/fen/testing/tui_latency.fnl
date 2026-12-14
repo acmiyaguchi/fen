@@ -7,7 +7,7 @@
 (local state (require :fen.extensions.tui.state))
 (local paint (require :fen.extensions.tui.paint))
 (local clock (require :fen.util.clock))
-(local api (require :fen.core.extensions.test_api))
+(local api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local M {})
 

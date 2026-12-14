@@ -2,12 +2,12 @@
 ;; them, so `/status` reported usage drops; the summary call's usage goes out
 ;; only as :llm-end and is in no message-derived total.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local types (require :fen.core.types))
 (local tokens (require :fen.core.tokens))
-(local ledger (require :fen.core.extensions.usage_ledger))
+(local ledger (require :fen.core.usage.ledger))
 
 (local original-agent-mod (. package.loaded :fen.core.agent))
 

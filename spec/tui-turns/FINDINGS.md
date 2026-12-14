@@ -7,7 +7,7 @@ It covers focus switches by key and by mouse, per-tab turn status, the Ctrl-C la
 The presenter state is one record; every key, click, bus event, and tick is one action.
 `ctrlCEffect`, `busyHint`, and `busyRowVisible` are pure functions of that record, so the Ctrl-C properties are state invariants.
 
-Code: `extensions/adapters/presenters/tui/{input,workspaces,side_chat,init}.fnl`, `extensions/adapters/presenters/tui/panels/busy.fnl`, `extensions/behaviors/kernel/steering/service.fnl`, `packages/core/src/fen/core/agent.fnl` (`step`, `step-loop`, `inject-after-natural-stop!`), `packages/fen/src/fen/{interactive,turn_submit}.fnl`.
+Code: `extensions/adapters/presenters/tui/{input,workspaces,side_chat,init}.fnl`, `extensions/adapters/presenters/tui/panels/busy.fnl`, `extensions/behaviors/kernel/steering/service.fnl`, `packages/core/src/fen/core/agent.fnl` (`step`, `step-loop`, `inject-after-natural-stop!`), `packages/fen/src/fen/interactive/init.fnl`, `packages/core/src/fen/core/turn/submit.fnl`.
 Streaming rows on retry, error, and cancel are covered in [network](../network/FINDINGS.md) and are not repeated here.
 
 ## Input assumptions

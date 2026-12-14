@@ -3,13 +3,13 @@
 ;; :error or :cancelled comes back as one :steering-returned event and is never
 ;; injected after the next turn's prompt.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local agent-mod (require :fen.core.agent))
 (local steering (require :fen.extensions.steering.service))
 (local tasks (require :fen.core.tasks))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 (local events (require :fen.core.extensions.events))
 
 (fn reset! []

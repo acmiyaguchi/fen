@@ -3,17 +3,17 @@
 ;; the mock provider, speaking only the wire protocol through the control and
 ;; event files.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
 (local json (require :fen.util.json))
 (local wire (require :fen.util.wire))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local steering (require :fen.extensions.steering.service))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 (local tasks (require :fen.core.tasks))
 (local rpc (require :fen.extensions.rpc))
 

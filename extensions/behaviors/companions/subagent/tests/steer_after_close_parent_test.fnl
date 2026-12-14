@@ -2,7 +2,7 @@
 ;; or the child has exited is rejected up front or reported dropped at settle,
 ;; never sent after close and silently lost.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local tools (require :fen.core.tools))
 (local wire (require :fen.util.wire))

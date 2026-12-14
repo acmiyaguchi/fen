@@ -29,14 +29,14 @@
 (local tb (tui-test.install-termbox-stub! {:capture? true :cols 80 :rows 10}))
 (tui-test.install-markdown-stub!)
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local state (require :fen.extensions.tui.state))
 (local tui (require :fen.extensions.tui))
 (local paint (require :fen.extensions.tui.paint))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 (local fence (require :fen.core.tasks.fence))
 (local log-sink (require :fen.util.log.sink))
 (local openai-responses

@@ -2,7 +2,7 @@
 ;; rpc` children (through scripts/test/fen-src) against the scripted mock
 ;; provider.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local events (require :fen.core.extensions.events))
 (local process (require :fen.util.process))

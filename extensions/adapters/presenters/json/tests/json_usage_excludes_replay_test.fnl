@@ -3,7 +3,7 @@
 ;; and on a failed one. The real presenter, agent, and mock provider run.
 ;; See spec/context/FINDINGS.md (#619).
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))

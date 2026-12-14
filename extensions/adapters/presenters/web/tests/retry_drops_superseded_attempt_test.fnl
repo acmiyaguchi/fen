@@ -3,7 +3,7 @@
 ;; shows only what history holds; an :error or :cancelled closes the open row so
 ;; the next turn's text cannot join a dead turn's row.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local state (require :fen.extensions.web.state))
 (local web (require :fen.extensions.web))

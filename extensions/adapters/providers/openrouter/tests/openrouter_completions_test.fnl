@@ -7,7 +7,7 @@
 (local http (require :fen.util.http))
 (local h (require :fen.testing))
 (local register (require :fen.core.extensions.register))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local thinking (require :fen.core.thinking))
 
 (local TOOLS [{:name "ls" :description "list" :parameters {:type :object}}])

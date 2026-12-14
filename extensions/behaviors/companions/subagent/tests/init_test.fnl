@@ -2,7 +2,7 @@
 ;; lines into the event file and reads the parent's controls, so these tests
 ;; drive the real subagent driver through the real channel without spawning.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local command-registry (require :fen.core.extensions.register.command))
 (local prompt-registry (require :fen.core.extensions.register.prompt))

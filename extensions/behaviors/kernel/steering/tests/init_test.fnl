@@ -1,4 +1,4 @@
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local steering (require :fen.extensions.steering.service))
 (local tasks (require :fen.core.tasks))

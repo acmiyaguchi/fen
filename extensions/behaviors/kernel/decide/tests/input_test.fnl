@@ -2,9 +2,9 @@
 ;; mocked decide service: the idle topic-shift hint (#513) and busy-line
 ;; classification hints (#514).
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
-(local input-pipeline (require :fen.core.extensions.input))
+(local input-pipeline (require :fen.core.extensions.register.input))
 (local input-registry (require :fen.core.extensions.register.input))
 (local command-registry (require :fen.core.extensions.register.command))
 (local types (require :fen.core.types))

@@ -1,12 +1,12 @@
 ;; Regression for #667: the parent names the spill file (FEN_WIRE_RESULT_PATH), so
 ;; it can remove it even when the child dies before the `result` line.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
 (local wire (require :fen.util.wire))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local steering (require :fen.extensions.steering.service))

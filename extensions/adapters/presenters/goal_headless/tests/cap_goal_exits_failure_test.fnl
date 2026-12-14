@@ -3,11 +3,11 @@
 ;; fails (exit 1) with no final text. turn_lifecycle reports the step's own
 ;; :error Outcome, though the last message is a tool result.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local types (require :fen.core.types))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
 (local json (require :fen.util.json))
 
 ;; Drive the real goal companion and the real goal_headless presenter. Each

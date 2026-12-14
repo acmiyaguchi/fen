@@ -62,7 +62,7 @@
                            [])))))
   (and ok (= 0 (length pending))))
 
-(local lifecycle (require :fen.core.turn_lifecycle))
+(local lifecycle (require :fen.core.turn.lifecycle))
 
 (describe "a refused-twice turn reports :error (#609)"
           (fn []

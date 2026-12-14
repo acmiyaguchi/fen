@@ -1,7 +1,7 @@
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local register (require :fen.core.extensions.register))
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 
 (fn fresh []
   (ext-api.reset!)

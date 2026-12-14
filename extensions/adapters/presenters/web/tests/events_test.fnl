@@ -1,6 +1,6 @@
 ;; Bus events the web presenter deliberately ignores instead of rendering as raw `<type>: ...` rows.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local state (require :fen.extensions.web.state))
 (local web (require :fen.extensions.web))

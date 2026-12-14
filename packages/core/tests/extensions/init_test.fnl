@@ -16,9 +16,9 @@
 (local auth-reg (require :fen.core.extensions.register.auth_backend))
 (local prompt-reg (require :fen.core.extensions.register.prompt))
 (local hook-reg (require :fen.core.extensions.register.hook))
-(local ext-input (require :fen.core.extensions.input))
+(local ext-input (require :fen.core.extensions.register.input))
 (local presenter-reg (require :fen.core.extensions.register.presenter))
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 
 (before_each (fn [] (ext-api.reset!)))
 

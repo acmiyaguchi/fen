@@ -1,5 +1,5 @@
 (local h (require :fen.testing))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local model-command (require :fen.extensions.essentials.commands.model))

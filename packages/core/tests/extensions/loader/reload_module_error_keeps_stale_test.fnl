@@ -1,7 +1,7 @@
 ;; Regression for #624: a reload-module error keeps the previous version (marked :stale), does not raise, and the pass continues with later owners.
 
 (local h (require :fen.testing))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local ext-state (require :fen.core.extensions.state))
 
 (local PROBE-MODULES [:probe.alpha_helper :probe.alpha :probe.beta])

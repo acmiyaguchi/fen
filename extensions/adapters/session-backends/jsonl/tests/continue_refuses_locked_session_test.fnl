@@ -3,7 +3,7 @@
 ;; is writing is refused with exit 2 instead of being interleaved.
 
 (local types (require :fen.core.types))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local session-lifecycle (require :fen.session.lifecycle))
 (local h (require :fen.testing))
 

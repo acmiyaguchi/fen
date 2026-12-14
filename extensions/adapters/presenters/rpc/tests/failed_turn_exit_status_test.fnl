@@ -2,11 +2,11 @@
 ;; turn the rpc child reports the step's real outcome: `exit failed`, the error
 ;; detail, and exit code 1.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
 (local wire (require :fen.util.wire))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local steering (require :fen.extensions.steering.service))

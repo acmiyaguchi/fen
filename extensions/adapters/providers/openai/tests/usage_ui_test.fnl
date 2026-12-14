@@ -4,7 +4,7 @@
 (local tb (tui-test.install-termbox-stub! {:capture? true :cols 100 :rows 12}))
 (set tb.KEY_ESC 27)
 (tui-test.install-markdown-stub!)
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tui-state (require :fen.extensions.tui.state))
 (local tui (require :fen.extensions.tui))
 (local paint (require :fen.extensions.tui.paint))

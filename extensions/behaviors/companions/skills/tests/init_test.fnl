@@ -6,7 +6,7 @@
 ;; in the loaded module table.
 
 (local h (require :fen.testing))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local log (require :fen.util.log))
 (local log-sink (require :fen.util.log.sink))
 

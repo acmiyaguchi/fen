@@ -2,7 +2,7 @@
 ;; blocking subagent runs cancels and reaps the child through `:agent-shutdown`,
 ;; even though the owning turn coroutine is never resumed.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local events (require :fen.core.extensions.events))
 (local wire (require :fen.util.wire))

@@ -1,5 +1,5 @@
 (local state (require :fen.core.extensions.state))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local recovery (require :fen.core.runtime_recovery))
 
 (describe "fen.core.runtime_recovery"

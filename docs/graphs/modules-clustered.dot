@@ -30,11 +30,12 @@ digraph fen_modules_clustered {
     "fen.core.tokens" [fillcolor="lightyellow", label="fen.core.tokens", style="filled", tooltip="packages/core/src/fen/core/tokens.fnl persistent"];
     "fen.core.tool_policy" [fillcolor="lightyellow", label="fen.core.tool_policy", style="filled", tooltip="packages/core/src/fen/core/tool_policy.fnl persistent"];
     "fen.core.tools" [fillcolor="lightyellow", label="fen.core.tools", style="filled", tooltip="packages/core/src/fen/core/tools.fnl persistent"];
-    "fen.core.turn_lifecycle" [fillcolor="lightyellow", label="fen.core.turn_lifecycle", style="filled", tooltip="packages/core/src/fen/core/turn_lifecycle.fnl persistent"];
-    "fen.core.turn_result" [fillcolor="lightyellow", label="fen.core.turn_result", style="filled", tooltip="packages/core/src/fen/core/turn_result.fnl persistent"];
-    "fen.core.turn_submit" [fillcolor="lightyellow", label="fen.core.turn_submit", style="filled", tooltip="packages/core/src/fen/core/turn_submit.fnl persistent"];
+    "fen.core.turn.lifecycle" [fillcolor="lightyellow", label="fen.core.turn.lifecycle", style="filled", tooltip="packages/core/src/fen/core/turn/lifecycle.fnl persistent"];
+    "fen.core.turn.result" [fillcolor="lightyellow", label="fen.core.turn.result", style="filled", tooltip="packages/core/src/fen/core/turn/result.fnl persistent"];
+    "fen.core.turn.submit" [fillcolor="lightyellow", label="fen.core.turn.submit", style="filled", tooltip="packages/core/src/fen/core/turn/submit.fnl persistent"];
     "fen.core.types" [fillcolor="lightyellow", label="fen.core.types", style="filled", tooltip="packages/core/src/fen/core/types.fnl persistent"];
-    "fen.core.usage" [fillcolor="lightyellow", label="fen.core.usage", style="filled", tooltip="packages/core/src/fen/core/usage.fnl persistent"];
+    "fen.core.usage" [fillcolor="lightyellow", label="fen.core.usage", style="filled", tooltip="packages/core/src/fen/core/usage/init.fnl persistent"];
+    "fen.core.usage.ledger" [fillcolor="lightyellow", label="fen.core.usage.ledger", style="filled", tooltip="packages/core/src/fen/core/usage/ledger.fnl persistent"];
   }
   subgraph cluster_core_extensions {
     label="core.extensions";
@@ -44,7 +45,6 @@ digraph fen_modules_clustered {
     "fen.core.extensions.contrib" [fillcolor="lightyellow", label="fen.core.extensions.contrib", style="filled", tooltip="packages/core/src/fen/core/extensions/contrib.fnl persistent"];
     "fen.core.extensions.dev_overlay" [fillcolor="lightyellow", label="fen.core.extensions.dev_overlay", style="filled", tooltip="packages/core/src/fen/core/extensions/dev_overlay.fnl persistent"];
     "fen.core.extensions.events" [fillcolor="lightyellow", label="fen.core.extensions.events", style="filled", tooltip="packages/core/src/fen/core/extensions/events.fnl persistent"];
-    "fen.core.extensions.input" [fillcolor="lightyellow", label="fen.core.extensions.input", style="filled", tooltip="packages/core/src/fen/core/extensions/input.fnl persistent"];
     "fen.core.extensions.loader" [fillcolor="lightyellow", label="fen.core.extensions.loader", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/init.fnl persistent"];
     "fen.core.extensions.loader.api" [fillcolor="lightyellow", label="fen.core.extensions.loader.api", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/api.fnl persistent"];
     "fen.core.extensions.loader.compiler" [fillcolor="lightyellow", label="fen.core.extensions.loader.compiler", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/compiler.fnl persistent"];
@@ -74,8 +74,6 @@ digraph fen_modules_clustered {
     "fen.core.extensions.register.tool" [fillcolor="lightyellow", label="fen.core.extensions.register.tool", style="filled", tooltip="packages/core/src/fen/core/extensions/register/tool.fnl persistent"];
     "fen.core.extensions.rocks" [fillcolor="lightyellow", label="fen.core.extensions.rocks", style="filled", tooltip="packages/core/src/fen/core/extensions/rocks.fnl persistent"];
     "fen.core.extensions.state" [fillcolor="lightyellow", label="fen.core.extensions.state", style="filled", tooltip="packages/core/src/fen/core/extensions/state.fnl persistent"];
-    "fen.core.extensions.test_api" [fillcolor="lightyellow", label="fen.core.extensions.test_api", style="filled", tooltip="packages/core/src/fen/core/extensions/test_api.fnl persistent"];
-    "fen.core.extensions.usage_ledger" [fillcolor="lightyellow", label="fen.core.extensions.usage_ledger", style="filled", tooltip="packages/core/src/fen/core/extensions/usage_ledger.fnl persistent"];
     "fen.core.extensions.util" [fillcolor="lightyellow", label="fen.core.extensions.util", style="filled", tooltip="packages/core/src/fen/core/extensions/util.fnl persistent"];
   }
   subgraph cluster_core_llm {
@@ -451,6 +449,7 @@ digraph fen_modules_clustered {
     style=rounded;
     color=gray70;
     "fen.testing" [fillcolor="lightyellow", label="fen.testing", style="filled", tooltip="packages/testing/src/fen/testing/init.fnl persistent"];
+    "fen.testing.api" [fillcolor="lightyellow", label="fen.testing.api", style="filled", tooltip="packages/testing/src/fen/testing/api.fnl persistent"];
     "fen.testing.images" [fillcolor="lightyellow", label="fen.testing.images", style="filled", tooltip="packages/testing/src/fen/testing/images.fnl persistent"];
     "fen.testing.json_backends" [fillcolor="lightyellow", label="fen.testing.json_backends", style="filled", tooltip="packages/testing/src/fen/testing/json_backends.fnl persistent"];
     "fen.testing.macros" [fillcolor="lightyellow", label="fen.testing.macros", style="filled", tooltip="packages/testing/src/fen/testing/macros.fnl persistent"];
@@ -561,14 +560,13 @@ digraph fen_modules_clustered {
   "fen.core.extensions.events" -> "fen.core.diagnostics";
   "fen.core.extensions.events" -> "fen.core.extensions.contrib";
   "fen.core.extensions.events" -> "fen.core.extensions.state";
-  "fen.core.extensions.events" -> "fen.core.extensions.usage_ledger";
+  "fen.core.extensions.events" -> "fen.core.usage.ledger";
   "fen.core.extensions.events" -> "fen.util.json.lines";
   "fen.core.extensions.events" -> "fen.util.log";
   "fen.core.extensions.events" -> "fen.util.path";
   "fen.core.extensions.events" -> "fen.util.protect";
   "fen.core.extensions.events" -> "fen.util.redact";
   "fen.core.extensions.events" -> "fen.util.text";
-  "fen.core.extensions.input" -> "fen.core.extensions.register.input";
   "fen.core.extensions.loader" -> "fen.core.extensions.contrib";
   "fen.core.extensions.loader" -> "fen.core.extensions.events";
   "fen.core.extensions.loader" -> "fen.core.extensions.loader.api";
@@ -706,14 +704,6 @@ digraph fen_modules_clustered {
   "fen.core.extensions.rocks" -> "fen.core.extensions.build";
   "fen.core.extensions.rocks" -> "fen.util.path";
   "fen.core.extensions.rocks" -> "fen.util.protect";
-  "fen.core.extensions.test_api" -> "fen.core.extensions.contrib";
-  "fen.core.extensions.test_api" -> "fen.core.extensions.events";
-  "fen.core.extensions.test_api" -> "fen.core.extensions.loader.api";
-  "fen.core.extensions.test_api" -> "fen.core.extensions.state";
-  "fen.core.extensions.test_api" -> "fen.core.extensions.usage_ledger";
-  "fen.core.extensions.test_api" -> "fen.core.extensions.util";
-  "fen.core.extensions.usage_ledger" -> "fen.core.extensions.state";
-  "fen.core.extensions.usage_ledger" -> "fen.core.tokens";
   "fen.core.extensions.util" -> "fen.core.extensions.state";
   "fen.core.llm" -> "fen.core.extensions.register.provider";
   "fen.core.llm.models" -> "fen.core.extensions.register";
@@ -750,13 +740,15 @@ digraph fen_modules_clustered {
   "fen.core.tools" -> "fen.util.json.schema";
   "fen.core.tools" -> "fen.util.path";
   "fen.core.tools" -> "fen.util.text";
-  "fen.core.turn_lifecycle" -> "fen.core.extensions.events";
-  "fen.core.turn_lifecycle" -> "fen.util.text";
-  "fen.core.turn_submit" -> "fen.core.extensions.events";
-  "fen.core.turn_submit" -> "fen.core.tasks";
-  "fen.core.turn_submit" -> "fen.core.tasks.fence";
-  "fen.core.turn_submit" -> "fen.util.coroutines";
+  "fen.core.turn.lifecycle" -> "fen.core.extensions.events";
+  "fen.core.turn.lifecycle" -> "fen.util.text";
+  "fen.core.turn.submit" -> "fen.core.extensions.events";
+  "fen.core.turn.submit" -> "fen.core.tasks";
+  "fen.core.turn.submit" -> "fen.core.tasks.fence";
+  "fen.core.turn.submit" -> "fen.util.coroutines";
   "fen.core.types" -> "fen.util.clock";
+  "fen.core.usage.ledger" -> "fen.core.extensions.state";
+  "fen.core.usage.ledger" -> "fen.core.tokens";
   "fen.extensions.agent_state" -> "fen.core.types";
   "fen.extensions.agent_state" -> "fen.extensions.agent_state.tool";
   "fen.extensions.agent_state" -> "fen.util.json";
@@ -806,10 +798,10 @@ digraph fen_modules_clustered {
   "fen.extensions.claude_memory" -> "fen.util.path";
   "fen.extensions.compact" -> "fen.core.agent";
   "fen.extensions.compact" -> "fen.core.extensions.state";
-  "fen.extensions.compact" -> "fen.core.extensions.usage_ledger";
   "fen.extensions.compact" -> "fen.core.tasks";
   "fen.extensions.compact" -> "fen.core.tokens";
   "fen.extensions.compact" -> "fen.core.types";
+  "fen.extensions.compact" -> "fen.core.usage.ledger";
   "fen.extensions.compact" -> "fen.extensions.decide.compaction";
   "fen.extensions.compact" -> "fen.util.image";
   "fen.extensions.compact" -> "fen.util.text";
@@ -873,7 +865,7 @@ digraph fen_modules_clustered {
   "fen.extensions.goal" -> "fen.extensions.goal.state";
   "fen.extensions.goal" -> "fen.util.command.args";
   "fen.extensions.goal" -> "fen.util.text";
-  "fen.extensions.goal_headless" -> "fen.core.turn_result";
+  "fen.extensions.goal_headless" -> "fen.core.turn.result";
   "fen.extensions.goal_headless" -> "fen.extensions.goal.state";
   "fen.extensions.goal_headless" -> "fen.util.json";
   "fen.extensions.goal_headless" -> "fen.util.turn.progress";
@@ -884,9 +876,9 @@ digraph fen_modules_clustered {
   "fen.extensions.handoff" -> "fen.util.image";
   "fen.extensions.handoff" -> "fen.util.text";
   "fen.extensions.json" -> "fen.core.agent";
-  "fen.extensions.json" -> "fen.core.extensions.usage_ledger";
-  "fen.extensions.json" -> "fen.core.turn_lifecycle";
-  "fen.extensions.json" -> "fen.core.turn_result";
+  "fen.extensions.json" -> "fen.core.turn.lifecycle";
+  "fen.extensions.json" -> "fen.core.turn.result";
+  "fen.extensions.json" -> "fen.core.usage.ledger";
   "fen.extensions.json" -> "fen.util.json";
   "fen.extensions.json" -> "fen.util.text";
   "fen.extensions.json" -> "fen.util.turn.progress";
@@ -897,8 +889,8 @@ digraph fen_modules_clustered {
   "fen.extensions.plan" -> "fen.util.command.args";
   "fen.extensions.plan" -> "fen.util.text";
   "fen.extensions.print" -> "fen.core.agent";
-  "fen.extensions.print" -> "fen.core.turn_lifecycle";
-  "fen.extensions.print" -> "fen.core.turn_result";
+  "fen.extensions.print" -> "fen.core.turn.lifecycle";
+  "fen.extensions.print" -> "fen.core.turn.result";
   "fen.extensions.print" -> "fen.util.turn.progress";
   "fen.extensions.profiler" -> "fen.extensions.profiler.commands";
   "fen.extensions.profiler" -> "fen.extensions.profiler.state";
@@ -1024,11 +1016,11 @@ digraph fen_modules_clustered {
   "fen.extensions.queue.commands.queue" -> "fen.util.text";
   "fen.extensions.rpc" -> "fen.core.agent";
   "fen.extensions.rpc" -> "fen.core.extensions.events";
-  "fen.extensions.rpc" -> "fen.core.extensions.usage_ledger";
   "fen.extensions.rpc" -> "fen.core.tasks";
-  "fen.extensions.rpc" -> "fen.core.turn_result";
-  "fen.extensions.rpc" -> "fen.core.turn_submit";
+  "fen.extensions.rpc" -> "fen.core.turn.result";
+  "fen.extensions.rpc" -> "fen.core.turn.submit";
   "fen.extensions.rpc" -> "fen.core.types";
+  "fen.extensions.rpc" -> "fen.core.usage.ledger";
   "fen.extensions.rpc" -> "fen.util.clock";
   "fen.extensions.rpc" -> "fen.util.text";
   "fen.extensions.rpc" -> "fen.util.wire";
@@ -1073,8 +1065,8 @@ digraph fen_modules_clustered {
   "fen.extensions.skills.ignore" -> "fen.util.path";
   "fen.extensions.skills.ignore" -> "fen.util.text";
   "fen.extensions.status" -> "fen.extensions.status.commands.status";
-  "fen.extensions.status.commands.status" -> "fen.core.extensions.usage_ledger";
   "fen.extensions.status.commands.status" -> "fen.core.tokens";
+  "fen.extensions.status.commands.status" -> "fen.core.usage.ledger";
   "fen.extensions.status.commands.status" -> "fen.extensions.status.state.status";
   "fen.extensions.status.commands.status" -> "fen.extensions.status.util";
   "fen.extensions.status.commands.status" -> "fen.util.panel";
@@ -1090,7 +1082,7 @@ digraph fen_modules_clustered {
   "fen.extensions.subagent" -> "fen.core.llm.models";
   "fen.extensions.subagent" -> "fen.core.tasks";
   "fen.extensions.subagent" -> "fen.core.thinking";
-  "fen.extensions.subagent" -> "fen.core.turn_result";
+  "fen.extensions.subagent" -> "fen.core.turn.result";
   "fen.extensions.subagent" -> "fen.core.types";
   "fen.extensions.subagent" -> "fen.core.usage";
   "fen.extensions.subagent" -> "fen.extensions.subagent.channel";
@@ -1202,7 +1194,7 @@ digraph fen_modules_clustered {
   "fen.extensions.tui.side_chat" -> "fen.core.agent";
   "fen.extensions.tui.side_chat" -> "fen.core.tasks.fence";
   "fen.extensions.tui.side_chat" -> "fen.core.tool_policy";
-  "fen.extensions.tui.side_chat" -> "fen.core.turn_submit";
+  "fen.extensions.tui.side_chat" -> "fen.core.turn.submit";
   "fen.extensions.tui.side_chat" -> "fen.core.usage";
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.state";
   "fen.extensions.tui.side_chat" -> "fen.extensions.tui.state";
@@ -1232,10 +1224,10 @@ digraph fen_modules_clustered {
   "fen.extensions.web.server" -> "fen.util.json";
   "fen.interactive" -> "fen.core.agent";
   "fen.interactive" -> "fen.core.extensions.events";
-  "fen.interactive" -> "fen.core.extensions.input";
   "fen.interactive" -> "fen.core.extensions.loader";
   "fen.interactive" -> "fen.core.extensions.loader.reload";
   "fen.interactive" -> "fen.core.extensions.register.command";
+  "fen.interactive" -> "fen.core.extensions.register.input";
   "fen.interactive" -> "fen.core.extensions.register.presenter";
   "fen.interactive" -> "fen.core.extensions.register.tool";
   "fen.interactive" -> "fen.core.llm.models";
@@ -1244,8 +1236,8 @@ digraph fen_modules_clustered {
   "fen.interactive" -> "fen.core.thinking";
   "fen.interactive" -> "fen.core.tokens";
   "fen.interactive" -> "fen.core.tool_policy";
-  "fen.interactive" -> "fen.core.turn_lifecycle";
-  "fen.interactive" -> "fen.core.turn_submit";
+  "fen.interactive" -> "fen.core.turn.lifecycle";
+  "fen.interactive" -> "fen.core.turn.submit";
   "fen.interactive" -> "fen.extensions.tui.state";
   "fen.interactive" -> "fen.interactive.prompt_images";
   "fen.interactive" -> "fen.interactive.run_state";
@@ -1290,9 +1282,9 @@ digraph fen_modules_clustered {
   "fen.session.control" -> "fen.core.agent";
   "fen.session.control" -> "fen.core.extensions.events";
   "fen.session.control" -> "fen.core.extensions.register.session_backend";
-  "fen.session.control" -> "fen.core.turn_lifecycle";
-  "fen.session.control" -> "fen.core.turn_result";
-  "fen.session.control" -> "fen.core.turn_submit";
+  "fen.session.control" -> "fen.core.turn.lifecycle";
+  "fen.session.control" -> "fen.core.turn.result";
+  "fen.session.control" -> "fen.core.turn.submit";
   "fen.session.control" -> "fen.interactive";
   "fen.session.control" -> "fen.session.lifecycle";
   "fen.session.lifecycle" -> "fen.core.extensions.events";
@@ -1301,6 +1293,12 @@ digraph fen_modules_clustered {
   "fen.session.lifecycle" -> "fen.util.path";
   "fen.testing" -> "fen.util.log.sink";
   "fen.testing" -> "fen.util.protect";
+  "fen.testing.api" -> "fen.core.extensions.contrib";
+  "fen.testing.api" -> "fen.core.extensions.events";
+  "fen.testing.api" -> "fen.core.extensions.loader.api";
+  "fen.testing.api" -> "fen.core.extensions.state";
+  "fen.testing.api" -> "fen.core.extensions.util";
+  "fen.testing.api" -> "fen.core.usage.ledger";
   "fen.testing.json_backends" -> "fen.util.json";
   "fen.testing.json_backends" -> "fen.util.json.pure";
   "fen.testing.json_backends" -> "fen.util.json.state";
@@ -1315,10 +1313,10 @@ digraph fen_modules_clustered {
   "fen.testing.tools" -> "fen.util.json";
   "fen.testing.tui" -> "fen.extensions.tui.state";
   "fen.testing.tui_latency" -> "fen.core.extensions.events";
-  "fen.testing.tui_latency" -> "fen.core.extensions.test_api";
   "fen.testing.tui_latency" -> "fen.extensions.tui";
   "fen.testing.tui_latency" -> "fen.extensions.tui.paint";
   "fen.testing.tui_latency" -> "fen.extensions.tui.state";
+  "fen.testing.tui_latency" -> "fen.testing.api";
   "fen.testing.tui_latency" -> "fen.testing.tui";
   "fen.testing.tui_latency" -> "fen.util.clock";
   "fen.update" -> "fen.util.http";

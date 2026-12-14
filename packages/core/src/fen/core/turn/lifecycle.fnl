@@ -5,7 +5,7 @@
 
 (local M {})
 
-;; @doc fen.core.turn_lifecycle.complete-event
+;; @doc fen.core.turn.lifecycle.complete-event
 ;; kind: function
 ;; signature: (complete-event state ok? result-or-error) -> table
 ;; summary: Build an :agent-turn-complete event for a finished agent turn. Status comes from the Outcome agent.step recorded in agent.outcome (:ok, :error, or :cancelled), never from the last message; a raised turn is :error, and a turn that did not run agent.step is :cancelled for "[cancelled]" and :ok otherwise.
@@ -31,7 +31,7 @@
         (set ev.result value))
     ev))
 
-;; @doc fen.core.turn_lifecycle.emit-complete!
+;; @doc fen.core.turn.lifecycle.emit-complete!
 ;; kind: function
 ;; signature: (emit-complete! state ok? result-or-error) -> table
 ;; summary: Emit and return the :agent-turn-complete lifecycle event for a finished agent turn, consuming the agent's recorded step Outcome so a later turn that does not run agent.step cannot read it.

@@ -1,6 +1,6 @@
 (local policy (require :fen.core.tool_policy))
 (local interactive (require :fen.interactive))
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 
 (local TOOLS [{:name :read} {:name :bash} {:name :grep}])

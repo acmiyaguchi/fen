@@ -36,6 +36,7 @@ set -eu
    install = {
       lua = {
          ["fen.testing"] = ".lrbuild/testing/init.lua",
+         ["fen.testing.api"] = ".lrbuild/testing/api.lua",
          ["fen.testing.images"] = ".lrbuild/testing/images.lua",
          ["fen.testing.json_backends"] = ".lrbuild/testing/json_backends.lua",
          ["fen.testing.macros"] = "src/fen/testing/macros.fnl",

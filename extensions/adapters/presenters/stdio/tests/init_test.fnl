@@ -1,5 +1,5 @@
 (local presenter-reg (require :fen.core.extensions.register.presenter))
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 
 (describe "stdio presenter"
           (before_each (fn []

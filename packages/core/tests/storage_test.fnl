@@ -39,7 +39,7 @@
 
 (describe "core.storage injected backend (no filesystem)"
           (fn []
-            (local extensions (require :fen.core.extensions.test_api))
+            (local extensions (require :fen.testing.api))
             (var store nil)
             (var settings nil)
             (var models-mod nil)

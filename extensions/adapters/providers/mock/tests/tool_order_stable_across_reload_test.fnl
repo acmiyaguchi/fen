@@ -2,7 +2,7 @@
 ;; (by name), so reloading one extension never reorders it and the cached
 ;; prompt prefix survives. See spec/context/FINDINGS.md (#622).
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local mock (require :fen.extensions.provider_mock.mock_provider))

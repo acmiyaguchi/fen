@@ -4,10 +4,10 @@
 (local tb (tui-test.install-termbox-stub!))
 (tui-test.install-markdown-stub!)
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local command-registry (require :fen.core.extensions.register.command))
 (local agent-mod (require :fen.core.agent))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 (local tool-policy (require :fen.core.tool_policy))
 (local original-step agent-mod.step)
 (local state (require :fen.extensions.tui.state))
@@ -228,7 +228,7 @@
             (it "resolves the current turn submitter after a module reload"
                 (fn []
                   (let [ws (side-chat.open! runtime nil)
-                        old-submit (. package.loaded :fen.core.turn_submit)
+                        old-submit (. package.loaded :fen.core.turn.submit)
                         marker {:line nil}
                         replacement {:submit! (fn [turn-state
                                                    line
@@ -239,12 +239,12 @@
                                                 (turn-submit.submit! turn-state
                                                                      line opts
                                                                      step emit))}]
-                    (tset package.loaded :fen.core.turn_submit replacement)
+                    (tset package.loaded :fen.core.turn.submit replacement)
                     (let [result (side-chat.submit! ws "new-module turn")]
                       (assert.is_true result.ok)
                       (assert.are.equal "new-module turn" marker.line))
                     (finish-side-turn!)
-                    (tset package.loaded :fen.core.turn_submit old-submit)
+                    (tset package.loaded :fen.core.turn.submit old-submit)
                     (assert.are.equal "new-module turn"
                                       (. ws.side.history 1 :content)))))
             (it "retries a failed side-agent construction instead of keeping a dead tab"

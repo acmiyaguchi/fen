@@ -24,7 +24,7 @@
 (fn M.reset! []
   "Wipe all registries IN PLACE so identity references survive reset."
   (contrib.reset!)
-  ((. (require :fen.core.extensions.usage_ledger) :reset!))
+  ((. (require :fen.core.usage.ledger) :reset!))
   (util.clear-table state.handlers)
   (when (= state.loaded-specs nil) (set state.loaded-specs {}))
   (util.clear-table state.loaded-specs)

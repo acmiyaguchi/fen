@@ -3,13 +3,13 @@
 ;; not sliced from agent.messages.
 ;; See spec/context/FINDINGS.md (#618).
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
 (local wire (require :fen.util.wire))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local steering (require :fen.extensions.steering.service))

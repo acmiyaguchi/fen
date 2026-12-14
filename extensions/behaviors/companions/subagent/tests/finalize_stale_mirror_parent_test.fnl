@@ -2,7 +2,7 @@
 ;; after its turn already ended (stale mirror) finds `ready`, where the table
 ;; now finishes: the natural answer is the result, no forced turn runs.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local tools (require :fen.core.tools))
 (local wire (require :fen.util.wire))

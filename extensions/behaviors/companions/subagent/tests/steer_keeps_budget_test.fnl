@@ -1,7 +1,7 @@
 ;; Regression for #649 (spec/subagents, `budgetEnforced`): a steer that resumes an
 ;; answered run re-arms the investigation budgets.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local wire (require :fen.util.wire))
 

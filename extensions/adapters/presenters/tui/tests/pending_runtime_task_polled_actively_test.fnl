@@ -9,7 +9,7 @@
 (local tb (tui-test.install-termbox-stub!))
 (local default-peek tb.peek_event)
 
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 (local ext-state (require :fen.core.extensions.state))
 (local events (require :fen.core.extensions.events))
 (local json (require :fen.util.json))

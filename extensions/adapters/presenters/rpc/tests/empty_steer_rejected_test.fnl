@@ -1,17 +1,17 @@
 ;; Regression for #666: an empty steer is rejected with an ack, so it never
 ;; blinds ref matching for later steers.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local register-registry (require :fen.core.extensions.register))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
 (local types (require :fen.core.types))
-(local turn-lifecycle (require :fen.core.turn_lifecycle))
+(local turn-lifecycle (require :fen.core.turn.lifecycle))
 (local wire (require :fen.util.wire))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local rpc (require :fen.extensions.rpc))
 (local tasks (require :fen.core.tasks))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 
 (local RUN "run-1")
 (local MAX-TICKS 2000)

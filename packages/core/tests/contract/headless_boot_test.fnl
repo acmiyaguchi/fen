@@ -1,7 +1,7 @@
 ;; Capstone host contract: boot the core in an env-less VM with every relevant
 ;; backend supplied through package.loaded, then complete a tool-using turn.
 (local h (require :fen.testing))
-(local extensions (require :fen.core.extensions.test_api))
+(local extensions (require :fen.testing.api))
 (local register (require :fen.core.extensions.register))
 (local session-backend (require :fen.core.extensions.register.session_backend))
 (local json (require :fen.util.json))
@@ -196,7 +196,7 @@
               (local opts (or ?opts {}))
               (local req (or opts.require require))
               (local types (req :fen.core.types))
-              (local extensions (req :fen.core.extensions.test_api))
+              (local extensions (req :fen.testing.api))
               (local session-backend
                      (req :fen.core.extensions.register.session_backend))
               (local tool-registry (req :fen.core.extensions.register.tool))

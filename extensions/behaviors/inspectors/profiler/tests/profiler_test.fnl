@@ -1,6 +1,6 @@
 (local h (require :fen.testing))
 (local json (require :fen.util.json))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local tool-registry (require :fen.core.extensions.register.tool))

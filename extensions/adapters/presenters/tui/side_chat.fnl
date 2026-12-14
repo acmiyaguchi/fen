@@ -205,7 +205,7 @@
 
 (fn submit-agent-turn! [entry line emit]
   ;; Resolved every turn so the implementation follows /reload.
-  (let [turn-submit (require :fen.core.turn_submit)
+  (let [turn-submit (require :fen.core.turn.submit)
         agent (require :fen.core.agent)]
     (turn-submit.submit! entry line {:emit-user? true} agent.step emit)))
 

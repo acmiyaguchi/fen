@@ -3,7 +3,7 @@
 ;; are built the way production builds them (interactive.make-agent-from-opts)
 ;; and launched through the real tool with `{:agent agent :state state}`.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local thinking (require :fen.core.thinking))
 (local wire (require :fen.util.wire))

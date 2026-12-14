@@ -1,4 +1,4 @@
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 
 (fn make-state [?busy ?mailbox]
   {:agent {:seen []}
@@ -30,7 +30,7 @@
       (when (not ok?) (error err))
       snap)))
 
-(describe "fen.core.turn_submit"
+(describe "fen.core.turn.submit"
           (fn []
             (it "rejects empty text"
                 (fn []
@@ -193,7 +193,7 @@
                                                            (. (tasks.snapshot)
                                                               :follow-up)))))))))
 
-(describe "fen.core.turn_submit holder"
+(describe "fen.core.turn.submit holder"
           (fn []
             (before_each (fn [] (tasks.reset!)))
             (after_each (fn [] (tasks.reset!)))

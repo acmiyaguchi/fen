@@ -1,7 +1,7 @@
 ;; Regression for #626: reloading or failing one extension leaves the registry equal to a fresh start (views fold per-owner sets in load order).
 
 (local h (require :fen.testing))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local ext-state (require :fen.core.extensions.state))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local prompt-registry (require :fen.core.extensions.register.prompt))

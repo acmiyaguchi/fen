@@ -2,7 +2,7 @@
 ;; background outcome is delivered once (`wait`/`show` mark it delivered) and
 ;; `/cancel-all` no longer drops it.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local command-registry (require :fen.core.extensions.register.command))
 (local events (require :fen.core.extensions.events))

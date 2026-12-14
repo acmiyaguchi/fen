@@ -1,6 +1,6 @@
 (local harness (require :fen.testing.tui))
 (local tb (harness.install-termbox-stub! {:capture? true :cols 80 :rows 10}))
-(local api (require :fen.core.extensions.test_api))
+(local api (require :fen.testing.api))
 (local module :fen.extensions.tui.panels.status)
 
 (describe "status semantic dim style"

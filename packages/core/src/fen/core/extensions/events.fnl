@@ -2,7 +2,7 @@
 
 (local state (require :fen.core.extensions.state))
 (local contrib (require :fen.core.extensions.contrib))
-(local usage-ledger (require :fen.core.extensions.usage_ledger))
+(local usage-ledger (require :fen.core.usage.ledger))
 (local log (require :fen.util.log))
 (local jsonl (require :fen.util.json.lines))
 (local redact (require :fen.util.redact))

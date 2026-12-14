@@ -2,7 +2,7 @@
 ;; background runs get a real read-only tool restriction intersected with the
 ;; parent's policy, and the parent's effective web-search mode is forwarded.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local events (require :fen.core.extensions.events))
 (local wire (require :fen.util.wire))

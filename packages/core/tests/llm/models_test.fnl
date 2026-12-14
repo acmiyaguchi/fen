@@ -1,6 +1,6 @@
 (local h (require :fen.testing))
 (local register (require :fen.core.extensions.register))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local provider-reg (require :fen.core.extensions.register.provider))
 (local types (require :fen.core.types))
 

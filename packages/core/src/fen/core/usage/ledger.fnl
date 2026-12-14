@@ -35,7 +35,7 @@
         (set found (. entries i)))))
   found)
 
-;; @doc fen.core.extensions.usage_ledger.record!
+;; @doc fen.core.usage.ledger.record!
 ;; kind: function
 ;; signature: (record! usage ?opts) -> entry|nil
 ;; summary: Append one provider usage report to the ledger for the active session; nil usage is ignored. Called by events.emit for every :llm-end, so callers never record by hand.
@@ -51,7 +51,7 @@
       (table.insert l.entries entry)
       entry)))
 
-;; @doc fen.core.extensions.usage_ledger.mark!
+;; @doc fen.core.usage.ledger.mark!
 ;; kind: function
 ;; signature: (mark!) -> marker
 ;; summary: Return a marker for the ledger's current end; delta(marker) later sums the live usage recorded after it (turn, run, or invocation start).
@@ -59,7 +59,7 @@
 (fn M.mark! []
   (length (. (ledger) :entries)))
 
-;; @doc fen.core.extensions.usage_ledger.delta
+;; @doc fen.core.usage.ledger.delta
 ;; kind: function
 ;; signature: (delta marker ?session) -> Usage|nil
 ;; summary: Sum the live (not replayed) usage recorded after marker, optionally for one session; nil when nothing was recorded.
@@ -76,7 +76,7 @@
           (add-usage! total e.usage))))
     (when any? total)))
 
-;; @doc fen.core.extensions.usage_ledger.seed!
+;; @doc fen.core.usage.ledger.seed!
 ;; kind: function
 ;; signature: (seed! session-id messages) -> number
 ;; summary: Add usage found on replayed assistant messages that the ledger has not seen, marked replayed so it counts toward session totals but never toward a delta. Returns how many were added.
@@ -90,7 +90,7 @@
       (set added (+ added 1))))
   added)
 
-;; @doc fen.core.extensions.usage_ledger.session-totals
+;; @doc fen.core.usage.ledger.session-totals
 ;; kind: function
 ;; signature: (session-totals ?session-id ?messages) -> Usage
 ;; summary: Sum every entry (live and replayed) for the session; messages, when given, are first seeded so a resumed session reports its earlier usage. Includes usage whose messages compaction later dropped.
@@ -108,7 +108,7 @@
                (+ total.total-tokens (or e.usage.input 0) (or e.usage.output 0))))))
     total))
 
-;; @doc fen.core.extensions.usage_ledger.rewrite!
+;; @doc fen.core.usage.ledger.rewrite!
 ;; kind: function
 ;; signature: (rewrite!) -> epoch
 ;; summary: Record that the message history was rewritten (compaction); usage reported earlier no longer describes the context.
@@ -118,7 +118,7 @@
     (set l.epoch (+ l.epoch 1))
     l.epoch))
 
-;; @doc fen.core.extensions.usage_ledger.stale?
+;; @doc fen.core.usage.ledger.stale?
 ;; kind: function
 ;; signature: (stale? usage) -> boolean
 ;; summary: True when usage was recorded before the latest history rewrite. Usage the ledger never saw (replayed from disk) is treated as current.
@@ -135,7 +135,7 @@
         (set found m))))
   found)
 
-;; @doc fen.core.extensions.usage_ledger.context-info
+;; @doc fen.core.usage.ledger.context-info
 ;; kind: function
 ;; signature: (context-info agent) -> {:tokens :source :estimated?}
 ;; summary: Context size for status and hints: provider-reported when the latest usage is newer than the last history rewrite, otherwise the local estimate (#620).
@@ -149,7 +149,7 @@
          :estimated? true}
         (tokens.context-token-info agent))))
 
-;; @doc fen.core.extensions.usage_ledger.reset!
+;; @doc fen.core.usage.ledger.reset!
 ;; kind: function
 ;; signature: (reset!) -> nil
 ;; summary: Empty the ledger (test isolation).

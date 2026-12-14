@@ -1,4 +1,4 @@
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 (local th (require :fen.testing.tools))
 (local tools th.tools)
 (local tool-reg (require :fen.core.extensions.register.tool))

@@ -18,7 +18,7 @@
 //   extensions/adapters/providers/openai/openai_{completions,responses_shared}.fnl
 //                                                  usage->canonical / extract-usage
 //   packages/core/src/fen/core/tokens.fnl         usage-totals, context-token-info
-//   packages/core/src/fen/core/turn_result.fnl    sum-usage
+//   packages/core/src/fen/core/turn/result.fnl    sum-usage
 //   extensions/behaviors/companions/compact/init.fnl
 //                                                  finish-compact! (summary call
 //                                                  usage on the bus only)

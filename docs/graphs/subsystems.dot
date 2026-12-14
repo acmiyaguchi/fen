@@ -3,8 +3,8 @@ digraph fen_subsystems {
   node [shape=box, fontname="monospace"];
   edge [fontname="monospace"];
   "cli" [fillcolor="lightblue", label="CLI\n2 modules", style="filled"];
-  "core" [fillcolor="palegreen", label="core\n22 modules", style="filled"];
-  "core.extensions" [fillcolor="palegreen", label="core.extensions\n37 modules", style="filled"];
+  "core" [fillcolor="palegreen", label="core\n23 modules", style="filled"];
+  "core.extensions" [fillcolor="palegreen", label="core.extensions\n34 modules", style="filled"];
   "core.llm" [fillcolor="palegreen", label="core.llm\n2 modules", style="filled"];
   "extension.agent_state" [fillcolor="lightyellow", label="extension: agent_state\n2 modules", style="filled"];
   "extension.builtin_tools" [fillcolor="lightyellow", label="extension: builtin_tools\n13 modules", style="filled"];
@@ -45,7 +45,7 @@ digraph fen_subsystems {
   "extension.tui" [fillcolor="lightyellow", label="extension: tui\n20 modules", style="filled"];
   "extension.web" [fillcolor="lightyellow", label="extension: web\n6 modules", style="filled"];
   "other" [fillcolor="white", label="other\n28 modules", style="filled"];
-  "testing" [fillcolor="white", label="testing\n12 modules", style="filled"];
+  "testing" [fillcolor="white", label="testing\n13 modules", style="filled"];
   "util" [fillcolor="white", label="util\n49 modules", style="filled"];
   "util.http" [fillcolor="white", label="util.http\n4 modules", style="filled"];
   "cli" -> "core";
@@ -93,7 +93,6 @@ digraph fen_subsystems {
   "extension.handoff" -> "extension.steering";
   "extension.handoff" -> "util";
   "extension.json" -> "core";
-  "extension.json" -> "core.extensions";
   "extension.json" -> "util";
   "extension.mem" -> "util";
   "extension.plan" -> "core";
@@ -141,7 +140,6 @@ digraph fen_subsystems {
   "extension.skills" -> "util";
   "extension.status" -> "cli";
   "extension.status" -> "core";
-  "extension.status" -> "core.extensions";
   "extension.status" -> "util";
   "extension.stdio" -> "core";
   "extension.stdio" -> "util";

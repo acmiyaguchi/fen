@@ -4,7 +4,7 @@
 ;; module deleted from source.
 
 (local h (require :fen.testing))
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local ext-state (require :fen.core.extensions.state))
 
 (local PROBE-MODULES [:probe.distprobe :probe.distprobe.gone])

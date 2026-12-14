@@ -2,12 +2,12 @@
 ;; background run's outcome reaches the model at the top of the next turn, framed
 ;; as subagent output, so the very first provider call already carries it.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local tool-registry (require :fen.core.extensions.register.tool))
 (local register-registry (require :fen.core.extensions.register))
 (local events (require :fen.core.extensions.events))
 (local agent-mod (require :fen.core.agent))
-(local turn-submit (require :fen.core.turn_submit))
+(local turn-submit (require :fen.core.turn.submit))
 (local types (require :fen.core.types))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
 (local wire (require :fen.util.wire))

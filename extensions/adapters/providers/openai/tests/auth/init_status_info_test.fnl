@@ -7,7 +7,7 @@
 ;; duration of each test. Restore on teardown.
 
 (local auth-reg (require :fen.core.extensions.register.auth_backend))
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 
 (fn load-codex-backend []
   (ext-api.reset!)

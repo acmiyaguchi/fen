@@ -42,7 +42,7 @@
 // and follow-up lines are appended while the agent is busy and drained
 // one-at-a-time; a line may be "" (`>` alone strips to "").
 //
-// The lifecycle status mirrors packages/core/src/fen/core/turn_lifecycle.fnl: it
+// The lifecycle status mirrors packages/core/src/fen/core/turn/lifecycle.fnl: it
 // reads the step's own Outcome ("609"); before, it inferred status from the
 // last message.
 //

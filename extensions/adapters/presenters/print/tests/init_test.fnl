@@ -4,7 +4,7 @@
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
                         old-lifecycle (. package.loaded
-                                         "fen.core.turn_lifecycle")
+                                         "fen.core.turn.lifecycle")
                         old-print _G.print
                         lines []
                         emitted []]
@@ -17,7 +17,7 @@
                                                  {:role :assistant
                                                   :stop-reason :stop})
                                    "ok")})
-                    (tset package.loaded "fen.core.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn.lifecycle"
                           {:emit-complete! (fn [state ok? result]
                                              (table.insert emitted
                                                            {:state state
@@ -32,7 +32,7 @@
                       (set _G.print old-print)
                       (tset package.loaded "fen.extensions.print" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.core.turn_lifecycle"
+                      (tset package.loaded "fen.core.turn.lifecycle"
                             old-lifecycle)
                       (when (not ok?) (error result))
                       (assert.are.equal 0 result))
@@ -44,7 +44,7 @@
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
                         old-lifecycle (. package.loaded
-                                         "fen.core.turn_lifecycle")
+                                         "fen.core.turn.lifecycle")
                         old-print _G.print
                         lines []
                         emitted []
@@ -57,7 +57,7 @@
                     (tset package.loaded "fen.extensions.print" nil)
                     (tset package.loaded "fen.core.agent"
                           {:step (fn [_ _] "[error] HTTP 400")})
-                    (tset package.loaded "fen.core.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn.lifecycle"
                           {:emit-complete! (fn [_state ok? result]
                                              (table.insert emitted
                                                            {:ok? ok?
@@ -71,7 +71,7 @@
                       (set _G.print old-print)
                       (tset package.loaded "fen.extensions.print" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.core.turn_lifecycle"
+                      (tset package.loaded "fen.core.turn.lifecycle"
                             old-lifecycle)
                       (when (not ok?) (error result))
                       (assert.are.equal 1 result))
@@ -81,7 +81,7 @@
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
                         old-lifecycle (. package.loaded
-                                         "fen.core.turn_lifecycle")
+                                         "fen.core.turn.lifecycle")
                         old-print _G.print
                         lines []
                         ;; A final :tool-use means safety-cap exhaustion.
@@ -93,7 +93,7 @@
                     (tset package.loaded "fen.core.agent"
                           {:step (fn [_ _]
                                    "[error] tool-call loop exceeded safety cap")})
-                    (tset package.loaded "fen.core.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn.lifecycle"
                           {:emit-complete! (fn [_ _ _] nil)})
                     (set _G.print (fn [line] (table.insert lines line)))
                     (let [(ok? result) (xpcall #(let [print-presenter (require :fen.extensions.print)]
@@ -104,7 +104,7 @@
                       (set _G.print old-print)
                       (tset package.loaded "fen.extensions.print" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.core.turn_lifecycle"
+                      (tset package.loaded "fen.core.turn.lifecycle"
                             old-lifecycle)
                       (when (not ok?) (error result))
                       (assert.are.equal 1 result))
@@ -113,13 +113,13 @@
                 (fn []
                   (let [old-agent (. package.loaded "fen.core.agent")
                         old-lifecycle (. package.loaded
-                                         "fen.core.turn_lifecycle")
+                                         "fen.core.turn.lifecycle")
                         old-print _G.print
                         lines []]
                     (tset package.loaded "fen.extensions.print" nil)
                     (tset package.loaded "fen.core.agent"
                           {:step (fn [_ _] (error "boom"))})
-                    (tset package.loaded "fen.core.turn_lifecycle"
+                    (tset package.loaded "fen.core.turn.lifecycle"
                           {:emit-complete! (fn [_ _ _] nil)})
                     (set _G.print (fn [line] (table.insert lines line)))
                     (let [(ok? _err) (xpcall #(let [print-presenter (require :fen.extensions.print)]
@@ -130,7 +130,7 @@
                       (set _G.print old-print)
                       (tset package.loaded "fen.extensions.print" nil)
                       (tset package.loaded "fen.core.agent" old-agent)
-                      (tset package.loaded "fen.core.turn_lifecycle"
+                      (tset package.loaded "fen.core.turn.lifecycle"
                             old-lifecycle)
                       (assert.is_false ok?))
                     (assert.are.same [] lines))))))

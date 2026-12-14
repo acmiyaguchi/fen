@@ -3,7 +3,7 @@
 ;; if a turn started while the picker was open, the command refuses to apply rather
 ;; than swapping state under the running turn.
 
-(local test-api (require :fen.core.extensions.test_api))
+(local test-api (require :fen.testing.api))
 (local command-registry (require :fen.core.extensions.register.command))
 (local extension-state (require :fen.core.extensions.state))
 (local steering (require :fen.extensions.steering.service))

@@ -1,7 +1,7 @@
 (local events (require :fen.core.extensions.events))
 (local command-reg (require :fen.core.extensions.register.command))
 (local tool-reg (require :fen.core.extensions.register.tool))
-(local ext-api (require :fen.core.extensions.test_api))
+(local ext-api (require :fen.testing.api))
 (local core-tools (require :fen.core.tools))
 (local json (require :fen.util.json))
 
