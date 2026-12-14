@@ -7,6 +7,8 @@
 ;;   layer/deps    cross-rock require not covered by rockspec dependencies
 ;;   reload/list   extension module missing from, or phantom in, reload-modules
 ;;   reload/state  module-level var/table mutated at call time in a reloadable module
+;;   require/resolve  require/mock of a fen.* module that nothing provides
+;;   rockspec/installs install list out of step with a rock's sources
 ;;   lint/waiver   a waiver without a reason
 ;;   lint/parse    a reloadable file that does not parse (reload/state cannot run)
 ;;   lint/manifest an extension manifest that does not evaluate
@@ -28,7 +30,11 @@
 
 (local BUNDLED-PREFIX "bundled:")
 
-(local RULES (icollect [_ name (ipairs [:layer :reload_list :reload_state])]
+(local RULES (icollect [_ name (ipairs [:layer
+                                        :reload_list
+                                        :reload_state
+                                        :require_resolve
+                                        :rockspec_installs])]
                (require (.. :lint.rules. name))))
 
 (fn read-file [path]
@@ -52,11 +58,23 @@
   (let [path (. (command-lines (.. "ls " dir "/*.rockspec 2>/dev/null")) 1)
         text (and path (read-file path))]
     (when text
-      (let [block (or (string.match text "\ndependencies%s*=%s*(%b{})") "")]
+      (let [block (or (string.match text "\ndependencies%s*=%s*(%b{})") "")
+            entries {}]
+        (var n 0)
+        (var in-lua? false)
+        ;; Only build.install.lua entries are modules; install.bin is not.
+        (each [line (string.gmatch (.. text "\n") "([^\n]*)\n")]
+          (set n (+ n 1))
+          (if (string.find line "^%s*lua%s*=%s*{") (set in-lua? true)
+              (string.find line "^%s*}") (set in-lua? false)
+              in-lua? (let [(m p) (string.match line
+                                                "^%s*%[\"([%w%._%-]+)\"%]%s*=%s*\"([^\"]+)\"")]
+                        (when m (tset entries m {:path p :line n})))))
         {:name (string.match text "package%s*=%s*\"([^\"]+)\"")
+         :rockspec path
          :deps (icollect [dep (string.gmatch block "\"([%w_%-]+)")] dep)
-         :installs (collect [m (string.gmatch text "%[\"([%w%._%-]+)\"%]%s*=")]
-                     (values m true))}))))
+         : entries
+         :installs (collect [m (pairs entries)] (values m true))}))))
 
 (fn rock-dir [modinfo]
   (if (= modinfo.scope :package) (.. "packages/" modinfo.pkg) modinfo.pkg))
@@ -68,6 +86,93 @@
     (if (and ok? (= :table (type v))) (values v nil)
         (values {}
                 (if ok? "manifest does not evaluate to a table" (tostring v))))))
+
+(local INSTALL-EXCEPTIONS
+       {;; Source-only test helpers and benchmarks, never published.
+        :fen.testing.pty true
+        :fen.testing.tui true
+        :fen.testing.tui_latency true
+        ;; Compiled with macros at build time, not shipped as a module.
+        :fen.testing.macros true
+        ;; Generated at build time from bundled SKILL.md files; no .fnl source.
+        :fen.extensions.skills.bundled_data true})
+
+(fn expected-lrbuild [path dir ext]
+  "The .lrbuild/ path the build writes for source `path` in rock `dir`."
+  (let [inner (string.match path "^packages/[^/]+/src/fen/(.+)%.fnl$")]
+    (if inner (.. ".lrbuild/" inner ".lua")
+        (let [rel (string.match (string.sub path (+ (length dir) 2))
+                                "^(.+)%.fnl$")
+              snake (?. ext :manifest :name)]
+          (when (and rel snake)
+            (.. ".lrbuild/extensions/" snake "/" rel ".lua"))))))
+
+(fn rock-installs [rocks files extensions]
+  "[{:rockspec :entries :sources :exceptions}] for every rock with a rockspec."
+  (let [by-dir {}]
+    (each [dir r (pairs rocks)]
+      (when (and r r.rockspec)
+        (tset by-dir dir
+              {:rockspec r.rockspec
+               :entries r.entries
+               :sources {}
+               :exceptions INSTALL-EXCEPTIONS})))
+
+    (fn add! [dir module path]
+      (let [rock (. by-dir dir)
+            expected (and rock (expected-lrbuild path dir (. extensions dir)))]
+        (when (and rock module expected)
+          (tset rock.sources module {:src path : expected}))))
+
+    (each [_ f (ipairs files)]
+      (add! f.dir f.module f.path))
+    (each [dir e (pairs extensions)]
+      (let [mi (scanner.module-from-path e.manifest-path)]
+        (when (and mi (read-file e.manifest-path))
+          (add! dir mi.module e.manifest-path))))
+    (let [xs (icollect [_ r (pairs by-dir)] r)]
+      (table.sort xs #(< $1.rockspec $2.rockspec))
+      xs)))
+
+(fn known-modules [tree extensions rocks]
+  "Every module a source file maps to, every extension manifest, and every
+   module a rockspec installs (covers build-generated modules)."
+  (let [known {}]
+    (each [_ f (ipairs tree.files)]
+      (when f.module-info (tset known f.module-info.module true)))
+    (each [_ e (pairs extensions)]
+      (let [mi (scanner.module-from-path e.manifest-path)]
+        (when mi (tset known mi.module true))))
+    (each [_ r (pairs rocks)]
+      (when r
+        (each [m (pairs (or r.installs {}))]
+          (tset known m true))))
+    known))
+
+(local MOCK-PATTERN "package%.loaded%s*%[?%s*[:\"']?(fen%.[%w%._%-]*[%w_])")
+
+(fn module-refs []
+  "Literal fen.* module references in every tracked Fennel file except lint
+   and test fixtures (fixture trees name modules of their own fake layouts)."
+  (let [refs []]
+    (each [_ path (ipairs (command-lines "git ls-files '*.fnl'"))]
+      (when (not (string.find path "/fixtures/" 1 true))
+        (let [text (or (read-file path) "")]
+          (each [_ d (ipairs (scanner.scan-dependencies text))]
+            (when (string.find d.module "^fen%.")
+              (table.insert refs
+                            {: path :line d.line :module d.module :kind d.kind})))
+          (var n 0)
+          (each [line (string.gmatch (.. text "\n") "([^\n]*)\n")]
+            (set n (+ n 1))
+            (when (not (string.find line "^%s*;"))
+              (each [m (string.gmatch line MOCK-PATTERN)]
+                (table.insert refs
+                              {: path
+                               :line n
+                               :module m
+                               :kind "package.loaded mock"})))))))
+    refs))
 
 (fn gather []
   (let [tree (scanner.scan-tree)
@@ -113,6 +218,7 @@
                                               (not (. r.installs mi.module))
                                               true))
                          :module (?. mi :module)
+                         : dir
                          :scope (?. mi :scope)
                          :ext-root (and mi (= mi.scope :extension) dir)
                          :dependencies f.dependencies}))))
@@ -130,6 +236,9 @@
     {: files
      : owners
      : deps
+     :rocks (rock-installs rocks files extensions)
+     :known (known-modules tree extensions rocks)
+     :refs (module-refs)
      :extensions (let [xs (icollect [_ e (pairs extensions)] e)]
                    (table.sort xs #(< $1.root $2.root))
                    xs)}))

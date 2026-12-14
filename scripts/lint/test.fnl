@@ -29,6 +29,12 @@
                              "reload/list a/manifest.fnl:1"
                              "reload/list a/util.fnl:1"
                              "reload/list b/manifest.fnl:1"]
+               :require_resolve ["require/resolve a.fnl:2"
+                                 "require/resolve a.fnl:5"
+                                 "require/resolve b_test.fnl:9"]
+               :rockspec_installs ["rockspec/installs fen-util.rockspec:1"
+                                   "rockspec/installs fen-util.rockspec:4"
+                                   "rockspec/installs fen-util.rockspec:5"]
                :reload_state [(.. "reload/state " RS ":8")
                               (.. "reload/state " RS ":11")
                               (.. "reload/state " RS ":12")
@@ -55,7 +61,11 @@
                      (string.gsub g "\n" "\n    ") "\n  want:\n    "
                      (string.gsub w "\n" "\n    ")))))))
 
-(each [_ rule (ipairs [:layer :reload_list :reload_state])]
+(each [_ rule (ipairs [:layer
+                       :reload_list
+                       :reload_state
+                       :require_resolve
+                       :rockspec_installs])]
   (let [check (. (require (.. :lint.rules. rule)) :check)
         want (doto (icollect [_ k (ipairs (. EXPECT rule))]
                      k)

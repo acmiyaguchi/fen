@@ -913,5 +913,6 @@
 (set M.read-file read-file)
 (set M.split-lines split-lines)
 (set M.scan-dependencies scan-dependencies)
+(set M.module-from-path module-from-path)
 
 M
