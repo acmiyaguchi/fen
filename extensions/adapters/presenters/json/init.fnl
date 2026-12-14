@@ -5,7 +5,7 @@
 (local turn-lifecycle (require :fen.turn_lifecycle))
 (local json (require :fen.util.json))
 (local text (require :fen.util.text))
-(local turn-result (require :fen.util.turn.result))
+(local turn-result (require :fen.core.turn_result))
 (local headless-progress (require :fen.util.turn.progress))
 
 (local M {})

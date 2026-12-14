@@ -71,7 +71,8 @@ Keep the architectural core small; `docs/architecture.md#design-principles` is t
 
 - Prefer the events bus and existing register kinds over new hooks, kinds, or queues.
 - Keep `main.fnl` to CLI entry code: args, provider resolution, registration bootstrap, subcommands.
-- Move helpers used by two or more extensions to `fen.util.*`; group fen-specific helpers under a sub-namespace (`fen.util.wire.*`, `fen.util.turn.*`, `fen.util.panel.*`) and keep top-level `fen.util.*` for generic libraries.
+- Put canonical shapes and contracts in `fen.core.*` (types, usage, turn results, task fencing), even when only extensions use them.
+- Put other helpers used by two or more extensions in `fen.util.*`: generic libraries at the top level, fen-specific helpers under a sub-namespace (`fen.util.wire.*`, `fen.util.panel.*`).
 - Build new streaming providers on the shared provider skeleton.
 - Keep doc data and provider transport policy out of `packages/core`.
 

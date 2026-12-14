@@ -1,6 +1,6 @@
 ;; Line-mode stdin/stdout presenter: no termbox2, no cursor addressing, no redraw loop.
 
-(local safe-json (. (require :fen.util.tokens) :safe-json))
+(local safe-json (. (require :fen.core.tokens) :safe-json))
 (local image (require :fen.util.image))
 
 (local M {})

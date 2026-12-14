@@ -1,6 +1,6 @@
-(local usage (require :fen.util.usage))
+(local usage (require :fen.core.usage))
 
-(describe "fen.util.usage"
+(describe "fen.core.usage"
           (fn []
             (it "exposes the canonical field list in display order"
                 (fn []

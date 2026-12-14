@@ -10,7 +10,7 @@
 (local state (require :fen.extensions.goal.state))
 (local text-util (require :fen.util.text))
 (local args-util (require :fen.util.args))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 (local types (require :fen.core.types))
 
 (local trim (. text-util :trim))

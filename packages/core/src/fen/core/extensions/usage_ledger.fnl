@@ -141,7 +141,7 @@
 ;; summary: Context size for status and hints: provider-reported when the latest usage is newer than the last history rewrite, otherwise the local estimate (#620).
 ;; tags: usage ledger context status
 (fn M.context-info [agent]
-  (let [tokens (require :fen.util.tokens)
+  (let [tokens (require :fen.core.tokens)
         last (and agent (latest-usage-message agent.messages))]
     (if (and last (M.stale? last.usage))
         {:tokens (tokens.estimated-context-tokens agent)

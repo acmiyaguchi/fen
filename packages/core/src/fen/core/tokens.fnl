@@ -8,7 +8,7 @@
 
 (local M {})
 
-;; @doc fen.util.tokens.approx-tokens
+;; @doc fen.core.tokens.approx-tokens
 ;; kind: function
 ;; signature: (approx-tokens s) -> number
 ;; summary: Estimate token count from text length for status displays when provider-reported usage is unavailable.
@@ -18,7 +18,7 @@
       0
       (math.ceil (/ (length (tostring s)) 4))))
 
-;; @doc fen.util.tokens.safe-json
+;; @doc fen.core.tokens.safe-json
 ;; kind: function
 ;; signature: (safe-json v) -> string
 ;; summary: JSON-encode a value for token estimation, falling back to tostring when encoding fails.
@@ -27,14 +27,14 @@
   (let [(ok? s) (pcall json.encode v)]
     (if ok? s (tostring v))))
 
-;; @doc fen.util.tokens.IMAGE-TOKENS
+;; @doc fen.core.tokens.IMAGE-TOKENS
 ;; kind: constant
 ;; signature: number
 ;; summary: Fixed per-image token estimate (roughly a 1000x1000 image on Anthropic); never derived from the base64 length.
 ;; tags: tokens images
 (set M.IMAGE-TOKENS 1600)
 
-;; @doc fen.util.tokens.content-tokens
+;; @doc fen.core.tokens.content-tokens
 ;; kind: function
 ;; signature: (content-tokens content) -> number
 ;; summary: Estimate tokens for canonical message content, including text, thinking blocks, tool-call names/arguments, and a fixed IMAGE-TOKENS per image block.
@@ -69,7 +69,7 @@
   ;; persisted for diagnostics but are not replayed to providers.
   (not (and (= msg.role :assistant) (= msg.stop-reason :error))))
 
-;; @doc fen.util.tokens.message-tokens
+;; @doc fen.core.tokens.message-tokens
 ;; kind: function
 ;; signature: (message-tokens msg) -> number
 ;; summary: Estimate tokens for one provider-context message including role and tool-result name metadata; persisted failed assistant turns count as zero because they are not replayed.
@@ -122,7 +122,7 @@
      :message-tokens []
      :total (+ system-tokens tools-tokens)}))
 
-;; @doc fen.util.tokens.rebuild-ledger
+;; @doc fen.core.tokens.rebuild-ledger
 ;; kind: function
 ;; signature: (rebuild-ledger system-prompt messages ?tools ?active-tool-names) -> TokenLedger
 ;; summary: Build a token ledger for the current system prompt, active tool schemas, and message table in one pass.
@@ -145,7 +145,7 @@
        (= ledger.messages-ref agent.messages)
        (= ledger.message-count (length (or agent.messages [])))))
 
-;; @doc fen.util.tokens.rebuild-agent-ledger!
+;; @doc fen.core.tokens.rebuild-agent-ledger!
 ;; kind: function
 ;; signature: (rebuild-agent-ledger! agent) -> TokenLedger
 ;; summary: Recompute and attach the context-token ledger for an agent.
@@ -158,7 +158,7 @@
       (tset agent :context-token-ledger ledger))
     ledger))
 
-;; @doc fen.util.tokens.note-message-appended!
+;; @doc fen.core.tokens.note-message-appended!
 ;; kind: function
 ;; signature: (note-message-appended! agent message index) -> TokenLedger|nil
 ;; summary: Increment an agent's token ledger after append-message! grows agent.messages, falling back to lazy rebuild when the ledger is stale.
@@ -188,7 +188,7 @@
             (tset agent :context-token-ledger nil)
             nil)))))
 
-;; @doc fen.util.tokens.estimated-context-tokens
+;; @doc fen.core.tokens.estimated-context-tokens
 ;; kind: function
 ;; signature: (estimated-context-tokens agent) -> number
 ;; summary: Return an agent's approximate context tokens, using an incremental ledger when current and rebuilding once after direct message edits.
@@ -221,7 +221,7 @@
     (set i (- i 1)))
   found)
 
-;; @doc fen.util.tokens.context-token-info
+;; @doc fen.core.tokens.context-token-info
 ;; kind: function
 ;; signature: (context-token-info agent) -> {:tokens number :source keyword :estimated? boolean}
 ;; summary: Prefer exact provider-reported context at the latest assistant boundary, otherwise return baseline plus subsequent messages or complete fallback estimate.
@@ -251,7 +251,7 @@
              :source :estimated
              :estimated? true}))))
 
-;; @doc fen.util.tokens.usage-totals
+;; @doc fen.core.tokens.usage-totals
 ;; kind: function
 ;; signature: (usage-totals messages) -> Usage
 ;; summary: Sum provider usage counters across assistant messages for status and session diagnostics.
@@ -270,7 +270,7 @@
                     (+ (or msg.usage.input 0) (or msg.usage.output 0)))))))
     u))
 
-;; @doc fen.util.tokens.fmt-tokens
+;; @doc fen.core.tokens.fmt-tokens
 ;; kind: function
 ;; signature: (fmt-tokens n) -> string
 ;; summary: Format a token count compactly with raw, k, or M suffixes for status output.
@@ -282,7 +282,7 @@
         (< n 1000000) (string.format "%dk" (math.floor (/ n 1000)))
         (string.format "%.1fM" (/ n 1000000)))))
 
-;; @doc fen.util.tokens.format-token-summary
+;; @doc fen.core.tokens.format-token-summary
 ;; kind: function
 ;; signature: (format-token-summary usage context ?estimated?) -> string
 ;; summary: Build the one-line input/output/cache/context token summary shown by status UIs.

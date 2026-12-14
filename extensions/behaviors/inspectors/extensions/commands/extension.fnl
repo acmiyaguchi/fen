@@ -7,7 +7,7 @@
 ;; /reload-extension keeps its existing transcript-emit behavior since
 ;; it's an action with audit-trail value.
 
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 (local args-util (require :fen.util.args))
 (local panel (require :fen.util.panel))
 (local types (require :fen.core.types))

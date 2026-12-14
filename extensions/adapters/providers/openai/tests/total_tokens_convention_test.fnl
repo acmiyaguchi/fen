@@ -4,7 +4,7 @@
 
 (local oc (require :fen.extensions.provider_openai.openai_completions))
 (local am (require :fen.extensions.provider_anthropic.anthropic_messages))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 
 (fn openai-resp [usage]
   {:choices [{:message {:role :assistant :content "ok"} :finish_reason :stop}]

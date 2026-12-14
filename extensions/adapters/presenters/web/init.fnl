@@ -3,7 +3,7 @@
 (local state (require :fen.extensions.web.state))
 (local server (require :fen.extensions.web.server))
 (local ingest (require :fen.extensions.web.ingest))
-(local fmt-tokens (. (require :fen.util.tokens) :fmt-tokens))
+(local fmt-tokens (. (require :fen.core.tokens) :fmt-tokens))
 
 (local M {})
 

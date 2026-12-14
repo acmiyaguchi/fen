@@ -5,7 +5,7 @@
 (local panel-toggle (require :fen.util.panel.toggle))
 (local panel-state (require :fen.extensions.prompt.state.prompt))
 (local system-prompt (require :fen.core.prompt))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 
 (local M {})
 

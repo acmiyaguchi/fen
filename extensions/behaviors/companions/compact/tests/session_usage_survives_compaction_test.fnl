@@ -6,7 +6,7 @@
 (local events (require :fen.core.extensions.events))
 (local command-registry (require :fen.core.extensions.register.command))
 (local types (require :fen.core.types))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 (local ledger (require :fen.core.extensions.usage_ledger))
 
 (local original-agent-mod (. package.loaded :fen.core.agent))

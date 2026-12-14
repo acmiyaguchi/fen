@@ -1,6 +1,6 @@
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 
-(describe "fen.util.tokens"
+(describe "fen.core.tokens"
           (fn []
             (it "estimates message and context tokens"
                 (fn []

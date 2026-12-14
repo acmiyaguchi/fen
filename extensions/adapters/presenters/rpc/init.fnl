@@ -13,7 +13,7 @@
 (local turn-submit (require :fen.turn_submit))
 (local clock (require :fen.util.clock))
 (local text (require :fen.util.text))
-(local turn-result (require :fen.util.turn.result))
+(local turn-result (require :fen.core.turn_result))
 (local wire (require :fen.util.wire))
 (local wire-session (require :fen.util.wire.session))
 

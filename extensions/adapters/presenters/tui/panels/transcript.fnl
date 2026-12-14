@@ -4,7 +4,7 @@
 (local state (require :fen.extensions.tui.state))
 (local json (require :fen.util.json))
 (local image (require :fen.util.image))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 (local md (require :fen.extensions.tui.markdown))
 (local tb (require :termbox2))
 

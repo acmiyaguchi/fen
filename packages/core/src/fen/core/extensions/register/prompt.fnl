@@ -2,7 +2,7 @@
 
 (local state (require :fen.core.extensions.state))
 (local contrib (require :fen.core.extensions.contrib))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 
 (local M {})
 

@@ -2,7 +2,7 @@
 ;; token usage, and session info.
 
 (local usage-ledger (require :fen.core.extensions.usage_ledger))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 (local util (require :fen.extensions.status.util))
 (local panel (require :fen.util.panel))
 (local panel-toggle (require :fen.util.panel.toggle))

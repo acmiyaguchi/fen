@@ -1,6 +1,6 @@
 // Proof model: usage accounting as a fold over one ledger (#617-#621).
 //
-//   packages/util/src/fen/util/{tokens,turn/result}.fnl
+//   packages/core/src/fen/core/{tokens,turn_result}.fnl
 //                                       usage-totals / sum-usage over
 //                                       agent.messages; context-token-info
 //   extensions/behaviors/companions/compact/init.fnl

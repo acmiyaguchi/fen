@@ -155,7 +155,7 @@ The counterexample witnesses became `reach...Test` traces on the fixed design.
 - Reopened `/btw` isolated from reaped turn (#663): `side_chat.fnl` removes parked entries from `live` into `reap`, captures `ws` in event callbacks and drops events for closed tabs, and reflects `reap` in `busy?`.
 
 Side turn cancel is fenced like the main holder (`spec/core/tasks/proofs/fence`).
-The live entry is the turn's fence (`fen.util.cancel_fence`): `turn_submit`'s `spawn-plain!` acquires a fresh id per turn and the turn polls `cancel-requested? entry hid`; `request-cancel!`, `cancel!`, the reload takeover, and `reset!` cancel the id holding at that moment, and `finish-turn!` releases it.
+The live entry is the turn's fence (`fen.core.tasks.fence`): `turn_submit`'s `spawn-plain!` acquires a fresh id per turn and the turn polls `cancel-requested? entry hid`; `request-cancel!`, `cancel!`, the reload takeover, and `reset!` cancel the id holding at that moment, and `finish-turn!` releases it.
 The workspace-level `ws.side.cancel-requested?` flag is gone; `side-chat.cancel-requested? ws` reads the live entry.
 The side-ownership model's entry `cancel` bit is that fence's armed bit for the entry's generation.
 Regression test: `side_chat_test.fnl` ("a late cancel for side turn 1 never cancels side turn 2").

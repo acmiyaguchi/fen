@@ -2,7 +2,7 @@
 
 (local M {})
 
-;; @doc fen.util.usage.USAGE-FIELDS
+;; @doc fen.core.usage.USAGE-FIELDS
 ;; kind: constant
 ;; signature: USAGE-FIELDS -> [keyword]
 ;; summary: Canonical token fields in display order; `total-tokens` conventionally excludes cache tokens (input+output), matching provider adapters.
@@ -73,7 +73,7 @@
       (when total (set out.total-tokens total))
       (when (next out) out))))
 
-;; @doc fen.util.usage.explicit-total?
+;; @doc fen.core.usage.explicit-total?
 ;; kind: function
 ;; signature: (explicit-total? usage) -> boolean
 ;; summary: True when a usage table carries an explicit provider-reported total (not one derived from input+output).
@@ -95,7 +95,7 @@
         (tset prov :total-tokens :estimated)))
     prov))
 
-;; @doc fen.util.usage.add-usage!
+;; @doc fen.core.usage.add-usage!
 ;; kind: function
 ;; signature: (add-usage! totals usage) -> nil
 ;; summary: Accumulate the numeric canonical fields of a provider usage report into a mutable totals table; does not derive total-tokens.
@@ -107,7 +107,7 @@
         (when v
           (tset totals k (+ (or (. totals k) 0) v)))))))
 
-;; @doc fen.util.usage.ensure-total!
+;; @doc fen.core.usage.ensure-total!
 ;; kind: function
 ;; signature: (ensure-total! totals) -> totals
 ;; summary: Derive total-tokens in place from input+output when absent; returns the totals table.
@@ -118,7 +118,7 @@
     (set totals.total-tokens (+ (or totals.input 0) (or totals.output 0))))
   totals)
 
-;; @doc fen.util.usage.usage-total
+;; @doc fen.core.usage.usage-total
 ;; kind: function
 ;; signature: (usage-total usage) -> number|nil
 ;; summary: Total tokens for a usage table, preferring a reported total-tokens and otherwise deriving input+output; nil when unusable.
@@ -129,7 +129,7 @@
         (and (or (num usage.input) (num usage.output))
              (+ (or (num usage.input) 0) (or (num usage.output) 0))))))
 
-;; @doc fen.util.usage.copy-usage-acc
+;; @doc fen.core.usage.copy-usage-acc
 ;; kind: function
 ;; signature: (copy-usage-acc acc) -> acc|nil
 ;; summary: Shallow-copy a run usage accumulator (totals/provenance plus scalar turns/source), or nil.

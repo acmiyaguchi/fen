@@ -77,7 +77,7 @@
                     (assert.are.equal 0 (length events)))))
             (it "plain state: a cancel captured for turn 1 never cancels turn 2"
                 (fn []
-                  (let [fence (require :fen.util.cancel_fence)
+                  (let [fence (require :fen.core.tasks.fence)
                         st (make-state)
                         checks []
                         step (fn [_agent _text cancelled?]

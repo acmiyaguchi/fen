@@ -1,8 +1,8 @@
 ;; spec/core/tasks/proofs/fence: a cancel arms only the holder it names.
 
-(local fence (require :fen.util.cancel_fence))
+(local fence (require :fen.core.tasks.fence))
 
-(describe "fen.util.cancel_fence"
+(describe "fen.core.tasks.fence"
           (fn []
             (it "a cancel captured for run 1 that lands during run 2 does nothing"
                 (fn []

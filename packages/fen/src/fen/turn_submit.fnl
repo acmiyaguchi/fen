@@ -2,7 +2,7 @@
 
 (local coroutines (require :fen.util.coroutines))
 (local tasks (require :fen.core.tasks))
-(local fence (require :fen.util.cancel_fence))
+(local fence (require :fen.core.tasks.fence))
 (local M {})
 
 (fn maybe-emit-user! [emit text opts]

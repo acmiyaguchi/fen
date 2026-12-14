@@ -19,7 +19,7 @@
 (local log-sink (require :fen.util.log.sink))
 (local path (require :fen.util.path))
 (local clock (require :fen.util.clock))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 (local first-arg (. (require :fen.util.args) :first-arg))
 
 (fn version-info []

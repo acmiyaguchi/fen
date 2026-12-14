@@ -9,7 +9,7 @@
 
 (local M {})
 
-;; @doc fen.util.cancel_fence.acquire!
+;; @doc fen.core.tasks.fence.acquire!
 ;; kind: function
 ;; signature: (acquire! t) -> hid
 ;; summary: Start a new holder on T with a fresh id, not cancelled.
@@ -21,7 +21,7 @@
     (set t.fence-cancel? false)
     hid))
 
-;; @doc fen.util.cancel_fence.release!
+;; @doc fen.core.tasks.fence.release!
 ;; kind: function
 ;; signature: (release! t ?hid) -> nil
 ;; summary: Holder HID (default: the current one) is done; later cancels for it do nothing.
@@ -31,7 +31,7 @@
     (set t.fence-held? false)
     (set t.fence-cancel? false)))
 
-;; @doc fen.util.cancel_fence.current
+;; @doc fen.core.tasks.fence.current
 ;; kind: function
 ;; signature: (current t) -> hid|nil
 ;; summary: The id of T's running holder, for a cancel control to capture.
@@ -39,7 +39,7 @@
 (fn M.current [t]
   (when (= true t.fence-held?) t.fence-hid))
 
-;; @doc fen.util.cancel_fence.cancel!
+;; @doc fen.core.tasks.fence.cancel!
 ;; kind: function
 ;; signature: (cancel! t hid) -> ok?
 ;; summary: Arm cancellation of holder HID; does nothing unless HID still holds T.
@@ -51,7 +51,7 @@
         true)
       false))
 
-;; @doc fen.util.cancel_fence.cancel-current!
+;; @doc fen.core.tasks.fence.cancel-current!
 ;; kind: function
 ;; signature: (cancel-current! t) -> ok?
 ;; summary: A cancel control: capture T's current holder and cancel! it.
@@ -59,7 +59,7 @@
 (fn M.cancel-current! [t]
   (M.cancel! t (M.current t)))
 
-;; @doc fen.util.cancel_fence.cancel-requested?
+;; @doc fen.core.tasks.fence.cancel-requested?
 ;; kind: function
 ;; signature: (cancel-requested? t hid) -> bool
 ;; summary: Whether cancel! armed holder HID and it still holds T.

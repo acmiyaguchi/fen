@@ -3,7 +3,7 @@
 
 (local state (require :fen.extensions.tui.state))
 (local redraw (require :fen.extensions.tui.redraw))
-(local usage-util (require :fen.util.usage))
+(local usage-util (require :fen.core.usage))
 
 (local M {})
 

@@ -9,8 +9,10 @@ is indexed by the [generated sitemap](sitemap.html).
 
 ```
 packages/util/src/fen/util/                 JSON, HTTP, SSE, path, process, checksum helpers
-packages/util/src/fen/util/{wire,turn,panel}/ Shared fen-specific helpers: wire protocol, turn results/progress, panel chrome
+packages/util/src/fen/util/{wire,turn,panel}/ Shared fen-specific helpers: wire protocol, headless progress, panel chrome
 packages/core/src/fen/core/types.fnl        Canonical Message/Tool/StopReason shapes
+packages/core/src/fen/core/{usage,tokens,turn_result}.fnl Canonical token usage, token estimates, completed-turn summaries
+packages/core/src/fen/core/tasks/fence.fnl  Holder-id cancel fence for turns outside the task system
 packages/core/src/fen/core/llm/             Provider registry, model config, stream accumulator
 packages/core/src/fen/core/agent.fnl        Agent loop over canonical messages
 packages/core/src/fen/core/tools.fnl        AgentTool executor/helpers
@@ -229,9 +231,11 @@ signatures, so they don't drift with the code the way restated facts do.
   loader/registry/events belong in `packages/core`.
   Doc data, provider transport policy, and presenter logic live with their
   consumers.
-- **Promote on second use.** A helper needed by two extensions moves to
-  `fen.util.*` or a shared extension module rather than being copied;
-  copy-paste is how the extension tree sprawls.
+- **Promote on second use.** A helper needed by two extensions is shared
+  rather than copied; copy-paste is how the extension tree sprawls.
+  Canonical shapes and contracts (usage, turn results, task fencing) go to
+  `fen.core.*` as part of the kernel's canonical types; other helpers go to
+  `fen.util.*`, with fen-specific ones under a sub-namespace.
 - **One spelling per command/API.** If `/prompt rendered` is the contract, don't
   also carry `/prompt full`, `--full`, or a `/prompt-fragments` alias.
 - **Structured introspection.** Public metadata is named fields on records (a

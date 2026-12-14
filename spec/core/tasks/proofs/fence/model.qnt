@@ -10,7 +10,7 @@
 // Two owners stand for any number: the claim is per owner and the owners
 // share nothing but the address format.
 //
-//   acquire      fen.util.cancel_fence `acquire!` (fresh id, unarmed)
+//   acquire      fen.core.tasks.fence `acquire!` (fresh id, unarmed)
 //   bodyStart    the body begins running (where the old flags were reset)
 //   release      `release!` at body exit
 //   cancel(o,h)  `cancel! t h` with h captured earlier (any id up to the

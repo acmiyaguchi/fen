@@ -3,8 +3,8 @@
 ;; pins a provider closure in persistent state.
 
 (local text (require :fen.util.text))
-(local fence (require :fen.util.cancel_fence))
-(local usage-util (require :fen.util.usage))
+(local fence (require :fen.core.tasks.fence))
+(local usage-util (require :fen.core.usage))
 (local tool-policy (require :fen.core.tool_policy))
 (local workspaces (require :fen.extensions.tui.workspaces))
 
@@ -86,7 +86,7 @@
 
 (fn cancel-entry! [entry]
   "Cancel ENTRY's running turn. The entry is the turn's fence
-   (fen.util.cancel_fence, acquired by turn_submit): the cancel names the
+   (fen.core.tasks.fence, acquired by turn_submit): the cancel names the
    turn running now, so it can never reach a later turn on this entry. A
    turn spawned before the fence existed (a pre-/reload instance) still
    polls the legacy flag."

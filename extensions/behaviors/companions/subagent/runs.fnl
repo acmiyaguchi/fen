@@ -5,7 +5,7 @@
 ;; always see the live table.
 
 (local text (require :fen.util.text))
-(local usage-util (require :fen.util.usage))
+(local usage-util (require :fen.core.usage))
 
 (local M {})
 (local MAX-RUNS 20)

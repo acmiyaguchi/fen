@@ -6,7 +6,7 @@
 
 (local json (require :fen.util.json))
 (local args-util (require :fen.util.args))
-(local tokens (require :fen.util.tokens))
+(local tokens (require :fen.core.tokens))
 (local bitap (require :fen.util.search.bitap))
 (local types (require :fen.core.types))
 (local panel-state (require :fen.extensions.docs.state))

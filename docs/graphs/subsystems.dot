@@ -3,7 +3,7 @@ digraph fen_subsystems {
   node [shape=box, fontname="monospace"];
   edge [fontname="monospace"];
   "cli" [fillcolor="lightblue", label="CLI\n2 modules", style="filled"];
-  "core" [fillcolor="palegreen", label="core\n15 modules", style="filled"];
+  "core" [fillcolor="palegreen", label="core\n19 modules", style="filled"];
   "core.extensions" [fillcolor="palegreen", label="core.extensions\n36 modules", style="filled"];
   "core.llm" [fillcolor="palegreen", label="core.llm\n2 modules", style="filled"];
   "extension.agent_state" [fillcolor="lightyellow", label="extension: agent_state\n2 modules", style="filled"];
@@ -47,7 +47,7 @@ digraph fen_subsystems {
   "extension.web" [fillcolor="lightyellow", label="extension: web\n6 modules", style="filled"];
   "other" [fillcolor="white", label="other\n30 modules", style="filled"];
   "testing" [fillcolor="white", label="testing\n12 modules", style="filled"];
-  "util" [fillcolor="white", label="util\n56 modules", style="filled"];
+  "util" [fillcolor="white", label="util\n52 modules", style="filled"];
   "util.http" [fillcolor="white", label="util.http\n3 modules", style="filled"];
   "cli" -> "core";
   "cli" -> "core.extensions";
@@ -87,6 +87,7 @@ digraph fen_subsystems {
   "extension.extensions_inspector" -> "util";
   "extension.goal" -> "core";
   "extension.goal" -> "util";
+  "extension.goal_headless" -> "core";
   "extension.goal_headless" -> "extension.goal";
   "extension.goal_headless" -> "util";
   "extension.handoff" -> "core";
@@ -143,8 +144,10 @@ digraph fen_subsystems {
   "extension.skills" -> "core";
   "extension.skills" -> "util";
   "extension.status" -> "cli";
+  "extension.status" -> "core";
   "extension.status" -> "core.extensions";
   "extension.status" -> "util";
+  "extension.stdio" -> "core";
   "extension.stdio" -> "util";
   "extension.steering" -> "core";
   "extension.subagent" -> "core";
@@ -162,6 +165,7 @@ digraph fen_subsystems {
   "extension.tui" -> "extension.subagent";
   "extension.tui" -> "other";
   "extension.tui" -> "util";
+  "extension.web" -> "core";
   "extension.web" -> "util";
   "other" -> "cli";
   "other" -> "core";
