@@ -13,7 +13,11 @@
 #include <lua.h>
 #include <lualib.h>
 #include <poll.h>
+#if defined(__APPLE__)
+#include <util.h> /* forkpty on macOS and the BSDs */
+#else
 #include <pty.h>
+#endif
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
