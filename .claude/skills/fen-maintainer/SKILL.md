@@ -21,7 +21,6 @@ This skill adds where to look next and the checks people forget.
 | Providers and model config | `docs/providers.md` |
 | TUI behavior or layout | `docs/tui.md`, then the `ux-testing` skill for tests |
 | Nix artifacts and releases | `docs/distribution.md` |
-| Review rules by path | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` |
 
 ## Validation ladder
 

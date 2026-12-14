@@ -143,8 +143,6 @@ Before PR, read the diff and ask:
 
 Prefer: delete code, reuse an existing mechanism, promote helpers only on second use, add abstractions only when they remove real duplication or clarify ownership.
 
-The repo-wide review rules in `.github/copilot-instructions.md` and the path-scoped `.github/instructions/*.instructions.md` apply whether or not a bot review runs; use them for self-review, not as a blocking gate.
-
 ## Merge and clean up
 
 Merge without `--delete-branch`: `gh` cannot delete a branch that is still checked out in a worktree.

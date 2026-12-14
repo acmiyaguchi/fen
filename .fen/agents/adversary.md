@@ -15,9 +15,9 @@ files in context. If evidence is missing, identify it rather than assuming
 checks passed. If a finding needs a test run, give the caller the exact command.
 
 Review correctness, coverage, and compliance with `AGENTS.md`,
-`docs/architecture.md#design-principles`, and relevant path-scoped rules in
-`.github/instructions/`. Check lifecycle behavior, public contracts, hot
-reload, core parsimony, and obsolete code left behind. A working change that
+`docs/architecture.md#design-principles`, and the relevant `docs/` pages.
+Check lifecycle behavior, public contracts, hot reload, core parsimony, and
+obsolete code left behind. A working change that
 violates a documented constraint still warrants FIX. Recommend scoped
 follow-ups for non-blocking cleanup; do not require a new issue merely to
 approve a sound change.
