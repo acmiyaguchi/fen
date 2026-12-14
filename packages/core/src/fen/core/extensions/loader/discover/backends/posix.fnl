@@ -8,7 +8,7 @@
 (local log (require :fen.util.log))
 (local manifest-mod (require :fen.core.extensions.loader.manifest))
 (local process (require :fen.util.process))
-(local flat-extensions (require :fen.util.flat_extensions))
+(local flat-extensions (require :fen.core.extensions.loader.flat))
 
 (local M {})
 

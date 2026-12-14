@@ -14,6 +14,7 @@ digraph fen_modules_clustered {
     style=rounded;
     color=gray70;
     "fen.core.agent" [fillcolor="lightyellow", label="fen.core.agent", style="filled", tooltip="packages/core/src/fen/core/agent.fnl persistent"];
+    "fen.core.binary" [fillcolor="lightyellow", label="fen.core.binary", style="filled", tooltip="packages/core/src/fen/core/binary.fnl persistent"];
     "fen.core.diagnostics" [fillcolor="lightyellow", label="fen.core.diagnostics", style="filled", tooltip="packages/core/src/fen/core/diagnostics.fnl persistent"];
     "fen.core.prompt" [fillcolor="lightyellow", label="fen.core.prompt", style="filled", tooltip="packages/core/src/fen/core/prompt.fnl persistent"];
     "fen.core.reload_request" [fillcolor="lightyellow", label="fen.core.reload_request", style="filled", tooltip="packages/core/src/fen/core/reload_request.fnl persistent"];
@@ -48,6 +49,7 @@ digraph fen_modules_clustered {
     "fen.core.extensions.loader.discover" [fillcolor="lightyellow", label="fen.core.extensions.loader.discover", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/discover/init.fnl persistent"];
     "fen.core.extensions.loader.discover.backend" [fillcolor="lightyellow", label="fen.core.extensions.loader.discover.backend", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/discover/backend.fnl persistent"];
     "fen.core.extensions.loader.discover.backends.posix" [fillcolor="lightyellow", label="fen.core.extensions.loader.discover.backends.posix", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/discover/backends/posix.fnl persistent"];
+    "fen.core.extensions.loader.flat" [fillcolor="lightyellow", label="fen.core.extensions.loader.flat", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/flat.fnl persistent"];
     "fen.core.extensions.loader.manifest" [fillcolor="lightyellow", label="fen.core.extensions.loader.manifest", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/manifest.fnl persistent"];
     "fen.core.extensions.loader.reload" [fillcolor="lightyellow", label="fen.core.extensions.loader.reload", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/reload.fnl persistent"];
     "fen.core.extensions.loader.reloadable" [fillcolor="lightyellow", label="fen.core.extensions.loader.reloadable", style="filled", tooltip="packages/core/src/fen/core/extensions/loader/reloadable.fnl persistent"];
@@ -478,7 +480,6 @@ digraph fen_modules_clustered {
     "fen.util.file_mutex" [fillcolor="lightyellow", label="fen.util.file_mutex", style="filled", tooltip="packages/util/src/fen/util/file_mutex/init.fnl persistent"];
     "fen.util.file_mutex.durable" [fillcolor="lightyellow", label="fen.util.file_mutex.durable", style="filled", tooltip="packages/util/src/fen/util/file_mutex/durable.fnl persistent"];
     "fen.util.file_mutex.state" [fillcolor="lightyellow", label="fen.util.file_mutex.state", style="filled", tooltip="packages/util/src/fen/util/file_mutex/state.fnl persistent"];
-    "fen.util.flat_extensions" [fillcolor="lightyellow", label="fen.util.flat_extensions", style="filled", tooltip="packages/util/src/fen/util/flat_extensions.fnl persistent"];
     "fen.util.id" [fillcolor="lightyellow", label="fen.util.id", style="filled", tooltip="packages/util/src/fen/util/id.fnl persistent"];
     "fen.util.image" [fillcolor="lightyellow", label="fen.util.image", style="filled", tooltip="packages/util/src/fen/util/image.fnl persistent"];
     "fen.util.json" [fillcolor="lightyellow", label="fen.util.json", style="filled", tooltip="packages/util/src/fen/util/json/init.fnl persistent"];
@@ -504,7 +505,6 @@ digraph fen_modules_clustered {
     "fen.util.random.backend" [fillcolor="lightyellow", label="fen.util.random.backend", style="filled", tooltip="packages/util/src/fen/util/random/backend.fnl persistent"];
     "fen.util.random.backends.native" [fillcolor="lightyellow", label="fen.util.random.backends.native", style="filled", tooltip="packages/util/src/fen/util/random/backends/native.fnl persistent"];
     "fen.util.redact" [fillcolor="lightyellow", label="fen.util.redact", style="filled", tooltip="packages/util/src/fen/util/redact.fnl persistent"];
-    "fen.util.runtime" [fillcolor="lightyellow", label="fen.util.runtime", style="filled", tooltip="packages/util/src/fen/util/runtime.fnl persistent"];
     "fen.util.sha256" [fillcolor="lightyellow", label="fen.util.sha256", style="filled", tooltip="packages/util/src/fen/util/sha256.fnl persistent"];
     "fen.util.sort" [fillcolor="lightyellow", label="fen.util.sort", style="filled", tooltip="packages/util/src/fen/util/sort.fnl persistent"];
     "fen.util.text" [fillcolor="lightyellow", label="fen.util.text", style="filled", tooltip="packages/util/src/fen/util/text/init.fnl persistent"];
@@ -526,8 +526,8 @@ digraph fen_modules_clustered {
     "fen.util.http.backends.native" [fillcolor="lightyellow", label="fen.util.http.backends.native", style="filled", tooltip="packages/util/src/fen/util/http/backends/native.fnl persistent"];
     "fen.util.http.sse" [fillcolor="lightyellow", label="fen.util.http.sse", style="filled", tooltip="packages/util/src/fen/util/http/sse.fnl persistent"];
   }
+  "c:packages/fen/fen.c" -> "fen.core.extensions.loader.flat";
   "c:packages/fen/fen.c" -> "fen.main";
-  "c:packages/fen/fen.c" -> "fen.util.flat_extensions";
   "c:packages/fen/fen.c" -> "native:cjson";
   "c:packages/fen/fen.c" -> "native:fen_http";
   "c:packages/fen/fen.c" -> "native:fen_process";
@@ -553,11 +553,12 @@ digraph fen_modules_clustered {
   "fen.core.agent" -> "fen.util.protect";
   "fen.core.agent" -> "fen.util.sort";
   "fen.core.agent" -> "fen.util.text";
+  "fen.core.binary" -> "fen.util.path";
   "fen.core.diagnostics" -> "fen.core.extensions.state";
   "fen.core.extensions.contrib" -> "fen.core.extensions.state";
   "fen.core.extensions.contrib" -> "fen.core.extensions.util";
+  "fen.core.extensions.dev_overlay" -> "fen.core.extensions.loader.flat";
   "fen.core.extensions.dev_overlay" -> "fen.core.extensions.state";
-  "fen.core.extensions.dev_overlay" -> "fen.util.flat_extensions";
   "fen.core.extensions.dev_overlay" -> "fen.util.path";
   "fen.core.extensions.dev_overlay" -> "fen.util.process";
   "fen.core.extensions.events" -> "fen.core.diagnostics";
@@ -597,18 +598,22 @@ digraph fen_modules_clustered {
   "fen.core.extensions.loader.api" -> "fen.core.settings";
   "fen.core.extensions.loader.api" -> "fen.core.tasks";
   "fen.core.extensions.loader.api" -> "fen.core.tasks.state";
+  "fen.core.extensions.loader.compiler" -> "fen.core.binary";
   "fen.core.extensions.loader.compiler" -> "fen.util.clock";
   "fen.core.extensions.loader.compiler" -> "fen.util.process";
-  "fen.core.extensions.loader.compiler" -> "fen.util.runtime";
   "fen.core.extensions.loader.discover" -> "fen.core.extensions.loader.discover.backend";
   "fen.core.extensions.loader.discover.backend" -> "fen.core.extensions.loader.discover.backends.posix";
+  "fen.core.extensions.loader.discover.backends.posix" -> "fen.core.extensions.loader.flat";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.core.extensions.loader.manifest";
-  "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.flat_extensions";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.log";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.path";
   "fen.core.extensions.loader.discover.backends.posix" -> "fen.util.process";
+  "fen.core.extensions.loader.flat" -> "fen.util.path";
+  "fen.core.extensions.loader.flat" -> "fen.util.process";
+  "fen.core.extensions.loader.flat" -> "fen.util.protect";
   "fen.core.extensions.loader.manifest" -> "fen.util.path";
   "fen.core.extensions.loader.reload" -> "fen.core.extensions.loader.compiler";
+  "fen.core.extensions.loader.reload" -> "fen.core.extensions.loader.flat";
   "fen.core.extensions.loader.reload" -> "fen.core.extensions.loader.manifest";
   "fen.core.extensions.loader.reload" -> "fen.core.extensions.loader.reloadable";
   "fen.core.extensions.loader.reload" -> "fen.core.extensions.state";
@@ -1076,6 +1081,7 @@ digraph fen_modules_clustered {
   "fen.extensions.stdio" -> "fen.util.image";
   "fen.extensions.steering" -> "fen.extensions.steering.service";
   "fen.extensions.steering.service" -> "fen.core.tasks";
+  "fen.extensions.subagent" -> "fen.core.binary";
   "fen.extensions.subagent" -> "fen.core.extensions.register.presenter";
   "fen.extensions.subagent" -> "fen.core.extensions.register.provider";
   "fen.extensions.subagent" -> "fen.core.llm.models";
@@ -1092,7 +1098,6 @@ digraph fen_modules_clustered {
   "fen.extensions.subagent" -> "fen.util.json";
   "fen.extensions.subagent" -> "fen.util.path";
   "fen.extensions.subagent" -> "fen.util.process";
-  "fen.extensions.subagent" -> "fen.util.runtime";
   "fen.extensions.subagent" -> "fen.util.text";
   "fen.extensions.subagent" -> "fen.util.wire";
   "fen.extensions.subagent" -> "fen.util.wire.session";
@@ -1323,7 +1328,6 @@ digraph fen_modules_clustered {
   "fen.update" -> "fen.version";
   "fen.util.checksum" -> "fen.util.checksum.backend";
   "fen.util.checksum.backend" -> "fen.util.checksum.backends.default";
-  "fen.util.checksum.backends.default" -> "fen.util.flat_extensions";
   "fen.util.clock" -> "fen.util.clock.backend";
   "fen.util.clock.backend" -> "fen.util.clock.backends.native";
   "fen.util.command.subcommands" -> "fen.util.command.args";
@@ -1336,9 +1340,6 @@ digraph fen_modules_clustered {
   "fen.util.file_mutex.durable" -> "fen.util.clock";
   "fen.util.file_mutex.durable" -> "fen.util.file_mutex";
   "fen.util.file_mutex.durable" -> "fen.util.path";
-  "fen.util.flat_extensions" -> "fen.util.path";
-  "fen.util.flat_extensions" -> "fen.util.process";
-  "fen.util.flat_extensions" -> "fen.util.protect";
   "fen.util.http" -> "fen.util.http.backend";
   "fen.util.http" -> "fen.util.path";
   "fen.util.http.backend" -> "fen.util.http.backends.native";
@@ -1370,7 +1371,6 @@ digraph fen_modules_clustered {
   "fen.util.protect.backend" -> "fen.util.protect.backends.native";
   "fen.util.random" -> "fen.util.random.backend";
   "fen.util.random.backend" -> "fen.util.random.backends.native";
-  "fen.util.runtime" -> "fen.util.path";
   "fen.util.text" -> "fen.util.path";
   "fen.util.text.frontmatter" -> "fen.util.text";
   "fen.util.turn.progress" -> "fen.util.clock";
@@ -1382,17 +1382,17 @@ digraph fen_modules_clustered {
   "fen.util.wire" -> "fen.util.time";
   "fen.version" -> "fen.util.text";
   "script:scripts/docs/record-hero-cast.fnl" -> "fen.testing.pty";
+  "script:scripts/docs/scanner.fnl" -> "fen.core.extensions.loader.flat";
   "script:scripts/docs/scanner.fnl" -> "fen.extensions.docs.contracts";
-  "script:scripts/docs/scanner.fnl" -> "fen.util.flat_extensions";
   "script:scripts/lint/lint.fnl" -> "fen.core.extensions.loader.reloadable";
-  "script:scripts/test/busted-helper.lua" -> "fen.util.flat_extensions";
+  "script:scripts/test/busted-helper.lua" -> "fen.core.extensions.loader.flat";
+  "script:scripts/test/tui-bench.fnl" -> "fen.core.extensions.loader.flat";
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.ingest";
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.paint";
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.panels.transcript";
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.redraw";
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.select";
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.state";
-  "script:scripts/test/tui-bench.fnl" -> "fen.util.flat_extensions";
+  "script:scripts/test/tui-latency-bench.fnl" -> "fen.core.extensions.loader.flat";
   "script:scripts/test/tui-latency-bench.fnl" -> "fen.testing.tui_latency";
-  "script:scripts/test/tui-latency-bench.fnl" -> "fen.util.flat_extensions";
 }

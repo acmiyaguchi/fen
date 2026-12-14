@@ -30,33 +30,6 @@
           (set fnl-path-cache {:lua-path lua-path :fnl-path fnl-path})
           fnl-path))))
 
-(fn split-colon [s]
-  (let [out []]
-    (each [part (string.gmatch (or s "") "([^:]+)")]
-      (table.insert out part))
-    out))
-
-(var flat-map-cache nil)
-
-(fn flat-extension-path [modname]
-  "Resolve first-party flat extension sources installed by FEN_EXTENSION_ROOT.
-   These modules are found by a custom package.searchers entry, not by
-   package.path, so package.searchpath cannot see them. The manifest walk is
-   memoized per roots value and rebuilt on a miss, so reload diagnostics do
-   not rescan the whole tree for every module yet still see new extensions."
-  (when (string.match (tostring modname) "^fen%.extensions%.")
-    (let [env (os.getenv :FEN_FIRST_PARTY_EXTENSIONS_PATH)
-          roots (split-colon env)]
-      (when (> (length roots) 0)
-        (let [flat (require :fen.util.flat_extensions)
-              name (tostring modname)
-              cached (and flat-map-cache (= flat-map-cache.env env)
-                          (flat.resolve-fnl flat-map-cache.map name))]
-          (or cached (let [map (flat.build-map roots)]
-                       ;; lint-allow reload/state: derived cache; refilled on demand after /reload
-                       (set flat-map-cache {:env env :map map})
-                       (flat.resolve-fnl map name))))))))
-
 ;; @doc fen.util.checksum.backends.default.module-path
 ;; kind: function
 ;; signature: (module-path modname) -> string|nil
@@ -68,7 +41,7 @@
     (or lua-path (let [fnl-search-path (fnl-path-from-lua-path package.path)
                        (fnl-path _fnl-err) (package.searchpath name
                                                                fnl-search-path)]
-                   (or fnl-path (flat-extension-path name))))))
+                   fnl-path))))
 
 ;; @doc fen.util.checksum.backends.default.module-fingerprint
 ;; kind: function

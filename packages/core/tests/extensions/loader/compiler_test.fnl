@@ -1,20 +1,20 @@
 (local h (require :fen.testing))
 (local compiler (require :fen.core.extensions.loader.compiler))
 (local process (require :fen.util.process))
-(local runtime (require :fen.util.runtime))
+(local binary (require :fen.core.binary))
 
 (describe "loader.compiler one-shot batch"
           (fn []
             (local original-run process.run-captured)
-            (local original-binary runtime.binary-path)
+            (local original-binary binary.path)
             (after_each (fn []
                           (set process.run-captured original-run)
-                          (set runtime.binary-path original-binary)))
+                          (set binary.path original-binary)))
             (it "returns every framed worker result only after one complete batch"
                 (fn []
                   (var argv nil)
                   (var polls 0)
-                  (set runtime.binary-path (fn [] "/fake/fen"))
+                  (set binary.path (fn [] "/fake/fen"))
                   (set process.run-captured
                        (fn [opts yield!]
                          (set argv opts.argv)
@@ -37,7 +37,7 @@
                 (fn []
                   (local marker {:type :cancel-marker})
                   (var cleaned? false)
-                  (set runtime.binary-path (fn [] "/fake/fen"))
+                  (set binary.path (fn [] "/fake/fen"))
                   (set process.run-captured
                        (fn [_ yield!]
                          (let [(ok? err) (pcall yield!)]
@@ -52,7 +52,7 @@
                     (assert.is_true (= marker err)))))
             (it "classifies spawn and compiler worker errors as batch failures"
                 (fn []
-                  (set runtime.binary-path (fn [] "/fake/fen"))
+                  (set binary.path (fn [] "/fake/fen"))
                   (set process.run-captured (fn [_ _] (error :spawn-failed)))
                   (let [spawn (compiler.compile! [{:module "alpha"
                                                    :path "a.fnl"}])]
@@ -67,7 +67,7 @@
             (it "generated worker raises a plain error for a broken source instead of exiting"
                 (fn []
                   (var worker nil)
-                  (set runtime.binary-path (fn [] "/fake/fen"))
+                  (set binary.path (fn [] "/fake/fen"))
                   (set process.run-captured
                        (fn [opts _]
                          (set worker (. opts.argv 3))
@@ -95,7 +95,7 @@
                                       err))))
             (it "rejects a successful exit with an incomplete batch"
                 (fn []
-                  (set runtime.binary-path (fn [] "/fake/fen"))
+                  (set binary.path (fn [] "/fake/fen"))
                   (set process.run-captured
                        (fn [_ _]
                          {:exit-code 0
@@ -110,14 +110,14 @@
                                       (tostring batch.error)))))
             (it "runs the worker through an explicitly configured fen binary"
                 (fn []
-                  (let [binary (os.getenv :FEN_BIN)]
-                    (if (not binary)
+                  (let [bin (os.getenv :FEN_BIN)]
+                    (if (not bin)
                         (assert.is_true true)
                         (let [tmp (h.make-tmpdir)
                               source (h.write-file (.. tmp
                                                        "/worker_fixture.fnl")
                                                    "{:answer 42}\n")]
-                          (set runtime.binary-path (fn [] binary))
+                          (set binary.path (fn [] bin))
                           (let [batch (compiler.compile! [{:module "fen.worker_fixture"
                                                            :path source}])]
                             (h.rmtree tmp)

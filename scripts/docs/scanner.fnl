@@ -901,7 +901,7 @@
    extension, so install the flat-extension searcher (idempotently) to map the
    `fen.extensions.<snake>` namespace to the flat source tree before requiring."
   (when (not flat-searcher-installed?)
-    (let [flat (require :fen.util.flat_extensions)]
+    (let [flat (require :fen.core.extensions.loader.flat)]
       (flat.install! {:roots [:extensions]
                       :fennel (require :fennel)
                       :position 2}))

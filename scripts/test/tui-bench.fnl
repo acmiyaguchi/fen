@@ -23,7 +23,7 @@
 
 (prepend-fennel-paths!)
 
-(local flat-ext (require :fen.util.flat_extensions))
+(local flat-ext (require :fen.core.extensions.loader.flat))
 (flat-ext.install! {:roots ["extensions"] :fennel fennel :position 2})
 
 (tset package.loaded :termbox2 {:DEFAULT 0

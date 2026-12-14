@@ -355,7 +355,7 @@ static int dev_path_fennel_searcher(lua_State *L) {
   return 1;
 }
 
-/* Bootstrap the flat-extension searcher by deferring to fen.util.flat_extensions.
+/* Bootstrap the flat-extension searcher by deferring to fen.core.extensions.loader.flat.
  *
  * After issue #67 Phase A, manifest-shaped first-party extensions live as
  * flat sources under <ext-root>/<kebab>/{manifest.fnl,init.fnl,...} with no
@@ -364,7 +364,7 @@ static int dev_path_fennel_searcher(lua_State *L) {
  * given we ask the Fennel-side module to install a Lua searcher that maps
  * that namespace back to flat source and compiles via the fennel module.
  *
- * Logic lives in packages/util/src/fen/util/flat_extensions.fnl so the
+ * Logic lives in packages/core/src/fen/core/extensions/loader/flat.fnl so the
  * same module powers the test runner (scripts/test/busted-helper.lua) and this
  * launcher. C just provides the roots and the slot. */
 static int install_flat_extension_searcher(lua_State *L,
@@ -373,7 +373,7 @@ static int install_flat_extension_searcher(lua_State *L,
   if (roots->count == 0) return 0;
 
   lua_getglobal(L, "require");
-  lua_pushstring(L, "fen.util.flat_extensions");
+  lua_pushstring(L, "fen.core.extensions.loader.flat");
   if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
     return -1;
   }
@@ -381,7 +381,7 @@ static int install_flat_extension_searcher(lua_State *L,
   lua_getfield(L, -1, "install!");
   if (!lua_isfunction(L, -1)) {
     lua_pop(L, 2);
-    lua_pushliteral(L, "fen.util.flat_extensions.install! is not a function");
+    lua_pushliteral(L, "fen.core.extensions.loader.flat.install! is not a function");
     return -1;
   }
 
@@ -408,7 +408,7 @@ static int install_flat_extension_searcher(lua_State *L,
   if (lua_pcall(L, 1, 0, 0) != LUA_OK) {
     return -1;
   }
-  lua_pop(L, 1); /* fen.util.flat_extensions module */
+  lua_pop(L, 1); /* fen.core.extensions.loader.flat module */
   return 0;
 }
 
@@ -818,7 +818,7 @@ int main(int argc, char **argv) {
   }
 
   /* Install the flat-extension searcher at slot 3 (after preload at 1
-   * and dev-path-fennel at 2). Logic lives in fen.util.flat_extensions;
+   * and dev-path-fennel at 2). Logic lives in fen.core.extensions.loader.flat;
    * here we just hand it the configured roots and slot. No-op when no
    * --extension-root was given. */
   if (install_flat_extension_searcher(L, &ext_roots, 3) != 0) {

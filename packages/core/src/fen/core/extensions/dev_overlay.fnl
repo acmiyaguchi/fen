@@ -3,7 +3,7 @@
 (local path (require :fen.util.path))
 (local process (require :fen.util.process))
 (local state (require :fen.core.extensions.state))
-(local flat-extensions (require :fen.util.flat_extensions))
+(local flat-extensions (require :fen.core.extensions.loader.flat))
 
 (local M {})
 

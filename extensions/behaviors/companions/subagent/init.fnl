@@ -15,7 +15,7 @@
 (local types (require :fen.core.types))
 (local process (require :fen.util.process))
 (local clock (require :fen.util.clock))
-(local runtime (require :fen.util.runtime))
+(local binary (require :fen.core.binary))
 (local path (require :fen.util.path))
 (local json (require :fen.util.json))
 (local text (require :fen.util.text))
@@ -1130,7 +1130,7 @@
                                                        (?. ctx :agent
                                                            :tool-restriction)
                                                        opts.background?)
-        bin (runtime.binary-path)
+        bin (binary.path)
         sys-path (and (not policy-error) bin (write-temp cfg.body))
         routing (effective-routing cfg ctx)]
     (if policy-error

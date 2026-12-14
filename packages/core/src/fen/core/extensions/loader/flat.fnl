@@ -150,6 +150,35 @@
                 (file-exists? b) b
                 nil))))))
 
+(fn split-colon [s]
+  (let [out []]
+    (each [part (string.gmatch (or s "") "([^:]+)")]
+      (table.insert out part))
+    out))
+
+(var source-map-cache nil)
+
+;; @doc fen.core.extensions.loader.flat.source-path
+;; kind: function
+;; signature: (source-path modname) -> string|nil
+;; summary: Resolve a `fen.extensions.*` module to its flat .fnl source under FEN_FIRST_PARTY_EXTENSIONS_PATH, so reload can fingerprint modules that package.searchpath cannot see.
+;; tags: extensions loader flat reload
+(fn M.source-path [modname]
+  "The manifest walk is memoized per roots value and rebuilt on a miss, so
+   reload does not rescan the whole tree for every module yet still sees new
+   extensions."
+  (when (string.match (tostring modname) "^fen%.extensions%.")
+    (let [env (os.getenv :FEN_FIRST_PARTY_EXTENSIONS_PATH)
+          roots (split-colon env)]
+      (when (> (length roots) 0)
+        (let [name (tostring modname)
+              cached (and source-map-cache (= source-map-cache.env env)
+                          (M.resolve-fnl source-map-cache.map name))]
+          (or cached (let [map (M.build-map roots)]
+                       ;; lint-allow reload/state: derived cache; refilled on demand after /reload
+                       (set source-map-cache {:env env :map map})
+                       (M.resolve-fnl map name))))))))
+
 (fn M.make-searcher [fennel map]
   "Build a Lua package.searchers entry that resolves flat extensions.
    Defers to package.preload[modname] when set so callers (notably tests

@@ -3,7 +3,7 @@
 
 (local process (require :fen.util.process))
 (local clock (require :fen.util.clock))
-(local runtime (require :fen.util.runtime))
+(local binary (require :fen.core.binary))
 
 (local M {})
 
@@ -59,10 +59,10 @@ end")
    partial result."
   (if (= (length (or candidates [])) 0)
       {:status :ok :outputs {} :duration-ms 0}
-      (let [binary (runtime.binary-path)]
-        (if (not binary)
+      (let [bin (binary.path)]
+        (if (not bin)
             {:status :unsupported :reason "fen executable unavailable"}
-            (let [argv [binary :eval WORKER]
+            (let [argv [bin :eval WORKER]
                   expected {}]
               (each [_ candidate (ipairs candidates)]
                 (table.insert argv candidate.module)

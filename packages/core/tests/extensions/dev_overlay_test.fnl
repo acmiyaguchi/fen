@@ -27,7 +27,8 @@
                            (set old-process
                                 (. package.loaded :fen.util.process))
                            (set old-flat
-                                (. package.loaded :fen.util.flat_extensions))
+                                (. package.loaded
+                                   :fen.core.extensions.loader.flat))
                            (set installs [])
                            (set environment {})
                            ;; The overlay owns search-path policy; mock its mutable seams through
@@ -35,7 +36,8 @@
                            (tset package.loaded :fen.util.process
                                  {:setenv! (fn [name value]
                                              (tset environment name value))})
-                           (tset package.loaded :fen.util.flat_extensions
+                           (tset package.loaded
+                                 :fen.core.extensions.loader.flat
                                  {:install! (fn [opts]
                                               (table.insert installs opts)
                                               :searcher)})
@@ -46,7 +48,7 @@
                           (set package.cpath old-cpath)
                           (set state.dev-overlay old-overlay)
                           (tset package.loaded :fen.util.process old-process)
-                          (tset package.loaded :fen.util.flat_extensions
+                          (tset package.loaded :fen.core.extensions.loader.flat
                                 old-flat)
                           (tset package.loaded :fen.core.extensions.dev_overlay
                                 nil)

@@ -3,6 +3,7 @@
 
 (local state (require :fen.core.extensions.state))
 (local checksum (require :fen.util.checksum))
+(local flat (require :fen.core.extensions.loader.flat))
 (local manifest-mod (require :fen.core.extensions.loader.manifest))
 (local compiler (require :fen.core.extensions.loader.compiler))
 (local clock (require :fen.util.clock))
@@ -38,9 +39,17 @@
     (commit-fingerprint! key fp)
     changed?))
 
+(fn module-fingerprint [modname]
+  "Flat first-party extensions load through a custom searcher, so the checksum
+   backend cannot find their source; fall back to the flat source path."
+  (or (checksum.module-fingerprint modname)
+      (let [source (flat.source-path modname)]
+        (when source
+          (checksum.file-fingerprint source)))))
+
 (fn module-observation [modname]
   (let [key (.. "module:" (tostring modname))
-        fp (checksum.module-fingerprint modname)
+        fp (module-fingerprint modname)
         (changed? resolved?) (fingerprint-change key fp)]
     {:key key :fingerprint fp :changed? changed? :resolved? resolved?}))
 

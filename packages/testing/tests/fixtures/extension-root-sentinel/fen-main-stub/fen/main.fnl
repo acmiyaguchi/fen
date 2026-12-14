@@ -3,7 +3,7 @@
 ;; is passed via --extension-root, the launcher should:
 ;;   1. Resolve fen.main here (dev-path overlay).
 ;;   2. Resolve fen.extensions.sentinel_ext via the flat-extension searcher
-;;      installed by fen.util.flat_extensions.
+;;      installed by fen.core.extensions.loader.flat.
 ;; The require side-effect prints EXT-ROOT-OK; success exit follows.
 (let [(ok err) (pcall require :fen.extensions.sentinel_ext)]
   (when (not ok)

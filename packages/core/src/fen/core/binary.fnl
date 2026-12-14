@@ -1,4 +1,4 @@
-;; Runtime introspection: resolves fen's own executable path so extensions can spawn a child fen.
+;; fen's own executable: resolves the running binary so the loader and extensions can spawn a child fen.
 (local path (require :fen.util.path))
 
 (local M {})
@@ -33,14 +33,14 @@
         (pipe:close)
         (when (and out (not= out "") (path.file-exists? out)) out)))))
 
-;; @doc fen.util.runtime.binary-path
+;; @doc fen.core.binary.path
 ;; kind: function
-;; signature: (binary-path) -> string|nil
+;; signature: (path) -> string|nil
 ;; summary: Best-effort absolute path to fen's own executable. Prefers argv[0]
 ;;   (so a child inherits the same binary and any dev overlays in the
 ;;   environment), then $FEN_BIN, then /proc/$PPID/exe, then `fen` on PATH.
-;; tags: runtime process self
-(fn M.binary-path []
+;; tags: core process self
+(fn M.path []
   (or (from-arg0) (os.getenv :FEN_BIN) (from-proc-self) (which :fen)))
 
 M

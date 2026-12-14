@@ -9,9 +9,9 @@
   (set fennel.path (.. (table.concat paths ";") ";" fennel.path))
   (fennel.install))
 
-((. (require :fen.util.flat_extensions) :install!) {:roots ["extensions"]
-                                                    :fennel fennel
-                                                    :position 2})
+((. (require :fen.core.extensions.loader.flat) :install!) {:roots ["extensions"]
+                                                           :fennel fennel
+                                                           :position 2})
 
 ;; The replay replaces the clock; no native clock library is needed.
 (local socket (require :socket))

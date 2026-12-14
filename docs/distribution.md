@@ -198,7 +198,7 @@ an equivalent env var:
   substrate (`packages/core/src`, `packages/util/src`, `packages/fen/src`).
 - `--extension-root <dir>` / `FEN_EXTENSION_ROOT=<dir>[:<dir>…]` —
   manifest-walking root for flat-layout extensions; each `<dir>/<kebab>/` with a
-  `manifest.fnl` is discoverable, and `fen.util.flat_extensions` bridges
+  `manifest.fnl` is discoverable, and `fen.core.extensions.loader.flat` bridges
   `require :fen.extensions.<snake>…` back to the flat source.
 
 CLI flags are stripped from `argv` by the launcher before `fen.main` sees them;

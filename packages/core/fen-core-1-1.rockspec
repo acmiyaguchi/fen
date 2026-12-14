@@ -33,6 +33,7 @@ set -eu
    install = {
       lua = {
          ["fen.core.agent"] = ".lrbuild/core/agent.lua",
+         ["fen.core.binary"] = ".lrbuild/core/binary.lua",
          ["fen.core.diagnostics"] = ".lrbuild/core/diagnostics.lua",
          ["fen.core.extensions.build"] = ".lrbuild/core/extensions/build.lua",
          ["fen.core.extensions.contrib"] = ".lrbuild/core/extensions/contrib.lua",
@@ -45,6 +46,7 @@ set -eu
          ["fen.core.extensions.loader.discover"] = ".lrbuild/core/extensions/loader/discover/init.lua",
          ["fen.core.extensions.loader.discover.backend"] = ".lrbuild/core/extensions/loader/discover/backend.lua",
          ["fen.core.extensions.loader.discover.backends.posix"] = ".lrbuild/core/extensions/loader/discover/backends/posix.lua",
+         ["fen.core.extensions.loader.flat"] = ".lrbuild/core/extensions/loader/flat.lua",
          ["fen.core.extensions.loader.manifest"] = ".lrbuild/core/extensions/loader/manifest.lua",
          ["fen.core.extensions.loader.reload"] = ".lrbuild/core/extensions/loader/reload.lua",
          ["fen.core.extensions.loader.reloadable"] = ".lrbuild/core/extensions/loader/reloadable.lua",

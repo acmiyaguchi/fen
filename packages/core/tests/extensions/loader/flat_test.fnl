@@ -7,23 +7,23 @@
     (h.write-file (.. root "/group/beta/manifest.fnl") "{:name :beta}\n")
     root))
 
-;; flat_extensions is loaded once by the test helper and the launcher; load a
+;; The flat searcher module is loaded once by the test helper and the launcher; load a
 ;; fresh copy with lfs hidden so the shell fallback runs, then restore.
 (fn with-shell-fallback [stubs thunk]
-  (let [names [:lfs :fen.util.flat_extensions :fen.util.process]
+  (let [names [:lfs :fen.core.extensions.loader.flat :fen.util.process]
         snapshot (h.package-loaded-snapshot names)
         original-popen io.popen]
     (tset package.loaded :lfs {})
-    (tset package.loaded :fen.util.flat_extensions nil)
+    (tset package.loaded :fen.core.extensions.loader.flat nil)
     (each [name value (pairs stubs)]
       (tset package.loaded name value))
     (set io.popen (fn [_] (error "unexpected io.popen")))
-    (let [(ok? result) (pcall #(thunk (require :fen.util.flat_extensions)))]
+    (let [(ok? result) (pcall #(thunk (require :fen.core.extensions.loader.flat)))]
       (set io.popen original-popen)
       (h.restore-package-loaded! snapshot)
       (if ok? result (error result 0)))))
 
-(describe "util.flat_extensions shell fallback"
+(describe "fen.core.extensions.loader.flat shell fallback"
           (fn []
             (var root nil)
             (before_each (fn [] (set root (make-tree))))
@@ -53,3 +53,24 @@
                               (fn [flat] (flat.build-map [root])))]
                     (assert.are.equal (.. root "/alpha") map.alpha)
                     (assert.are.equal (.. root "/group/beta") map.beta))))))
+
+(describe "fen.core.extensions.loader.flat.source-path"
+          (fn []
+            (after_each (fn []
+                          (h.restore-getenv!)))
+            (it "finds flat first-party extension Fennel sources from the extension-root environment"
+                (fn []
+                  (let [flat (require :fen.core.extensions.loader.flat)
+                        tmp (h.make-tmpdir)
+                        dir (.. tmp "/adapters/presenters/tui")]
+                    (h.write-file (.. dir "/manifest.fnl") "{:name :tui}\n")
+                    (h.write-file (.. dir "/panels/transcript.fnl") "{}\n")
+                    (h.stub-getenv! (fn [name orig]
+                                      (if (= name
+                                             :FEN_FIRST_PARTY_EXTENSIONS_PATH)
+                                          tmp
+                                          (orig name))))
+                    (assert.are.equal (.. dir "/panels/transcript.fnl")
+                                      (flat.source-path :fen.extensions.tui.panels.transcript))
+                    (assert.is_nil (flat.source-path :fen.util.json))
+                    (h.rmtree tmp))))))

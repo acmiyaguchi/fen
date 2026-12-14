@@ -207,8 +207,8 @@
   (let [path "scripts/test/busted-helper.lua"
         id (.. "script:" path)]
     (source-node! nodes id path (.. "script\n" path))
-    (add-edge! edges seen-edges id "fen.util.flat_extensions" :lua-require
-               {:label :lua})))
+    (add-edge! edges seen-edges id "fen.core.extensions.loader.flat"
+               :lua-require {:label :lua})))
 
 (fn add-c-bootstrap-deps! [nodes edges seen-edges]
   "Add C launcher/preload dependencies that static Fennel scanning cannot see."
@@ -216,7 +216,7 @@
         text (read-file path)
         id "c:packages/fen/fen.c"]
     (source-node! nodes id path "C launcher\npackages/fen/fen.c")
-    (each [_ mod (ipairs ["fen.main" "fen.util.flat_extensions"])]
+    (each [_ mod (ipairs ["fen.main" "fen.core.extensions.loader.flat"])]
       (when (string.find text mod 1 true)
         (add-edge! edges seen-edges id mod :c-require {:label :c})))
     (each [_ mod (ipairs ["fennel"

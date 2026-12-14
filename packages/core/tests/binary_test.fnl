@@ -1,6 +1,6 @@
-(local runtime (require :fen.util.runtime))
+(local binary (require :fen.core.binary))
 
-(describe "fen.util.runtime"
+(describe "fen.core.binary"
           (fn []
             (var saved-arg nil)
             (var saved-getenv nil)
@@ -13,7 +13,7 @@
             (it "absolutizes argv[0] when it names an existing path"
                 (fn []
                   (set _G.arg {0 "scripts/dev/fen-dev"})
-                  (let [p (runtime.binary-path)]
+                  (let [p (binary.path)]
                     (assert.is_not_nil p)
                     (assert.is_not_nil (string.match p "^/"))
                     (assert.is_not_nil (string.match p "fen%-dev$")))))
@@ -22,7 +22,7 @@
                   (set _G.arg {0 "fen"})
                   (when (not (os.getenv :FEN_BIN))
                     (assert.is_true true))
-                  (let [p (runtime.binary-path)]
+                  (let [p (binary.path)]
                     (assert.is_true (or (= p nil) (= (type p) :string))))))
             (it "resolves the current process executable for a bare argv[0]"
                 (fn []
@@ -45,9 +45,9 @@
                             (assert.are_not.equal "readlink" basename)
                             (assert.are_not.equal "coreutils" basename))
                           (set _G.arg {0 "fen"})
-                          (assert.are.equal expected (runtime.binary-path))))))))
+                          (assert.are.equal expected (binary.path))))))))
             (it "ignores argv[0] paths that do not exist"
                 (fn []
                   (set _G.arg {0 "/nonexistent/path/to/fen-xyz"})
-                  (let [p (runtime.binary-path)]
+                  (let [p (binary.path)]
                     (assert.are_not.equal "/nonexistent/path/to/fen-xyz" p))))))
