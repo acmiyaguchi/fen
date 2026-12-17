@@ -1,5 +1,8 @@
 ;; Project actual agent.step observations into turnAbstract. Check the distinct
 ;; edges with Quint itself so this harness never reimplements absNext.
+(local fennel (require :fennel))
+(set fennel.path (.. fennel.path ";./?.fnl"))
+(local policy (require :spec.core.turn.policy))
 (local testing (require :fen.testing))
 (local types (require :fen.core.types))
 (local provider {})
@@ -139,17 +142,20 @@
     (record a.outcome.status)
     yields))
 
-(fn verify [edges]
+(fn verify [edges source module-name]
   (let [dir (testing.make-tmpdir)
         file (.. dir "/observed.qnt")
         lines ["module observed {"
-               "  import turnAbstract.* from \"./abstract\""]]
+               (string.format "  import %s.* from %q" module-name
+                              (.. "./" source))]]
     (finally #(testing.rmtree dir))
-    (testing.write-file (.. dir "/abstract.qnt")
-                        (testing.read-file! "spec/core/turn/abstract.qnt"))
+    (testing.write-file (.. dir "/" source ".qnt")
+                        (testing.read-file! (.. "spec/core/turn/" source ".qnt")))
     (each [i edge (ipairs (doto (icollect [e (pairs edges)] e)
                             (table.sort)))]
-      (table.insert lines (.. "  run edge" i "Test = assert(" edge ")")))
+      (table.insert lines
+                    (.. "  run edge" i "Test = assert(" edge ") // "
+                        (tostring (. edges edge)))))
     (table.insert lines "}")
     (testing.write-file file (table.concat lines "\n"))
     (let [log (.. dir "/report")
@@ -195,4 +201,17 @@
                                                 :executions 0}])]
                       (let [n (exercise edges scenario)]
                         (for [i 1 n] (exercise edges scenario i))))
-                    (verify edges))))))
+                    (verify edges :abstract :turnAbstract))))))
+
+(describe "turn policy refinement"
+          (fn []
+            (it "checks every reachable command at the production request limit"
+                (fn []
+                  (let [limit agent.SAFETY-CAP
+                        (checks states transitions) (policy.explore limit)]
+                    (verify checks :policy :turnPolicy)
+                    ;; Per budget: three request states, three polls, one execute and
+                    ;; two refusals. At the top, no previous refusal is possible.
+                    (assert.are.equal (- (* 9 limit) 3) states)
+                    ;; 20 replies per request, two poll answers, one batch settlement.
+                    (assert.are.equal (- (* 69 limit) 23) transitions))))))

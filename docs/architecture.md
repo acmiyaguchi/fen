@@ -292,8 +292,27 @@ The monitor sends distinct pairs of successive observations to Quint for `absNex
 It replays each scenario with cancellation at each observed yield.
 Run `make check-spec SPECS=spec/core/turn` to also check that hiding a cancelled tool result breaks conformance.
 
-The [machine tests](../packages/core/tests/turn/machine_test.fnl) separately enumerate two-request exchanges under both tool policies.
-These tests bound the inputs and assume callbacks return normally during cleanup.
+### Exhaustive turn policy check
+
+The same conformance test compares the [Fennel machine](../packages/core/src/fen/core/turn/machine.fnl) with an independent [Quint decision function](../spec/core/turn/policy.qnt).
+The [explorer](../spec/core/turn/policy.fnl) starts at the production cap under both tool policies and follows every reachable nonterminal state.
+It checks that omitting the tool choice gives the same initial state as `:auto`.
+A request has 20 inputs from five stop reasons (`:stop`, `:length`, `:tool-use`, `:aborted`, `:error`), presence or absence of tool calls, and whether steering was injected.
+A poll has two possible answers and each batch has one settlement input.
+The explorer uses a fixed provider error message.
+The [short exchange tests](../packages/core/tests/turn/machine_test.fnl) also cover missing error text and invalid phase transitions.
+
+At a cap of 1,000 requests this covers **8,997 nonterminal states and 68,977 transitions**.
+The worklist keeps the exact remaining budget, phase, tool policy and refusal count.
+For each transition Quint checks the next command, tool policy, refusal count and exact budget change, or the terminal reason.
+Quint needs only the zero-budget guard to decide whether another request is legal.
+The harness deduplicates identical assertions including the observed output, yielding 78 checks.
+A wrong decrement at a single budget creates a distinct failing assertion.
+Each assertion records a concrete source state as `phase/remaining/disabled/refusals` for reproduction.
+
+Exhaustiveness here applies to this finite input set and deterministic machine.
+It assumes that decisions depend only on the projected state and input.
+The separate transcript checks sample runtime interleavings and assume callbacks return normally during cleanup.
 The induction proof for the abstract model does not prove all Fennel executions.
 
 ## Design principles
