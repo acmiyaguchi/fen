@@ -26,6 +26,7 @@ That is why the replay rule also has its own laws (`replay/`), checked independe
 | Primitive | Issue | Status | Refined or used by |
 | --- | --- | --- | --- |
 | [context](context/model.qnt) — provider-visible history | — | three laws bounded through length four and every split | [Fennel conformance](context/conform_test.fnl) for visibility, token eligibility and the agent request path |
+| [batch](batch/model.qnt) — tool calls grouped into runs, and one parallel run executed | — | planner: five laws bounded through four calls and every cut (~45 s); machine: thirteen laws bounded to ten runtime commands (~95 s) | Fennel conformance for every planner step and reachable machine transition, and agent execution of 340 call lists |
 | [turn](turn/abstract.qnt): close-turn | #668 | abstract spec proved inductively (~10 s) and to 10 steps | agent-loop: `currentRefines`/`fixedRefines` monitors on the integration model (sampled), and `proofs/loop` (bounded-safe to 12 steps) |
 | [replay](replay/model.qnt): replay of a log cut anywhere | #668 | six laws bounded-safe over every log of up to 5 entries (2–13 s each) | sessions (`fixed` replay, provider check, doctor; `proofs/replay` checks the sessions projection against the same laws) |
 | [store](store/abstract.qnt): kernel lock plus atomic replace | #669 | abstract spec proved inductively (~5 s) and to 10 steps | sessions (`proofs/lock`, `proofs/persistence`), auth (`proofs/rotation`), tools (`proofs/file-commit`) |
@@ -52,6 +53,94 @@ It captures the agent request with identity conversion, checks and removes the p
 
 **Evidence.** [Bounds](context/verify.tsv), [witnesses](context/witnesses.qnt) and [mutants](context/mutants.tsv) cover the projection independently of provider serialization.
 See the [ledger](../../docs/formal-core.md#verification-ledger) for the distinct model and implementation domains.
+
+## batch
+
+The primitive has two parts.
+The planner groups one reply's tool calls into serial calls and capped parallel runs.
+The machine executes one parallel run and decides which results the transcript receives.
+Both are pure decisions in the `decisions` group; the agent owns coroutines, the task table and the transcript.
+
+### Planner
+
+**Domain and owner.** The agent plans the tool calls of one assistant reply before executing any of them.
+Each call contributes whether its tool opted in to concurrency, whether it conflicts with another same-file edit, and the tool's raw cap.
+Whether the caller can yield applies to the whole reply.
+Detecting conflicts stays in the runtime.
+
+**Definition.** [The projection](batch/plan.qnt) maps an ordered call list to a list of runs.
+A call is eligible when the caller can yield, its tool is parallel-safe and it has no edit conflict.
+Every ineligible call is a serial run of one, and consecutive eligible calls form one parallel run.
+A raw cap normalizes to its floor, a positive fraction to one, and anything else to the default of four.
+A parallel run's cap is the smallest normalized cap among its calls.
+`plan` is the left fold of the decision step `extend`, exactly as the runtime performs it.
+
+**Laws.** Each law is stated with independent oracles, so a wrong planner rule cannot weaken its own check.
+
+| Law | Statement | Violated by |
+| --- | --- | --- |
+| `cover` | Joining the runs gives every position exactly once, in order | Dropping or reordering a call |
+| `shape` | A serial run is one ineligible call; a parallel run holds only eligible calls | An edit conflict joining a run, or a fractional cap rounding to zero |
+| `maximal` | Two parallel runs are never adjacent | Starting a new run for every parallel call |
+| `minimum` | A parallel run's cap is at least one and equals the smallest normalized cap of its members | Using the largest cap |
+| `barrier` | When either side of a cut is a serial call or an end, planning each side and joining equals planning the whole | Losing positions after a barrier |
+
+The barrier law is what lets serial tools act as scheduling barriers: execution on one side of a barrier cannot change the plan on the other.
+
+**Implementation mapping.** [`fen.core.batch.plan`](../../packages/core/src/fen/core/batch/plan.fnl) exports `extend : Run? × bool × Call → Run?`, where nil corresponds to the model's cap 0.
+The agent folds it over each reply's calls and flushes the open run before each serial call and at the end.
+[The step conformance test](batch/plan_conform_test.fnl) maps each concrete raw cap to its model class (positive or not, and its floor).
+It observes `extend` for 13 concrete caps on every combination of open run, cooperation, safety and conflict, and checks the 240 distinct claims against Quint.
+[The execution conformance test](batch/agent_conform_test.fnl) observes the fold.
+It runs the real agent on all 340 call lists of one to four calls over four tools (serial, and parallel-safe with caps 1, 2 and 8).
+Each call yields at least once, so a run's observed width is the smaller of its cap and its length.
+A call joins the open run until a result is committed, which recovers the runs from the trace.
+α maps a plan to `widths`: positions and width, forgetting whether a one-call run was parallel, which execution cannot observe.
+
+### Machine
+
+**Domain and owner.** The machine decides one parallel run over counters only: tasks launched, live, completed, the last task that finished on its own, and the first reason the run unwound.
+The runtime performs each command named by `phase` and reports what happened as the next input.
+It launches a task, resumes every live child once per round, yields the parent, cancels live children, and finally commits results 1..last in call order before returning or re-raising.
+Calls after `last` stay open for the close-turn boundary, as in the [turn contract](#turn).
+
+**Definition.** [The transitions](batch/machine.qnt), guarded by `accepts`, and `settle`, which chooses one task's result from its own ending and the unwind reason.
+
+**Laws.** [The checked model](batch/model.qnt) drives the machine with an adversarial runtime.
+Children finish in any order with any outcome, the parent may unwind at any yield, and a cancelled child may finish, fail or yield again.
+Ghost state records what really happened to each task, so the laws never trust the machine's counters.
+
+| Law | Statement | Violated by |
+| --- | --- | --- |
+| `accepted` | Every input the runtime gives is one the phase accepts | — |
+| `capRespected` | At most cap children are live | Launching one past the cap |
+| `countersMatch` | Live and completed counters agree with the ghost task states | — |
+| `launchOrder` | Tasks launch in call order | — |
+| `unwindFirst` | The run reports the first reason it unwound | A cancelled child overwriting an earlier error |
+| `noYieldUnwound` | The parent never yields after an unwind | — |
+| `commitOrder` | Results are committed for tasks 1..last, in call order, once each | Committing in finish order |
+| `deterministic` | Each result depends only on its own task's ending and the unwind reason | Labelling interrupted calls as cancelled |
+| `keepsFinished` | A task that finished on its own always has its result committed | Letting the latest finisher set the prefix |
+| `allOnSuccess` | Without an unwind every call is answered | — |
+| `childrenSettled` | No child is running when the run ends | Returning without cancelling live children |
+| `leftOpen` | Calls after last stay open for close-turn | — |
+| `refinesAnswer` | Each step leaves the open calls alone or answers a prefix of them | Answering only the last finished call |
+
+`refinesAnswer` imports `answeredPrefix` from the [turn contract](turn/abstract.qnt), so a batch step is an abstract `answer` step or a stutter.
+`deterministic` is the per-trace form of deterministic observation under nondeterministic completion: the committed sequence is a function of the task outcomes, not of their finishing order.
+
+**Implementation mapping.** [`fen.core.batch.machine`](../../packages/core/src/fen/core/batch/machine.fnl) mirrors the Quint transitions, with nil for the model's `"none"`.
+[The machine conformance test](batch/machine_conform_test.fnl) explores every reachable state for one to three tasks and caps one to three, with ghost task states and a round cursor.
+It checks every distinct transition and settlement against Quint, 1,248 claims in about seven seconds.
+Refusal depends only on the phase and input kind, through `accepts`: Quint checks each pair once, and Fennel must raise in every reachable state exactly when `accepts?` refuses.
+The execution conformance test above also checks the machine's observable behavior: under forward and reverse finish orders, every call is answered once, in call order, and both transcripts are identical.
+
+**Evidence.** [Bounds](batch/verify.tsv), [witnesses](batch/witnesses.qnt) and [mutants](batch/mutants.tsv) for both parts.
+The negative conformance run reports a fractional cap as zero, drops a finished result, and reports results in finish order; each file fails on its own.
+The fractional cap is the bug this extraction fixed: the agent previously rounded a cap of 0.5 down to 0 and never launched the run.
+Unverified: cancellation and crash paths through the real agent are covered by example tests in [agent_test.fnl](../../packages/core/tests/agent_test.fnl), not enumerated.
+Edit-conflict detection is observed only through `extend` and example tests.
+The [agent-loop integration model](../agent-loop/model.qnt) still answers a whole batch on cancel and ignores the cap; this primitive now describes the code.
 
 ## turn
 

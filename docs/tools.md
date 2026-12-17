@@ -246,6 +246,8 @@ These fields are not provider-visible tool schema; descriptors omit them before 
 Only tools whose executions do not share mutable Lua state or mutate the same resources should opt in.
 The first-party `subagent` companion is parallel-safe because each call supervises an isolated child `fen` process, and it defaults to a cap of 4 concurrent children per consecutive batch.
 All non-opted-in tools, including file mutation tools, continue to run serially.
+A run of consecutive parallel-safe calls uses the smallest cap among its tools.
+A cap is rounded down to a whole number, a positive fraction counts as one, and a missing or invalid cap means four.
 
 The first-party `todo` companion extension is disabled by default.
 Enable it with `/extensions enable todo` or `"extensions": {"todo": {"enabled": true}}` in settings.

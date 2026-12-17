@@ -28,6 +28,7 @@ W includes the external world, pending work and runtime-owned data.
 Interpretation is a relation because identical requests can time out, fail or return different results.
 An interpreter may suspend and later resume.
 Specify which effects may run concurrently, which results must be committed in order, and who reconciles interruptions.
+The [batch primitive](../spec/core/README.md#batch) is a worked example: a pure machine decides a parallel run, and the agent interprets its commands with coroutines.
 
 ### Example 1 — A turn transition
 
@@ -160,6 +161,8 @@ The [evidence definitions](../spec/README.md#kinds-of-evidence) distinguish mode
 | The agent preserves order, identity and both algebraic laws | The same test enumerates 1,555 histories of length zero through four from six representative messages and checks every split with a fake provider. |
 | Turn decisions agree with Quint | [Finite exploration](architecture.md#exhaustive-turn-policy-check) from the production cap, over the listed inputs and both tool policies. |
 | A closed turn has no unanswered calls | [Inductive model invariant](../spec/core/turn/verify.tsv), [bounded loop refinement](../spec/agent-loop/proofs/loop/verify.tsv) and [observed runtime traces](../spec/core/turn/conform_test.fnl). |
+| Tool calls group into serial calls and capped parallel runs | [Quint model](../spec/core/batch/plan.qnt) and [bounded check](../spec/core/batch/verify.tsv) of five laws over every list of up to four calls from 20 classes, both cooperation modes and every cut. [Step conformance](../spec/core/batch/plan_conform_test.fnl) compares all 240 distinct planner steps; [execution conformance](../spec/core/batch/agent_conform_test.fnl) runs the agent on 340 call lists and matches the observed runs and widths. |
+| A parallel run commits results in call order, independently of completion order, and refines the turn contract's answer step | [Bounded check](../spec/core/batch/verify.tsv) of thirteen laws for ten runtime commands over one to three tasks, caps one to three, every resume outcome and unwind. [Machine conformance](../spec/core/batch/machine_conform_test.fnl) checks every reachable transition from 4,078 states; execution conformance shows identical transcripts under opposite finish orders. Agent cancellation paths are example-tested only. |
 | Decision modules use restricted operations | [Source check](architecture.md#effect-containment) under the documented assumptions about plain data, builtins and compilation. |
 
 The 18 classes combine three roles (user, assistant, tool result), three stop reasons (ordinary stop, error, abort) and two content shapes (empty, nonempty).

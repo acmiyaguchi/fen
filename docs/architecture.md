@@ -226,7 +226,7 @@ A new dependency changes what every caller can reach, so review changes to the a
 | --- | --- |
 | util | Shared libraries that cannot import core or the application |
 | foundation | Core records, accounting rules and small independent helpers |
-| decisions | Turn and provider context decisions checked for effect containment |
+| decisions | Turn, provider context, tool batch planning and parallel run decisions checked for effect containment |
 | state | Persistent task and extension identities |
 | services | Storage, settings, diagnostics, contribution storage and events |
 | scheduler | Session ownership and job scheduling |
@@ -256,6 +256,7 @@ It checks module initialization and every named function, including unused helpe
 
 - Arguments and immutable `let` bindings supply data.
   Functions may read fields, construct tables, use literal `case` patterns, branch, compare, concatenate and do arithmetic.
+  They may also call `tonumber` and `math.floor` on that data.
   Field lookup, length and string conversion assume plain data.
   The standard `assert` and `error` functions may signal invalid inputs.
 - A direct call to a previously checked local function is allowed.
