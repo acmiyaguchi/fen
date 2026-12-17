@@ -210,6 +210,92 @@ The tool paths do not pair calls themselves; they stop and unwind.
 After a natural stop the loop continues only when a queued steering or follow-up line was actually appended.
 Queued input and the session holder live in core `fen.core.tasks` (see [extensions.md](extensions.md#steering-queue-service)): a turn or an exclusive job (`/reload`, `/handoff`, compaction) holds the session only when the one scheduler (`next-job!`, turns first) starts it, with its coroutine registered in the job table and a body that releases on every exit; cancel is fenced on the holder id; steer lines exist only while their turn holds and are handed back as `:steering-returned` when it releases; the agent itself only drains the `get-steering`/`get-follow-up` callbacks.
 
+## Executable dependency contract
+
+Run `make check-architecture` to check the current sources against
+[`scripts/architecture/rules.fnl`](../scripts/architecture/rules.fnl).
+The check also runs under `make check`.
+Every core module belongs to exactly one group.
+When adding a module, choose the narrowest group that provides the dependencies it needs.
+A new dependency changes what every caller can reach, so review changes to the allowed groups separately from changes to membership.
+
+| Group | Responsibility |
+| --- | --- |
+| util | Shared libraries that cannot import core or the application |
+| foundation | Core records, accounting rules and small independent helpers |
+| machines | Turn decisions with no imports from other fen modules |
+| state | Persistent task and extension identities |
+| services | Storage, settings, diagnostics, contribution storage and events |
+| scheduler | Session ownership and job scheduling |
+| registry | Registration, validation and lookup |
+| runtime | Agent, model, tool and turn orchestration |
+| loader | Discovery, bootstrap and reload |
+
+The rules list allowed **direct** dependencies, including dependencies within a group.
+Permissions between distinct groups must themselves form an acyclic graph, even before the code uses those permissions.
+The existing `layer/deps` lint rule separately checks dependencies between rocks.
+For example, the scheduler can publish events through services, but services cannot reach back into the scheduler, even via another lower group.
+A core import of an application or extension implementation also fails.
+The checker reads the same literal imports as the [module diagrams](graphs/modules.dot).
+It checks boundaries for late and optional imports too, but only ordinary load-time imports and macro imports participate in cycle detection.
+A late lookup of the scheduler from a long-lived callback can therefore pick up reloaded behavior.
+
+### What can we verify?
+
+Dependency checks establish properties of the scanned graph.
+Computed imports, globals, callbacks and table mutation can bypass that graph.
+Even a foundation module can read a clock.
+Group membership alone establishes neither purity nor correct behavior.
+
+For behavior, start with a small transition system and state its safety properties in [Quint](../spec/core/README.md).
+For example, [close-turn](../spec/core/turn/abstract.qnt) tracks open call IDs and the outcome.
+Project real history into that state at observable boundaries, without first repairing the history.
+A parallel batch may answer a prefix of the open calls, and closing must leave none unanswered.
+A useful negative test drops one result on cancellation and checks that the monitor rejects the trace.
+An internal step may leave the projection unchanged, so this safety check alone cannot establish eventual completion.
+
+Keep three claims separate in reviews.
+
+- The architecture check constrains literal dependencies in this checkout.
+- Model checking or induction establishes the stated property for the model within the [reported bounds](../spec/README.md).
+- Replaying traces against Fennel checks those executions.
+  Proving the implementation for all inputs would additionally require a semantics for the code under review and a refinement proof covering every step, including errors and yields.
+
+Keep the trusted boundary explicit for each proof.
+For example, the scheduler can decide which holder may release a job while relying on the runtime to report spawn failures and resume suspended work.
+Extract a decision into a standalone machine when doing so makes that boundary smaller or a property easier to check.
+
+### Checking agent turns
+
+[The turn machine](../packages/core/src/fen/core/turn/machine.fnl) owns the remaining request budget and the retry allowance under `:tool-choice :none`.
+Its phase tells [the agent](../packages/core/src/fen/core/agent.fnl) which effect to perform next.
+
+| Phase | What the runtime reports | Next phase |
+| --- | --- | --- |
+| `:request` | `:reply` with stop reason, presence of tool calls and whether steering was injected | `:execute`, `:refuse`, `:poll` or `:failed` |
+| `:execute` or `:refuse` | `:settled` after every result is in the transcript | `:request` or `:failed` |
+| `:poll` | `:polled` with whether a user line was actually appended | `:request`, `:done` or `:failed` |
+
+The last permitted response can finish normally.
+Only a request for another iteration exhausts the budget.
+An injected user line resets the refusal allowance.
+The runtime owns the transcript, so cancellation or a thrown error can bypass the next machine input.
+The protected loop then exits through `close-turn!`, which pairs outstanding calls from actual history.
+
+Run `make test TESTS=spec/core/turn/conform_test.fnl` inside `nix develop`.
+The [monitor](../spec/core/turn/conform_test.fnl) observes the real agent with scripted providers and tools.
+It checks each result ID against the next outstanding call, toggles reply parity for context-visible model replies, and ignores provider errors and empty abort markers when determining the last context role.
+Ordinary errors require an error event.
+For crashes the test acts as the caller and treats the rethrown exception as its error signal.
+This checks the agent and caller boundary together and assumes the caller reports the exception.
+The monitor sends distinct pairs of successive observations to Quint for `absNext` and `absInv` checks.
+It replays each scenario with cancellation at each observed yield.
+Run `make check-spec SPECS=spec/core/turn` to also check that hiding a cancelled tool result breaks conformance.
+
+The [machine tests](../packages/core/tests/turn/machine_test.fnl) separately enumerate two-request exchanges under both tool policies.
+These tests bound the inputs and assume callbacks return normally during cleanup.
+The induction proof for the abstract model does not prove all Fennel executions.
+
 ## Design principles
 
 These shape the core API and what the generated docs cover. They are values, not

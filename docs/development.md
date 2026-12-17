@@ -44,7 +44,8 @@ make test BUSTED_ARGS='--filter=foo' # focused fast test-name run
 make test-list                      # inspect Busted names/tags without running
 make test-shuffle REPEAT=3          # shake out order/state leakage
 make smoke-mock                     # deterministic local provider/tool smoke
-make check                          # fennel-check + format check + doc validation + tests
+make check-architecture             # core dependency groups and load-time cycles
+make check                          # static checks, documentation and the full test suite
 ```
 
 Run these inside `nix develop` (direnv's `use flake` enters it automatically).
@@ -242,6 +243,9 @@ Each documented id must resolve to an export or contract entry, summaries are re
 `fennel scripts/docs/check-links.fnl` validates relative Markdown links between hand-written docs.
 File targets must exist, and `.md#anchor` / same-file `#anchor` targets must resolve to a heading under GitHub's slug rules.
 External links, `*.html` and `docs/generated/` site-only targets, and vendored docs are skipped; `make check` runs it alongside the `@doc` check.
+
+When moving or adding a core module, update its group in the [executable dependency contract](architecture.md#executable-dependency-contract) and run `make check-architecture`.
+Run `make graphs` to refresh the diagrams after changing imports.
 
 `make lint` (`scripts/lint/lint.fnl`) statically checks the layering and hot-reload rules: `layer/deps` (a cross-rock `require` must be covered by the requiring rock's rockspec dependencies, transitively; an extension without a rockspec is bundled-only, so it may require anything but no published rock may require it; a module missing from its rock's `build.install.lua` is source-only and not checked as a requirer), `reload/list` (an extension's manifest lists every module it ships in `:reload-modules` or `:reload-exclude`, and nothing it does not ship), `reload/state` (a reloadable module must not mutate a module-level `var` or table literal at call time; see [Rules for new code](#rules-for-new-code)), `require/resolve` (every literal `require`, `pcall require`, `import-macros`, and `package.loaded` mock of a `fen.*` module, in sources, tests, spec harnesses, and scripts, names a module some source file or rockspec provides; made-up test modules go under `fen.test.*` or carry `fake` in the name), and `rockspec/installs` (each rock's `build.install.lua` lists exactly its source modules, at the `.lrbuild/` path the build writes).
 Run `make lint` after renaming or moving a module: it catches every caller, mock, and rockspec entry left behind.

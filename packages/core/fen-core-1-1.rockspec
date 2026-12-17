@@ -86,6 +86,7 @@ set -eu
          ["fen.core.tool_policy"] = ".lrbuild/core/tool_policy.lua",
          ["fen.core.tools"] = ".lrbuild/core/tools.lua",
          ["fen.core.turn.lifecycle"] = ".lrbuild/core/turn/lifecycle.lua",
+         ["fen.core.turn.machine"] = ".lrbuild/core/turn/machine.lua",
          ["fen.core.turn.result"] = ".lrbuild/core/turn/result.lua",
          ["fen.core.turn.submit"] = ".lrbuild/core/turn/submit.lua",
          ["fen.core.types"] = ".lrbuild/core/types.lua",

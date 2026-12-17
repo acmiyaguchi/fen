@@ -31,6 +31,7 @@ digraph fen_modules_clustered {
     "fen.core.tool_policy" [fillcolor="lightyellow", label="fen.core.tool_policy", style="filled", tooltip="packages/core/src/fen/core/tool_policy.fnl persistent"];
     "fen.core.tools" [fillcolor="lightyellow", label="fen.core.tools", style="filled", tooltip="packages/core/src/fen/core/tools.fnl persistent"];
     "fen.core.turn.lifecycle" [fillcolor="lightyellow", label="fen.core.turn.lifecycle", style="filled", tooltip="packages/core/src/fen/core/turn/lifecycle.fnl persistent"];
+    "fen.core.turn.machine" [fillcolor="lightyellow", label="fen.core.turn.machine", style="filled", tooltip="packages/core/src/fen/core/turn/machine.fnl persistent"];
     "fen.core.turn.result" [fillcolor="lightyellow", label="fen.core.turn.result", style="filled", tooltip="packages/core/src/fen/core/turn/result.fnl persistent"];
     "fen.core.turn.submit" [fillcolor="lightyellow", label="fen.core.turn.submit", style="filled", tooltip="packages/core/src/fen/core/turn/submit.fnl persistent"];
     "fen.core.types" [fillcolor="lightyellow", label="fen.core.types", style="filled", tooltip="packages/core/src/fen/core/types.fnl persistent"];
@@ -542,6 +543,7 @@ digraph fen_modules_clustered {
   "fen.core.agent" -> "fen.core.llm";
   "fen.core.agent" -> "fen.core.tokens";
   "fen.core.agent" -> "fen.core.tools";
+  "fen.core.agent" -> "fen.core.turn.machine";
   "fen.core.agent" -> "fen.core.types";
   "fen.core.agent" -> "fen.util.clock";
   "fen.core.agent" -> "fen.util.coroutines";

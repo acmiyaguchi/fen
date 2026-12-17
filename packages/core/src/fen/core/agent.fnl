@@ -1,5 +1,6 @@
 ;; Agent loop over canonical messages; wire shaping/auth/transport live in providers.
 
+(local turn (require :fen.core.turn.machine))
 (local llm (require :fen.core.llm))
 (local tools-mod (require :fen.core.tools))
 (local types (require :fen.core.types))
@@ -631,104 +632,66 @@
     (llm.complete agent.provider-name (or ?model agent.model) context opts
                   ?on-event ?yield-fn)))
 
-(fn tool-turn? [asst]
-  "Dispatch on content, not on the stop label (#606, pi-mono's rule): a reply
-   that is neither an error nor aborted and carries tool calls takes the tool
-   path, even when it stopped on `:length` or an incomplete status."
-  (and (not= asst.stop-reason :error) (not= asst.stop-reason :aborted)
-       (> (length (assistant-tool-calls asst)) 0)))
-
-(fn fail-step [agent err-text]
-  "Announce an error exit on the bus; returns the step's `[error] ...` text."
-  (emit agent {:type :error :error err-text})
-  (.. "[error] " err-text))
-
-(fn step-loop [agent ?yield! ?tool-choice]
-  "Shared body of `step`. ?yield! nil = blocking mode (no yields, plain
-   llm.complete, blocking tool execute). ?yield! present = cooperative
-   mode (yields between phases, threads on-stream + yield-fn into
-   `llm.complete` so the dispatcher picks streaming/coop transports, and
-   forwards yield-fn into each tool's :execute so coop-aware tools can
-   yield).
-
-   `step` always wraps this in a protected call and owns the close-turn boundary:
-   any unwind (cancel or crash) leaves pairing to it, so no path here pairs
-   calls on the way out.
-
-   `?tool-choice :none` keeps tool definitions in the request but tells the
-   provider not to call tools; tool calls that arrive anyway are refused with
-   paired error results. The model gets one more turn to answer in text; a
-   second refused turn ends the step with an error. Injected steering or
-   follow-up input starts a fresh allowance.
-
-   Returns (values text status ?error): status is :ok or :error. Every
-   error exit (provider error, second refusal, safety cap) emits `:error`."
-  (var done? false)
-  (var refused-turns 0)
-  (var final nil)
-  (var status :ok)
-  (var err nil)
-  (var safety SAFETY-CAP)
-
-  (fn stop-with-error! [err-text]
-    (set err err-text)
-    (set status :error)
-    (set final (fail-step agent err-text))
-    (set done? true))
-
-  (while (and (not done?) (> safety 0))
-    (set safety (- safety 1))
-    (when (> (inject-user-lines! agent (agent.get-steering) :steering-injected)
-             0)
-      (set refused-turns 0))
+(fn request-reply! [agent ?yield! ?tool-choice]
+  (let [steered? (> (inject-user-lines! agent (agent.get-steering)
+                                        :steering-injected)
+                    0)]
     (emit agent {:type :llm-start
                  :provider agent.provider-name
                  :model agent.model})
     (when ?yield! (?yield!))
     (let [context (build-context agent)
           opts (build-options agent ?tool-choice)
-          ;; Monotonic wall-clock around the provider round-trip; persisted into usage.
           t0 (clock.monotonic-ms)
-          (asst stream-state) (complete-once agent context opts ?yield!)
-          streamed? (and stream-state stream-state.visible?)]
+          (asst stream) (complete-once agent context opts ?yield!)]
       (when asst.usage
         (set asst.usage.latency-ms (- (clock.monotonic-ms) t0)))
       (emit agent {:type :llm-end :usage asst.usage})
-      ;; A fresh emitted set per assistant: the boundary pairs this reply's calls.
       (set agent.emitted-tool-calls {})
       (append-message! agent asst)
       (when ?yield! (?yield!))
-      (if (= asst.stop-reason :error)
-          (do
-            (finish-stream-display agent stream-state false)
-            (stop-with-error! (tostring (or asst.error-message "unknown"))))
-          (tool-turn? asst)
-          (do
-            (if streamed?
-                (finish-stream-display agent stream-state false)
-                (emit-assistant-display agent asst false))
-            (if (= ?tool-choice :none)
-                (do
-                  (refuse-tool-calls! agent (assistant-tool-calls asst))
-                  (set refused-turns (+ refused-turns 1))
-                  (when (> refused-turns 1)
-                    (stop-with-error! "model called tools while tool-choice is none")))
-                (run-tool-calls agent (assistant-tool-calls asst) ?yield!)))
-          (let [text (types.assistant-text asst)]
-            (if streamed?
-                (finish-stream-display agent stream-state true)
-                (when (not (emit-assistant-display agent asst true))
-                  (emit agent {:type :assistant-text :text text})))
-            (set final text)
-            (set done? true)
-            (when (inject-after-natural-stop! agent)
-              (set refused-turns 0)
-              (set done? false))))))
-  (when (not done?)
-    ;; The safety cap is an ordinary error exit (#610): announced like the others.
-    (log.warn (.. "agent: hit step safety cap (" SAFETY-CAP " turns)"))
-    (stop-with-error! "tool-call loop exceeded safety cap"))
-  (values final status err))
+      (values asst stream steered?))))
+
+(fn step-loop [agent ?yield! ?tool-choice]
+  "Interpret turn commands. A failed or cancelled effect unwinds to step's
+   single close-turn! boundary with the actual transcript still intact."
+  (var state (turn.initial SAFETY-CAP ?tool-choice))
+  (var final nil)
+  (while (= state.phase :request)
+    (let [(asst stream steered?) (request-reply! agent ?yield! ?tool-choice)
+          calls (assistant-tool-calls asst)
+          command (turn.step state
+                             {:type :reply
+                              : steered?
+                              :stop asst.stop-reason
+                              :calls? (> (length calls) 0)
+                              :error asst.error-message})
+          final? (= command.phase :poll)]
+      (when final? (set final (types.assistant-text asst)))
+      (if (or (= command.phase :failed) (?. stream :visible?))
+          (finish-stream-display agent stream final?)
+          (let [displayed? (emit-assistant-display agent asst final?)]
+            (when (and final? (not displayed?))
+              (emit agent {:type :assistant-text :text final}))))
+      (set state
+           (case command.phase
+             :failed command
+             :poll (turn.step command
+                              {:type :polled
+                               :injected? (inject-after-natural-stop! agent)})
+             :refuse (do
+                       (refuse-tool-calls! agent calls)
+                       (turn.step command {:type :settled}))
+             :execute (do
+                        (run-tool-calls agent calls ?yield!)
+                        (turn.step command {:type :settled}))))))
+  (if (= state.phase :done)
+      (values final :ok nil)
+      (let [err (tostring state.error)]
+        (when state.cap?
+          (log.warn (.. "agent: hit step safety cap (" SAFETY-CAP " turns)")))
+        (emit agent {:type :error :error err})
+        (values (.. "[error] " err) :error err))))
 
 (fn append-aborted-assistant! [agent]
   (append-message! agent

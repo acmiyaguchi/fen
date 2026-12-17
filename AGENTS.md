@@ -84,7 +84,8 @@ Keep the architectural core small; `docs/architecture.md#design-principles` is t
 - Mock modules in tests via `package.loaded` before requiring the module under test.
 - All HTTP goes through `fen.util.http.request` and `fen_http.so`; do not reintroduce `lua-curl`.
 - The TUI uses termbox2; do not reintroduce `lcurses`.
-- Launcher scripts are POSIX `sh`; avoid bashisms.
+- Prefer Lua or Fennel for all checked-in scripts, including development, build, test, and documentation tooling.
+- Keep launcher scripts in POSIX `sh` and avoid bashisms.
 - Built-in tools stay POSIX-oriented; `edit` is exact-byte match, and `grep`/`find` shell out.
 - Extension state/registries live in `fen.core.extensions.state`; behavior lives in reloadable `fen.core.extensions.*` modules.
 
