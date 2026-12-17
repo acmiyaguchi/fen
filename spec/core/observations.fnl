@@ -1,18 +1,31 @@
 ;; Check distinct Fennel observations as ground assertions against a self-contained Quint module.
 (local testing (require :fen.testing))
 
-(fn verify [edges source module-name finally]
-  (let [dir (testing.make-tmpdir)
+(fn verify [edges source module-name finally ?chunk]
+  "Assert each distinct claim in `edges` against `source`. With ?chunk above
+   one, that many claims share a run, which keeps thousands of claims fast; a
+   failure then names the run, whose claims are listed in the report."
+  (let [chunk (or ?chunk 1)
+        dir (testing.make-tmpdir)
         file (.. dir "/observed.qnt")
         lines ["module observed {"
                (string.format "  import %s.* from %q" module-name "./subject")]]
     (finally #(testing.rmtree dir))
     (testing.write-file (.. dir "/subject.qnt") (testing.read-file! source))
-    (each [i edge (ipairs (doto (icollect [e (pairs edges)] e)
-                            (table.sort)))]
-      (table.insert lines
-                    (.. "  run edge" i "Test = assert(" edge ") // "
-                        (tostring (. edges edge)))))
+    (let [sorted (doto (icollect [e (pairs edges)] e)
+                   (table.sort))]
+      (if (= chunk 1)
+          (each [i edge (ipairs sorted)]
+            (table.insert lines
+                          (.. "  run edge" i "Test = assert(" edge ") // "
+                              (tostring (. edges edge)))))
+          (for [first 1 (length sorted) chunk]
+            (table.insert lines (.. "  run edge" first "Test = assert(and {"))
+            (for [i first (math.min (length sorted) (+ first chunk -1))]
+              (table.insert lines
+                            (.. "    " (. sorted i) ", // "
+                                (tostring (. edges (. sorted i))))))
+            (table.insert lines "  })"))))
     (table.insert lines "}")
     (testing.write-file file (table.concat lines "\n"))
     (let [log (.. dir "/report")

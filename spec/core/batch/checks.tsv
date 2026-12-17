@@ -4,3 +4,16 @@ batchPlanLaws	shape	holds
 batchPlanLaws	maximal	holds
 batchPlanLaws	minimum	holds
 batchPlanLaws	barrier	holds
+batchMachineLaws	accepted	holds
+batchMachineLaws	capRespected	holds
+batchMachineLaws	countersMatch	holds
+batchMachineLaws	launchOrder	holds
+batchMachineLaws	unwindFirst	holds
+batchMachineLaws	noYieldUnwound	holds
+batchMachineLaws	commitOrder	holds
+batchMachineLaws	deterministic	holds
+batchMachineLaws	keepsFinished	holds
+batchMachineLaws	allOnSuccess	holds
+batchMachineLaws	childrenSettled	holds
+batchMachineLaws	leftOpen	holds
+batchMachineLaws	refinesAnswer	holds

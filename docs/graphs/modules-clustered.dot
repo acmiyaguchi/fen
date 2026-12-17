@@ -14,6 +14,7 @@ digraph fen_modules_clustered {
     style=rounded;
     color=gray70;
     "fen.core.agent" [fillcolor="lightyellow", label="fen.core.agent", style="filled", tooltip="packages/core/src/fen/core/agent.fnl persistent"];
+    "fen.core.batch.machine" [fillcolor="lightyellow", label="fen.core.batch.machine", style="filled", tooltip="packages/core/src/fen/core/batch/machine.fnl persistent"];
     "fen.core.batch.plan" [fillcolor="lightyellow", label="fen.core.batch.plan", style="filled", tooltip="packages/core/src/fen/core/batch/plan.fnl persistent"];
     "fen.core.binary" [fillcolor="lightyellow", label="fen.core.binary", style="filled", tooltip="packages/core/src/fen/core/binary.fnl persistent"];
     "fen.core.context" [fillcolor="lightyellow", label="fen.core.context", style="filled", tooltip="packages/core/src/fen/core/context.fnl persistent"];
@@ -541,6 +542,7 @@ digraph fen_modules_clustered {
   "fen.cli.help" -> "fen.cli.flags";
   "fen.cli.parse" -> "fen.cli.flags";
   "fen.cli.providers" -> "fen.cli.help";
+  "fen.core.agent" -> "fen.core.batch.machine";
   "fen.core.agent" -> "fen.core.batch.plan";
   "fen.core.agent" -> "fen.core.context";
   "fen.core.agent" -> "fen.core.extensions.register.session_backend";

@@ -2,6 +2,7 @@
 
 (local projection (require :fen.core.context))
 (local batch-plan (require :fen.core.batch.plan))
+(local batch-machine (require :fen.core.batch.machine))
 (local turn (require :fen.core.turn.machine))
 (local llm (require :fen.core.llm))
 (local tools-mod (require :fen.core.tools))
@@ -405,101 +406,97 @@
             (append-tool-failure! agent tc out-or-err true)))))
 
 (fn run-parallel-tool-batch [agent tasks cap ?yield!]
-  "Run a consecutive batch of explicitly parallel-safe tool calls. Results are
-   appended after the batch in original order, regardless of completion order;
-   on cancel or error, finished children keep their results and the rest of the
-   batch is answered, still in call order. Raises any error or cancel observed."
-  (let [ctx (tool-context agent)
-        n (length tasks)]
-    (var next-index 1)
-    (var active 0)
-    (var completed 0)
-    (var unwound-err nil)
+  "Run a consecutive batch of explicitly parallel-safe tool calls by
+   interpreting fen.core.batch.machine. Results are appended after the batch in
+   call order, regardless of completion order; on cancel or error, finished
+   children keep their results, earlier unfinished ones are answered, and later
+   ones are left for the close-turn boundary. Raises any error or cancel observed."
+  (let [ctx (tool-context agent)]
+    (var state (batch-machine.initial (length tasks) cap))
+    (var thrown nil)
 
-    (fn mark-done! [task]
-      (when (not task.done?)
-        (set task.done? true)
-        (set active (- active 1))
-        (set completed (+ completed 1))))
+    (fn feed! [input]
+      (set state (batch-machine.step state input)))
 
     (fn child-yield [task]
       (when task.cancel? (error CANCEL-MARKER))
       (coroutine.yield)
       (when task.cancel? (error CANCEL-MARKER)))
 
-    (fn resume-task! [task]
-      (when (and task.co (not task.done?))
-        (let [(ok? out-or-err) (coroutine.resume task.co)]
-          (when (or (not ok?) (= (coroutine.status task.co) :dead))
-            (mark-done! task)
-            (if ok?
-                (set task.out out-or-err)
-                (= out-or-err CANCEL-MARKER)
-                (do
-                  (set task.cancelled? true)
-                  (set unwound-err (or unwound-err CANCEL-MARKER)))
-                (set task.error out-or-err))))))
+    (fn resume! [task]
+      "Resume one child once, record how it ended, and return the machine outcome."
+      (let [(ok? out-or-err) (coroutine.resume task.co)]
+        (set task.outcome (if (and ok? (not= (coroutine.status task.co) :dead))
+                              :suspended
+                              (= out-or-err CANCEL-MARKER)
+                              :cancelled
+                              (not out-or-err)
+                              :nil
+                              ok?
+                              (do
+                                (set task.out out-or-err)
+                                :ok)
+                              (do
+                                (set task.error out-or-err)
+                                :failed)))
+        task.outcome))
 
-    (fn launch-task! [task]
+    (fn live? [task]
+      (= task.outcome :suspended))
+
+    (fn round! [cancel?]
+      ;; On cancel each live child throws from its next yield, then one resume
+      ;; runs its cleanup; parallel-safe tools must release resources
+      ;; synchronously after observing cancel. A child that yields again is
+      ;; abandoned, so its yielded value never becomes a result.
+      (when cancel?
+        (each [_ task (ipairs tasks)]
+          (when (live? task) (set task.cancel? true))))
+      (each [i task (ipairs tasks)]
+        (when (live? task)
+          (let [outcome (resume! task)]
+            (when (and cancel? (= outcome :suspended))
+              (set task.outcome :abandoned))
+            (feed! {:type :resumed :index i : outcome}))))
+      (feed! {:type :round}))
+
+    (fn launch! [task]
       (set task.emitted? true)
       (emit-tool-call! agent task.tc)
       (set task.co
            (coroutines.create (fn []
                                 (tools-mod.execute-call agent.tools task.tc ctx
                                                         #(child-yield task)))))
-      (set active (+ active 1))
-      (resume-task! task))
+      (feed! {:type :launched :outcome (resume! task)}))
 
-    (fn cancel-active! []
-      ;; Each live child throws from its next yield, then one resume runs its cleanup;
-      ;; parallel-safe tools must release resources synchronously after observing cancel.
-      ;; Only a finished child produces a result; one that yields again is abandoned
-      ;; as cancelled, so its yielded value never becomes task.out.
-      (each [_ task (ipairs tasks)]
-        (when (and task.co (not task.done?))
-          (set task.cancel? true)))
-      (each [_ task (ipairs tasks)]
-        (when (and task.co (not task.done?))
-          (resume-task! task)
-          (when (not task.done?)
-            (set task.cancelled? true)))))
-
-    (while (and (< completed n) (not unwound-err))
-      (while (and (< active cap) (<= next-index n) (not unwound-err))
-        (launch-task! (. tasks next-index))
-        (set next-index (+ next-index 1)))
-      (when (and (< completed n) (not unwound-err))
-        (each [_ task (ipairs tasks)]
-          (resume-task! task))
-        (when (and (< completed n) (not unwound-err))
-          (let [(ok? thrown) (pcall ?yield!)]
-            (when (not ok?)
-              (set unwound-err thrown))))))
-    (when unwound-err
-      (cancel-active!))
-    (var last-finished 0)
-    (for [i 1 n]
+    (while (not= state.phase :commit)
+      (case state.phase
+        :launch (launch! (. tasks state.next))
+        :resume (round! false)
+        :cancel (round! true)
+        :yield (let [(ok? err) (pcall ?yield!)]
+                 (if ok?
+                     (feed! {:type :yielded})
+                     (do
+                       (set thrown err)
+                       (feed! {:type :unwound
+                               :unwind (if (= err CANCEL-MARKER) :cancel :error)}))))))
+    (for [i 1 state.last]
       (let [task (. tasks i)]
-        (when (or task.out task.error (and task.done? (not task.cancelled?)))
-          (set last-finished i))))
-    (for [i 1 last-finished]
-      (let [task (. tasks i)]
-        (if task.out
-            (append-tool-output! agent task.tc task.out)
-            task.error
-            (append-tool-failure! agent task.tc task.error task.emitted?)
-            (and task.done? (not task.cancelled?))
-            (append-tool-failure! agent task.tc "tool returned nil"
-                                  task.emitted?)
-            (= unwound-err CANCEL-MARKER)
-            (append-synthetic-tool-result! agent task.tc CANCELLED-RESULT
-                                           (not task.emitted?))
-            (append-synthetic-tool-result! agent task.tc
-                                           (.. "error: tool call interrupted: "
-                                               (text-util.first-line (tostring unwound-err)))
-                                           (not task.emitted?)))))
-    (when unwound-err
-      (error unwound-err 0))))
+        (case (batch-machine.settle (or task.outcome :pending) state.unwind)
+          :result (append-tool-output! agent task.tc task.out)
+          :failure (append-tool-failure! agent task.tc task.error task.emitted?)
+          :nil-failure
+          (append-tool-failure! agent task.tc "tool returned nil" task.emitted?)
+          :cancelled (append-synthetic-tool-result! agent task.tc
+                                                    CANCELLED-RESULT
+                                                    (not task.emitted?))
+          :interrupted (append-synthetic-tool-result! agent task.tc
+                                                      (.. "error: tool call interrupted: "
+                                                          (text-util.first-line (tostring thrown)))
+                                                      (not task.emitted?)))))
+    (when state.unwind
+      (error (if (= state.unwind :cancel) CANCEL-MARKER thrown) 0))))
 
 (fn run-tool-calls [agent tool-calls ?yield!]
   "Execute the tool-call blocks of the latest assistant turn; append a

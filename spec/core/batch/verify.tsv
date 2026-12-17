@@ -1,2 +1,3 @@
 # main	invariants	mode	steps	seconds	why
 batchPlanLaws	cover shape maximal minimum barrier	bounded	0	120	Init chooses cooperation, every call list of up to four calls over 20 call classes and every cut, including both endpoints.
+batchMachineLaws	machineInv	bounded	10	600	Every run of up to three tasks with caps one to three, any outcome per resume and any unwind at a yield, for ten runtime commands.
