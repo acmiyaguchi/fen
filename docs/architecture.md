@@ -223,7 +223,7 @@ A new dependency changes what every caller can reach, so review changes to the a
 | --- | --- |
 | util | Shared libraries that cannot import core or the application |
 | foundation | Core records, accounting rules and small independent helpers |
-| machines | Turn decisions with no imports from other fen modules |
+| machines | Decision functions checked for effect containment |
 | state | Persistent task and extension identities |
 | services | Storage, settings, diagnostics, contribution storage and events |
 | scheduler | Session ownership and job scheduling |
@@ -239,6 +239,32 @@ A core import of an application or extension implementation also fails.
 The checker reads the same literal imports as the [module diagrams](graphs/modules.dot).
 It checks boundaries for late and optional imports too, but only ordinary load-time imports and macro imports participate in cycle detection.
 A late lookup of the scheduler from a long-lived callback can therefore pick up reloaded behavior.
+
+### Effect containment
+
+A machine decides what should happen and returns that decision as data.
+The runtime performs the effect and supplies the next input.
+For example, `turn.machine` returns `:execute` and the agent calls the tools.
+Only the runtime can suspend, observe cancellation or append a result.
+
+`make check-architecture` runs the [effect checker](../scripts/architecture/effects.fnl) on every module assigned to `machines`.
+It parses the Fennel source without evaluating the module.
+It checks module initialization and every named function, including unused helpers and branches the tests never reach.
+
+- Arguments and immutable `let` bindings supply data.
+  Functions may read fields, construct tables, use literal `case` patterns, branch, compare, concatenate and do arithmetic.
+  The standard `assert` and `error` functions may signal invalid inputs.
+- A direct call to a previously checked local function is allowed.
+  Checking helpers in definition order makes the call graph acyclic and prevents hiding effects in a helper.
+  Bindings cannot shadow approved call targets.
+- Other calls and forms fail the check, including imports, global reads, callbacks, computed calls, mutation, coroutine operations and inline Lua.
+  Some harmless programs also fall outside this small subset.
+  To support another form, review its binding and evaluation rules and add acceptance and rejection cases to the checker.
+
+For example, passing a timestamp as `input.now` keeps clock access in the runtime.
+Calling `(os.time)` or `(input.now)` from the machine fails the check.
+The guarantee assumes plain data without effectful metatables, standard builtins and trusted Fennel compilation.
+This source check provides no sandbox for hostile Lua values and makes no claim about termination or the correctness of the returned command.
 
 ### What can we verify?
 

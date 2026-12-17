@@ -3,6 +3,7 @@
 (local scanner (require :docs.scanner))
 (local graph (require :docs.graph))
 (local rules (require :architecture.rules))
+(local effects (require :architecture.effects))
 
 ;; Reject a circular policy even before source imports realize the cycle.
 (fn check-policy [policy]
@@ -64,10 +65,17 @@
       (table.sort component)
       (fail "load-time cycle involving %s" (table.concat component ", ")))
     (table.sort errors)
-    errors))
+    (values errors groups)))
 
 (local tree (scanner.scan-tree))
-(local errors (check tree.files (. (scanner.aggregate tree) :dependencies)))
+(local (errors groups)
+       (check tree.files (. (scanner.aggregate tree) :dependencies)))
+
+(each [_ file (ipairs tree.files)]
+  (when (= :machines (. groups (?. file :module-info :module)))
+    (let [(ok err) (pcall effects.check file.path (scanner.read-file file.path))]
+      (when (not ok) (table.insert errors (tostring err))))))
+
 (each [_ err (ipairs errors)] (io.stderr:write err "\n"))
 (when (> (length errors) 0) (os.exit 1))
 
@@ -99,5 +107,41 @@
 (let [(ok err) (pcall check-policy
                       {:low {:allows [:high]} :high {:allows [:low]}})]
   (assert (and (not ok) (string.find err "circular group permissions" 1 true))))
+
+;; Exercise the parsed forms, including lexical shadowing and indirect calls.
+(effects.check "fixture.fnl"
+               "(fn inc [n] (+ 1 n)) (fn step [s] (let [n (inc s.n)] {: n :label \"os.time\"})) {: step}")
+
+(fn forbidden [source expected]
+  (let [(ok err) (pcall effects.check "fixture.fnl" source)]
+    (assert (and (not ok) (string.find err expected 1 true))
+            (.. source " => " (tostring err)))))
+
+(forbidden "(os.time)" "<module>: unapproved call or form os.time")
+(forbidden "(fn read []\n (io.read)) (fn step [] (read))"
+           "fixture.fnl:2 read: unapproved")
+
+(forbidden "(fn step [s] (set s.n 1))" "unapproved call or form set")
+(forbidden "(fn step [s] (let [alias s] (tset alias :n 1)))"
+           "unapproved call or form tset")
+
+(forbidden "(fn step [s] (s.callback))" "unapproved call or form s.callback")
+(forbidden "(fn step [s] ((. s :callback)))"
+           "unapproved call or form <computed>")
+
+(forbidden "(fn step [s] (let [f s.callback] (f)))" "unapproved call or form f")
+(forbidden "(fn add [n] (+ n 1)) (fn step [add] (add 1))"
+           "shadowed binding add")
+
+(forbidden "(fn step [s] (case s f (f)))" "literal patterns")
+(forbidden "(fn step [] {:n _G.counter})" "nonlocal read _G.counter")
+(forbidden "(fn step [] {(math.random) true})"
+           "unapproved call or form math.random")
+
+(forbidden "(fn step [] (require :other))" "unapproved call or form require")
+(forbidden "(fn step [] (coroutine.yield))"
+           "unapproved call or form coroutine.yield")
+
+(forbidden "(fn step [] (lua \"os.time()\"))" "unapproved call or form lua")
 
 (print "Architecture checks passed")
