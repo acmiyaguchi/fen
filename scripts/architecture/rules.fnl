@@ -1,6 +1,6 @@
 ;; Direct imports only. Core names omit fen.core. Util is classified by namespace.
 {:util {:allows [:util]}
- :foundation {:allows [:util :foundation]
+ :foundation {:allows [:util :foundation :decisions]
               :modules [:binary
                         :tasks.fence
                         :thinking
@@ -9,7 +9,7 @@
                         :turn.result
                         :types
                         :usage]}
- :machines {:allows [] :modules [:turn.machine]}
+ :decisions {:allows [] :modules [:context :turn.machine]}
  :state {:allows [] :modules [:extensions.state :tasks.state]}
  :services {:allows [:util :foundation :state :services]
             :modules [:diagnostics
@@ -41,7 +41,7 @@
                       :extensions.register.session_backend
                       :extensions.register.status
                       :extensions.register.tool]}
- :runtime {:allows [:machines
+ :runtime {:allows [:decisions
                     :util
                     :foundation
                     :services

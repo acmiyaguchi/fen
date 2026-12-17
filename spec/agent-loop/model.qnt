@@ -109,7 +109,7 @@ module agentloop {
   pure def mkAsst(stop: str, cs: List[int]): Msg = { role: "asst", stop: stop, calls: cs, cid: -1, kind: "" }
   pure def mkResult(id: int, k: str): Msg = { role: "result", stop: "", calls: [], cid: id, kind: k }
 
-  // agent.context-message?
+  // context.message-visible?
   pure def inContext(m: Msg): bool =
     not(m.role == "asst" and (m.stop == "error" or (m.stop == "aborted" and m.calls.length() == 0)))
 

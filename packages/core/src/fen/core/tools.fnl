@@ -1,5 +1,6 @@
 ;; Tool executor; built-in tool implementations live in extensions.builtin_tools.
 
+(local projection (require :fen.core.context))
 (local types (require :fen.core.types))
 (local hook-registry (require :fen.core.extensions.register.hook))
 (local text-util (require :fen.util.text))
@@ -21,12 +22,8 @@
 
 (fn descriptors [reg]
   "Strip execute/label → canonical Tool[] (the shape providers wrap)."
-  (let [out []]
-    (each [_ t (ipairs (or reg []))]
-      (table.insert out {:name t.name
-                         :description t.description
-                         :parameters t.parameters}))
-    out))
+  (icollect [_ tool (ipairs (or reg []))]
+    (projection.tool-descriptor tool)))
 
 (fn tool-error [tool-name thrown]
   (err (.. "tool " (tostring tool-name) " failed: " (tostring thrown))))

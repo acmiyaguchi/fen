@@ -10,6 +10,7 @@ digraph fen_modules {
   "fen.cli.providers" [fillcolor="lightyellow", label="fen.cli.providers", style="filled", tooltip="packages/fen/src/fen/cli/providers.fnl persistent"];
   "fen.core.agent" [fillcolor="lightyellow", label="fen.core.agent", style="filled", tooltip="packages/core/src/fen/core/agent.fnl persistent"];
   "fen.core.binary" [fillcolor="lightyellow", label="fen.core.binary", style="filled", tooltip="packages/core/src/fen/core/binary.fnl persistent"];
+  "fen.core.context" [fillcolor="lightyellow", label="fen.core.context", style="filled", tooltip="packages/core/src/fen/core/context.fnl persistent"];
   "fen.core.diagnostics" [fillcolor="lightyellow", label="fen.core.diagnostics", style="filled", tooltip="packages/core/src/fen/core/diagnostics.fnl persistent"];
   "fen.core.extensions.build" [fillcolor="lightyellow", label="fen.core.extensions.build", style="filled", tooltip="packages/core/src/fen/core/extensions/build.fnl persistent"];
   "fen.core.extensions.contrib" [fillcolor="lightyellow", label="fen.core.extensions.contrib", style="filled", tooltip="packages/core/src/fen/core/extensions/contrib.fnl persistent"];
@@ -309,6 +310,7 @@ digraph fen_modules {
   "fen.cli.help" -> "fen.cli.flags" [label="require"];
   "fen.cli.parse" -> "fen.cli.flags" [color="gray50", label="late", style="dashed"];
   "fen.cli.providers" -> "fen.cli.help" [label="require"];
+  "fen.core.agent" -> "fen.core.context" [label="require"];
   "fen.core.agent" -> "fen.core.extensions.register.session_backend" [label="require"];
   "fen.core.agent" -> "fen.core.llm" [label="require"];
   "fen.core.agent" -> "fen.core.tokens" [label="require"];
@@ -505,7 +507,9 @@ digraph fen_modules {
   "fen.core.tasks" -> "fen.core.tasks.state" [label="require"];
   "fen.core.tasks" -> "fen.util.coroutines" [label="require"];
   "fen.core.tasks" -> "fen.util.protect" [label="require"];
+  "fen.core.tokens" -> "fen.core.context" [label="require"];
   "fen.core.tokens" -> "fen.util.json" [label="require"];
+  "fen.core.tools" -> "fen.core.context" [label="require"];
   "fen.core.tools" -> "fen.core.extensions.register.hook" [label="require"];
   "fen.core.tools" -> "fen.core.types" [label="require"];
   "fen.core.tools" -> "fen.util.clock" [label="require"];

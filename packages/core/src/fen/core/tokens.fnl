@@ -4,6 +4,7 @@
 ;; remains authoritative; this module only feeds status displays and cheap
 ;; context-size hints on small machines.
 
+(local projection (require :fen.core.context))
 (local json (require :fen.util.json))
 
 (local M {})
@@ -64,47 +65,36 @@
               (set n (+ n M.IMAGE-TOKENS))))
         n)))
 
-(fn context-message? [msg]
-  ;; Keep this aligned with core.agent: failed/partial assistant turns are
-  ;; persisted for diagnostics but are not replayed to providers.
-  (not (and (= msg.role :assistant) (= msg.stop-reason :error))))
-
 ;; @doc fen.core.tokens.message-tokens
 ;; kind: function
 ;; signature: (message-tokens msg) -> number
-;; summary: Estimate tokens for one provider-context message including role and tool-result name metadata; persisted failed assistant turns count as zero because they are not replayed.
+;; summary: Estimate tokens for one provider-context message including role and tool-result name metadata; failed assistant turns and empty cancellation markers count as zero.
 ;; tags: tokens messages
 (fn M.message-tokens [msg]
   (let [m (or msg {})]
-    (if (context-message? m)
+    (if (projection.message-visible? m)
         (+ (M.approx-tokens m.role) (M.content-tokens m.content)
            (if (= m.role :tool-result)
                (M.approx-tokens m.tool-name)
                0))
         0)))
 
-(fn tool-visible? [tool active-tool-names]
-  (or (not= tool.exposure :search)
-      (= true (. (or active-tool-names {}) (tostring tool.name)))))
-
 (fn tool-schema-tokens [tools active-tool-names]
   "Estimate the provider-visible declaration for each active tool. Exclude
    executable fields such as handlers, which never ride on the wire."
   (var n 0)
   (each [_ tool (ipairs (or tools []))]
-    (when (tool-visible? tool active-tool-names)
+    (when (projection.tool-visible? tool active-tool-names)
       (set n
            (+ n
-              (M.approx-tokens (M.safe-json {:name tool.name
-                                             :description tool.description
-                                             :parameters (or tool.parameters {})}))))))
+              (M.approx-tokens (M.safe-json (projection.tool-descriptor tool)))))))
   n)
 
 (fn active-tools-key [tools active-tool-names]
   "Cheap ledger validity key for dynamic tool_search activation."
   (let [names []]
     (each [_ tool (ipairs (or tools []))]
-      (when (tool-visible? tool active-tool-names)
+      (when (projection.tool-visible? tool active-tool-names)
         (table.insert names (tostring tool.name))))
     (table.sort names)
     (table.concat names "\0")))
@@ -209,7 +199,8 @@
   (var found nil)
   (while (and (> i 0) (= found nil))
     (let [msg (. messages i)
-          u (and (= msg.role :assistant) (context-message? msg) msg.usage)
+          u (and (= msg.role :assistant) (projection.message-visible? msg)
+                 msg.usage)
           input (and u (or u.input 0))
           output (and u (or u.output 0))
           cache-read (and u (or u.cache-read 0))
@@ -217,35 +208,31 @@
       ;; Canonical assistant constructors use an all-zero usage record when a
       ;; provider omitted usage, so require at least one non-zero counter.
       (when (and u (> (+ input output cache-read cache-write) 0))
-        (set found {:tokens (+ input output cache-read cache-write) :index i})))
+        (set found {:tokens (+ input output cache-read cache-write)
+                    :index i
+                    :usage u})))
     (set i (- i 1)))
   found)
 
 ;; @doc fen.core.tokens.context-token-info
 ;; kind: function
-;; signature: (context-token-info agent) -> {:tokens number :source keyword :estimated? boolean}
-;; summary: Prefer exact provider-reported context at the latest assistant boundary, otherwise return baseline plus subsequent messages or complete fallback estimate.
+;; signature: (context-token-info agent ?stale?) -> {:tokens number :source keyword :estimated? boolean}
+;; summary: Use the latest visible provider count plus subsequent estimates. An optional stale? predicate rejects counts from before a history rewrite.
 ;; tags: tokens context usage status
-(fn M.context-token-info [agent]
+(fn M.context-token-info [agent ?stale?]
   (if (not agent)
       {:tokens 0 :source :estimated :estimated? true}
-      (let [reported (reported-context agent.messages)
-            message-count (length (or agent.messages []))]
-        (if (and reported (= reported.index message-count))
-            {:tokens reported.tokens
-             :source :provider-reported
-             :estimated? false}
-            reported
-            ;; Messages after the reported boundary (normally tool results)
-            ;; make that exact number stale. Keep the provider baseline and
-            ;; add estimated tokens for the subsequent messages only.
-            (let [msgs (or agent.messages [])]
+      (let [msgs (or agent.messages [])
+            reported (reported-context msgs)]
+        (if (and reported (not (and ?stale? (?stale? reported.usage))))
+            (do
+              ;; Hidden history entries do not make a provider count stale.
               (var extra 0)
-              (for [i (+ reported.index 1) message-count]
+              (for [i (+ reported.index 1) (length msgs)]
                 (set extra (+ extra (M.message-tokens (. msgs i)))))
               {:tokens (+ reported.tokens extra)
-               :source :estimated
-               :estimated? true})
+               :source (if (= extra 0) :provider-reported :estimated)
+               :estimated? (> extra 0)})
             ;; No reported boundary available. Return complete fallback estimate.
             {:tokens (M.estimated-context-tokens agent)
              :source :estimated

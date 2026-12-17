@@ -72,7 +72,7 @@ module context {
     e.tools == b.tools and
     (e.sys < 0 or (e.sys == b.sys and isPrefix(e.msgs, b.msgs)))
 
-  // agent.context-message?: the empty :aborted marker is never sent.
+  // context.message-visible?: the empty :aborted marker is never sent.
   pure def ctxIds(ms: List[Msg]): List[int] =
     ms.foldl([], (acc, m) => if (m.role == "aborted") acc else acc.append(m.id))
 
@@ -107,7 +107,7 @@ module context {
       if (keyPrefix(e, req) and se > acc) se else acc)
 
   // tokens.context-token-info: the latest assistant with non-zero usage is
-  // the baseline; exact when it is the last message. Fix #620 ignores
+  // the baseline; exact at the last visible message. Fix #620 ignores
   // reports older than the last history rewrite (epoch).
   type Ctx = { exact: bool, tokens: int, idx: int }
   pure def contextInfo(ms: List[Msg], epoch: int): Ctx =
@@ -116,7 +116,7 @@ module context {
       val u = m.usage
       val n = u.input + u.output + u.cacheRead + u.cacheWrite
       if (m.role == "assistant" and n > 0 and i > acc.idx and (not(FIXES.contains("620")) or m.id > epoch))
-        { exact: i == ms.length() - 1, tokens: n, idx: i }
+        { exact: ctxIds(suffix(ms, i + 1)).length() == 0, tokens: n, idx: i }
       else acc)
 
   // ---- state ----

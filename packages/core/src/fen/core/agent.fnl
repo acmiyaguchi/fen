@@ -1,5 +1,6 @@
 ;; Agent loop over canonical messages; wire shaping/auth/transport live in providers.
 
+(local projection (require :fen.core.context))
 (local turn (require :fen.core.turn.machine))
 (local llm (require :fen.core.llm))
 (local tools-mod (require :fen.core.tools))
@@ -112,25 +113,6 @@
     (emit agent {:type :message-appended :message message :agent agent : index}))
   message)
 
-(fn context-message? [m]
-  "Errored assistant turns are recorded in the session (for debugging and
-   replay tooling) but excluded from provider context. Their `[error] ...`
-   text — and any partial, possibly-malformed content left by a failed or
-   aborted stream — only pollutes later turns, and re-sending malformed
-   partial content is exactly the poison-pill that wedges a session into
-   repeated provider 4xx. The agent loop stops on `:error` without running
-   tools, so dropping the whole turn never orphans a tool-call/result pair.
-   The empty `:aborted` marker a cancelled step appends is dropped too:
-   providers such as Anthropic reject an assistant message with no content."
-  (not (and (= m.role :assistant)
-            (or (= m.stop-reason :error)
-                (and (= m.stop-reason :aborted)
-                     (= 0 (length (or m.content []))))))))
-
-(fn tool-visible? [agent tool]
-  (or (not= tool.exposure :search)
-      (= true (. (or agent.active-tool-names {}) (tostring tool.name)))))
-
 (fn visible-tools [agent]
   "Visible tools for provider context: always-visible tools (exposure != :search)
    come first in their stable agent.tools order, followed by dynamically
@@ -140,11 +122,8 @@
   (let [always []
         search-tools []]
     (each [_ tool (ipairs (or agent.tools []))]
-      (if (not= tool.exposure :search)
-          (table.insert always tool)
-          (when (= true
-                   (. (or agent.active-tool-names {}) (tostring tool.name)))
-            (table.insert search-tools tool))))
+      (when (projection.tool-visible? tool agent.active-tool-names)
+        (table.insert (if (= tool.exposure :search) search-tools always) tool)))
     (sort.stable! search-tools #(< (tostring $1.name) (tostring $2.name)))
     (each [_ tool (ipairs search-tools)]
       (table.insert always tool))
@@ -153,7 +132,7 @@
 (fn build-context [agent]
   (let [msgs []]
     (each [_ m (ipairs agent.messages)]
-      (when (context-message? m) (table.insert msgs m)))
+      (when (projection.message-visible? m) (table.insert msgs m)))
     {:system-prompt agent.system-prompt
      :messages (agent.convert-to-llm msgs)
      :tools (tools-mod.descriptors (visible-tools agent))}))
@@ -296,7 +275,7 @@
               (tset answered key (+ 1 (or (. answered key) 0))))
             (= m.role :user)
             (set stop? true)
-            (and (= m.role :assistant) (context-message? m))
+            (and (= m.role :assistant) (projection.message-visible? m))
             (set asst m))))
     (let [open []]
       (when asst

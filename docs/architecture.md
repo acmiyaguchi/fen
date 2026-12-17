@@ -13,6 +13,7 @@ packages/util/src/fen/util/command/         Slash-command argument parsing and s
 packages/util/src/fen/util/{wire,turn,panel}/ Shared fen-specific helpers: wire protocol, headless progress, panel chrome
 packages/core/src/fen/core/types.fnl        Canonical Message/Tool/StopReason shapes
 packages/core/src/fen/core/usage/          Canonical token usage fields and arithmetic, plus the per-session usage ledger
+packages/core/src/fen/core/context.fnl     Provider-visible messages, tool eligibility and descriptors
 packages/core/src/fen/core/tokens.fnl      Token estimates and context-window info
 packages/core/src/fen/core/turn/           Start, queue, and close user turns (:turn-starting, :agent-turn-complete) and completed-turn summaries
 packages/core/src/fen/core/tasks/fence.fnl  Holder-id cancel fence for turns outside the task system
@@ -223,7 +224,7 @@ A new dependency changes what every caller can reach, so review changes to the a
 | --- | --- |
 | util | Shared libraries that cannot import core or the application |
 | foundation | Core records, accounting rules and small independent helpers |
-| machines | Decision functions checked for effect containment |
+| decisions | Turn and provider context decisions checked for effect containment |
 | state | Persistent task and extension identities |
 | services | Storage, settings, diagnostics, contribution storage and events |
 | scheduler | Session ownership and job scheduling |
@@ -247,12 +248,13 @@ The runtime performs the effect and supplies the next input.
 For example, `turn.machine` returns `:execute` and the agent calls the tools.
 Only the runtime can suspend, observe cancellation or append a result.
 
-`make check-architecture` runs the [effect checker](../scripts/architecture/effects.fnl) on every module assigned to `machines`.
+`make check-architecture` runs the [effect checker](../scripts/architecture/effects.fnl) on every module assigned to `decisions`.
 It parses the Fennel source without evaluating the module.
 It checks module initialization and every named function, including unused helpers and branches the tests never reach.
 
 - Arguments and immutable `let` bindings supply data.
   Functions may read fields, construct tables, use literal `case` patterns, branch, compare, concatenate and do arithmetic.
+  Field lookup, length and string conversion assume plain data.
   The standard `assert` and `error` functions may signal invalid inputs.
 - A direct call to a previously checked local function is allowed.
   Checking helpers in definition order makes the call graph acyclic and prevents hiding effects in a helper.
@@ -290,6 +292,20 @@ Keep three claims separate in reviews.
 Keep the trusted boundary explicit for each proof.
 For example, the scheduler can decide which holder may release a job while relying on the runtime to report spawn failures and resume suspended work.
 Extract a decision into a standalone machine when doing so makes that boundary smaller or a property easier to check.
+
+### Provider context and token estimates
+
+[Context rules](../packages/core/src/fen/core/context.fnl) define what enters a canonical provider request before any host message conversion.
+Errored assistant messages and empty abort markers remain in history but contribute zero tokens and cannot establish a provider usage baseline.
+An aborted reply with content remains visible.
+The ledger keeps one entry per history message, including zeroes, so incremental append indices still match.
+
+The agent preserves registry order for always-visible tools and appends activated search tools in stable name order.
+It sorts a fresh list, leaving the registry intact.
+Token estimation uses the same visibility predicate and descriptor projection without sorting the tools for each estimate.
+Only the name, description and parameter schema enter a descriptor.
+The schema is shared as JSON data, and a missing schema stays absent.
+Execution functions and scheduling metadata remain on the registry records.
 
 ### Checking agent turns
 

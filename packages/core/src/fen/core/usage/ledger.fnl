@@ -127,27 +127,16 @@
   (let [e (and (= (type usage) :table) (entry-for usage))]
     (and e (< e.epoch (. (ledger) :epoch)) true)))
 
-(fn latest-usage-message [messages]
-  (var found nil)
-  (for [i (length (or messages [])) 1 -1 &until found]
-    (let [m (. messages i)]
-      (when (and (= m.role :assistant) (= (type m.usage) :table))
-        (set found m))))
-  found)
-
 ;; @doc fen.core.usage.ledger.context-info
 ;; kind: function
 ;; signature: (context-info agent) -> {:tokens :source :estimated?}
 ;; summary: Context size for status and hints: provider-reported when the latest usage is newer than the last history rewrite, otherwise the local estimate (#620).
 ;; tags: usage ledger context status
 (fn M.context-info [agent]
-  (let [tokens (require :fen.core.tokens)
-        last (and agent (latest-usage-message agent.messages))]
-    (if (and last (M.stale? last.usage))
-        {:tokens (tokens.estimated-context-tokens agent)
-         :source :estimated
-         :estimated? true}
-        (tokens.context-token-info agent))))
+  ;; Check the exact usage record selected by the estimator. A later
+  ;; diagnostic or zero-usage reply must not hide a stale baseline.
+  (let [tokens (require :fen.core.tokens)]
+    (tokens.context-token-info agent M.stale?)))
 
 ;; @doc fen.core.usage.ledger.reset!
 ;; kind: function

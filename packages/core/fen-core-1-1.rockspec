@@ -34,6 +34,7 @@ set -eu
       lua = {
          ["fen.core.agent"] = ".lrbuild/core/agent.lua",
          ["fen.core.binary"] = ".lrbuild/core/binary.lua",
+         ["fen.core.context"] = ".lrbuild/core/context.lua",
          ["fen.core.diagnostics"] = ".lrbuild/core/diagnostics.lua",
          ["fen.core.extensions.build"] = ".lrbuild/core/extensions/build.lua",
          ["fen.core.extensions.contrib"] = ".lrbuild/core/extensions/contrib.lua",

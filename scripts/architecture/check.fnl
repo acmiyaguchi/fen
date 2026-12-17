@@ -72,7 +72,7 @@
        (check tree.files (. (scanner.aggregate tree) :dependencies)))
 
 (each [_ file (ipairs tree.files)]
-  (when (= :machines (. groups (?. file :module-info :module)))
+  (when (= :decisions (. groups (?. file :module-info :module)))
     (let [(ok err) (pcall effects.check file.path (scanner.read-file file.path))]
       (when (not ok) (table.insert errors (tostring err))))))
 
@@ -143,5 +143,12 @@
            "unapproved call or form coroutine.yield")
 
 (forbidden "(fn step [] (lua \"os.time()\"))" "unapproved call or form lua")
+
+(forbidden "(fn get [s] (. s (os.time)))" "unapproved call or form os.time")
+(forbidden "(fn get [s] (length (s.callback)))"
+           "unapproved call or form s.callback")
+
+(forbidden "(fn get [s] (tostring (io.read)))"
+           "unapproved call or form io.read")
 
 (print "Architecture checks passed")

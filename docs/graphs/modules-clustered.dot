@@ -15,6 +15,7 @@ digraph fen_modules_clustered {
     color=gray70;
     "fen.core.agent" [fillcolor="lightyellow", label="fen.core.agent", style="filled", tooltip="packages/core/src/fen/core/agent.fnl persistent"];
     "fen.core.binary" [fillcolor="lightyellow", label="fen.core.binary", style="filled", tooltip="packages/core/src/fen/core/binary.fnl persistent"];
+    "fen.core.context" [fillcolor="lightyellow", label="fen.core.context", style="filled", tooltip="packages/core/src/fen/core/context.fnl persistent"];
     "fen.core.diagnostics" [fillcolor="lightyellow", label="fen.core.diagnostics", style="filled", tooltip="packages/core/src/fen/core/diagnostics.fnl persistent"];
     "fen.core.prompt" [fillcolor="lightyellow", label="fen.core.prompt", style="filled", tooltip="packages/core/src/fen/core/prompt.fnl persistent"];
     "fen.core.reload_request" [fillcolor="lightyellow", label="fen.core.reload_request", style="filled", tooltip="packages/core/src/fen/core/reload_request.fnl persistent"];
@@ -539,6 +540,7 @@ digraph fen_modules_clustered {
   "fen.cli.help" -> "fen.cli.flags";
   "fen.cli.parse" -> "fen.cli.flags";
   "fen.cli.providers" -> "fen.cli.help";
+  "fen.core.agent" -> "fen.core.context";
   "fen.core.agent" -> "fen.core.extensions.register.session_backend";
   "fen.core.agent" -> "fen.core.llm";
   "fen.core.agent" -> "fen.core.tokens";
@@ -735,7 +737,9 @@ digraph fen_modules_clustered {
   "fen.core.tasks" -> "fen.core.tasks.state";
   "fen.core.tasks" -> "fen.util.coroutines";
   "fen.core.tasks" -> "fen.util.protect";
+  "fen.core.tokens" -> "fen.core.context";
   "fen.core.tokens" -> "fen.util.json";
+  "fen.core.tools" -> "fen.core.context";
   "fen.core.tools" -> "fen.core.extensions.register.hook";
   "fen.core.tools" -> "fen.core.types";
   "fen.core.tools" -> "fen.util.clock";

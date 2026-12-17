@@ -19,6 +19,9 @@
                      :*
                      :/
                      :..
+                     :length
+                     :.
+                     :tostring
                      :assert
                      :error])]
   (tset operations op true))
