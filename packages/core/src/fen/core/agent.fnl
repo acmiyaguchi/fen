@@ -1,6 +1,7 @@
 ;; Agent loop over canonical messages; wire shaping/auth/transport live in providers.
 
 (local projection (require :fen.core.context))
+(local batch-plan (require :fen.core.batch.plan))
 (local turn (require :fen.core.turn.machine))
 (local llm (require :fen.core.llm))
 (local tools-mod (require :fen.core.tools))
@@ -20,7 +21,6 @@
 ;; summary: Hard ceiling on tool-call iterations per step. Bump if a real workflow needs more, don't remove.
 ;; tags: agent loop limits
 (local SAFETY-CAP 1000)
-(local DEFAULT-PARALLEL-TOOL-CAP 4)
 
 ;; Unique table sentinel so a cancellation error can't collide with downstream error values.
 (local CANCEL-MARKER {:type :cancel-marker})
@@ -364,19 +364,13 @@
       (set found t)))
   found)
 
-(fn tool-parallel-cap [tool]
-  (let [raw (or (?. tool :parallel-cap) DEFAULT-PARALLEL-TOOL-CAP)
-        cap (tonumber raw)]
-    (if (and cap (> cap 0))
-        (math.floor cap)
-        DEFAULT-PARALLEL-TOOL-CAP)))
-
-(fn parallel-safe-tool-call? [agent tc edit-conflicts i ?yield!]
-  "Only cooperative callers can benefit from parallel-safe tools: the scheduler
-   relies on each tool's yield callback to multiplex child work. A tool must
-   explicitly opt in with internal metadata; provider descriptors strip this."
+(fn plan-call [agent tc edit-conflict]
+  "The planner's view of one call. A tool opts in to concurrency with internal
+   metadata that provider descriptors strip."
   (let [tool (find-tool-record agent.tools tc.name)]
-    (and ?yield! (not (. edit-conflicts i)) tool (?. tool :parallel-safe?))))
+    {:parallel-safe? (?. tool :parallel-safe?)
+     :conflict? (not= nil edit-conflict)
+     :cap (?. tool :parallel-cap)}))
 
 (fn append-tool-output! [agent tc out]
   (append-message! agent out.message)
@@ -410,22 +404,12 @@
             (error CANCEL-MARKER)
             (append-tool-failure! agent tc out-or-err true)))))
 
-(fn batch-parallel-cap [agent tasks]
-  ;; Mixed batches use the most conservative cap so no tool exceeds its own resource limit.
-  (var cap nil)
-  (each [_ task (ipairs tasks)]
-    (let [tool (find-tool-record agent.tools task.tc.name)
-          c (tool-parallel-cap tool)]
-      (set cap (if cap (math.min cap c) c))))
-  (or cap DEFAULT-PARALLEL-TOOL-CAP))
-
-(fn run-parallel-tool-batch [agent tasks ?yield!]
+(fn run-parallel-tool-batch [agent tasks cap ?yield!]
   "Run a consecutive batch of explicitly parallel-safe tool calls. Results are
    appended after the batch in original order, regardless of completion order;
    on cancel or error, finished children keep their results and the rest of the
    batch is answered, still in call order. Raises any error or cancel observed."
   (let [ctx (tool-context agent)
-        cap (batch-parallel-cap agent tasks)
         n (length tasks)]
     (var next-index 1)
     (var active 0)
@@ -526,23 +510,32 @@
    all other tools remain serial. A tool's failure appends an error result; a
    cancel (or any other unwind) just stops here, and `step`'s close-turn
    boundary pairs every call still open, so history stays provider-valid."
-  (let [edit-conflicts (same-turn-edit-conflicts tool-calls)]
-    (var i 1)
-    (while (<= i (length tool-calls))
-      (let [tc (. tool-calls i)]
-        (if (parallel-safe-tool-call? agent tc edit-conflicts i ?yield!)
-            (let [tasks []]
-              (var j i)
-              (while (and (<= j (length tool-calls))
-                          (parallel-safe-tool-call? agent (. tool-calls j)
-                                                    edit-conflicts j ?yield!))
-                (table.insert tasks {:tc (. tool-calls j)})
-                (set j (+ j 1)))
-              (run-parallel-tool-batch agent tasks ?yield!)
-              (set i j))
+  (let [edit-conflicts (same-turn-edit-conflicts tool-calls)
+        cooperative? (not= nil ?yield!)]
+    ;; Fold the planner over the calls; a serial call closes the open run.
+    (var run nil)
+    (var tasks [])
+
+    (fn flush! []
+      (when run
+        (let [batch tasks
+              cap run.cap]
+          (set run nil)
+          (set tasks [])
+          (run-parallel-tool-batch agent batch cap ?yield!))))
+
+    (each [i tc (ipairs tool-calls)]
+      (let [edit-conflict (. edit-conflicts i)
+            extended (batch-plan.extend run cooperative?
+                                        (plan-call agent tc edit-conflict))]
+        (if extended
             (do
-              (run-serial-tool-call agent tc (. edit-conflicts i) ?yield!)
-              (set i (+ i 1))))))))
+              (set run extended)
+              (table.insert tasks {: tc}))
+            (do
+              (flush!)
+              (run-serial-tool-call agent tc edit-conflict ?yield!)))))
+    (flush!)))
 
 (local TOOL-CHOICE-NONE-RESULT
        "error: tool calls are disabled for this turn; answer in text without calling tools.")

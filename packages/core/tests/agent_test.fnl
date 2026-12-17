@@ -298,6 +298,80 @@
                       (assert.are.same ["c1" "c2" "c3" "c4" "c5"]
                                        (message-tool-call-ids agent.messages 3
                                                               7))))))
+            (it "applies the minimum cap to the entire run and resets it after a serial barrier"
+                (fn []
+                  (let [trace []]
+                    (fn tool [name cap]
+                      {: name
+                       :description name
+                       :label name
+                       :parameters {:type :object :properties {}}
+                       :parallel-safe? (not= cap nil)
+                       :parallel-cap cap
+                       :execute (fn [args _ctx yield!]
+                                  (table.insert trace (.. "+" args.id))
+                                  (yield!)
+                                  (table.insert trace (.. "-" args.id))
+                                  {:content [(types.text-block args.id)]})})
+
+                    (let [agent (agent-mod.make-agent {:model :mock
+                                                       :api-key :test
+                                                       :tools [(tool :wide 3)
+                                                               (tool :narrow
+                                                                     "1")
+                                                               (tool :serial
+                                                                     nil)]})
+                          calls (icollect [i name (ipairs [:wide
+                                                           :wide
+                                                           :narrow
+                                                           :serial
+                                                           :wide
+                                                           :wide])]
+                                  (types.tool-call-block (tostring i) name
+                                                         {:id (tostring i)}))]
+                      (table.insert fake.responses (tool-use-response calls))
+                      (table.insert fake.responses (text-response "done"))
+                      (assert.are.equal "done" (drain-coop agent "go"))
+                      (assert.are.same ["+1"
+                                        "-1"
+                                        "+2"
+                                        "-2"
+                                        "+3"
+                                        "-3"
+                                        "+4"
+                                        "-4"
+                                        "+5"
+                                        "+6"
+                                        "-5"
+                                        "-6"]
+                                       trace)))))
+            (it "runs a parallel-safe tool with a fractional cap one call at a time"
+                (fn []
+                  (let [trace []
+                        tool {:name :slow
+                              :description :slow
+                              :label :slow
+                              :parameters {:type :object :properties {}}
+                              :parallel-safe? true
+                              :parallel-cap 0.5
+                              :execute (fn [args _ctx yield!]
+                                         (table.insert trace (.. "+" args.id))
+                                         (yield!)
+                                         (table.insert trace (.. "-" args.id))
+                                         {:content [(types.text-block args.id)]})}
+                        agent (agent-mod.make-agent {:model :mock
+                                                     :api-key :test
+                                                     :tools [tool]})]
+                    (table.insert fake.responses
+                                  (tool-use-response [(types.tool-call-block "a"
+                                                                             :slow
+                                                                             {:id "a"})
+                                                      (types.tool-call-block "b"
+                                                                             :slow
+                                                                             {:id "b"})]))
+                    (table.insert fake.responses (text-response "done"))
+                    (assert.are.equal "done" (drain-coop agent "go"))
+                    (assert.are.same ["+a" "-a" "+b" "-b"] trace))))
             (it "preserves result order when parallel-safe calls finish out of order"
                 (fn []
                   (let [state {:finishes []}

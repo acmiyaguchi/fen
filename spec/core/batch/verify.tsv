@@ -1,0 +1,2 @@
+# main	invariants	mode	steps	seconds	why
+batchPlanLaws	cover shape maximal minimum barrier	bounded	0	120	Init chooses cooperation, every call list of up to four calls over 20 call classes and every cut, including both endpoints.

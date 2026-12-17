@@ -1,0 +1,6 @@
+# file	sed edit	main	invariant	description
+plan.qnt	s/coop and c.safe and not(c.conflict)/coop and c.safe/	batchPlanLaws	shape	an edit conflict joins a parallel run
+plan.qnt	s/norm(c.raw) < cap/norm(c.raw) > cap/	batchPlanLaws	minimum	a mixed run uses the largest cap
+plan.qnt	s/(r.whole < 1) 1/(r.whole < 1) r.whole/	batchPlanLaws	shape	a fractional cap rounds down to zero and drops out of its run
+plan.qnt	s/else if (openCap(runs) == 0)/else if (true)/	batchPlanLaws	maximal	every parallel call starts its own run
+plan.qnt	s/{ start: offset + i, stop: offset + i + 1, parallel: true,/{ start: i, stop: offset + i + 1, parallel: true,/	batchPlanLaws	barrier	a run planned after a barrier loses its position

@@ -1,0 +1,6 @@
+# main	invariant	expect
+batchPlanLaws	cover	holds
+batchPlanLaws	shape	holds
+batchPlanLaws	maximal	holds
+batchPlanLaws	minimum	holds
+batchPlanLaws	barrier	holds

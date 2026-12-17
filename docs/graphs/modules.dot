@@ -9,6 +9,7 @@ digraph fen_modules {
   "fen.cli.prompt_source" [fillcolor="lightyellow", label="fen.cli.prompt_source", style="filled", tooltip="packages/fen/src/fen/cli/prompt_source.fnl persistent"];
   "fen.cli.providers" [fillcolor="lightyellow", label="fen.cli.providers", style="filled", tooltip="packages/fen/src/fen/cli/providers.fnl persistent"];
   "fen.core.agent" [fillcolor="lightyellow", label="fen.core.agent", style="filled", tooltip="packages/core/src/fen/core/agent.fnl persistent"];
+  "fen.core.batch.plan" [fillcolor="lightyellow", label="fen.core.batch.plan", style="filled", tooltip="packages/core/src/fen/core/batch/plan.fnl persistent"];
   "fen.core.binary" [fillcolor="lightyellow", label="fen.core.binary", style="filled", tooltip="packages/core/src/fen/core/binary.fnl persistent"];
   "fen.core.context" [fillcolor="lightyellow", label="fen.core.context", style="filled", tooltip="packages/core/src/fen/core/context.fnl persistent"];
   "fen.core.diagnostics" [fillcolor="lightyellow", label="fen.core.diagnostics", style="filled", tooltip="packages/core/src/fen/core/diagnostics.fnl persistent"];
@@ -310,6 +311,7 @@ digraph fen_modules {
   "fen.cli.help" -> "fen.cli.flags" [label="require"];
   "fen.cli.parse" -> "fen.cli.flags" [color="gray50", label="late", style="dashed"];
   "fen.cli.providers" -> "fen.cli.help" [label="require"];
+  "fen.core.agent" -> "fen.core.batch.plan" [label="require"];
   "fen.core.agent" -> "fen.core.context" [label="require"];
   "fen.core.agent" -> "fen.core.extensions.register.session_backend" [label="require"];
   "fen.core.agent" -> "fen.core.llm" [label="require"];

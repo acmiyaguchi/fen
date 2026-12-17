@@ -112,6 +112,9 @@
 (effects.check "fixture.fnl"
                "(fn inc [n] (+ 1 n)) (fn step [s] (let [n (inc s.n)] {: n :label \"os.time\"})) {: step}")
 
+(effects.check "fixture.fnl"
+               "(fn cap [raw] (let [n (tonumber raw)] (if n (math.floor n) 1)))")
+
 (fn forbidden [source expected]
   (let [(ok err) (pcall effects.check "fixture.fnl" source)]
     (assert (and (not ok) (string.find err expected 1 true))
@@ -135,6 +138,10 @@
 
 (forbidden "(fn step [s] (case s f (f)))" "literal patterns")
 (forbidden "(fn step [] {:n _G.counter})" "nonlocal read _G.counter")
+(forbidden "(fn step [] (math.floor.x 1))"
+           "unapproved call or form math.floor.x")
+
+(forbidden "(fn step [] (let [f math.floor] (f 1)))" "nonlocal read math.floor")
 (forbidden "(fn step [] {(math.random) true})"
            "unapproved call or form math.random")
 

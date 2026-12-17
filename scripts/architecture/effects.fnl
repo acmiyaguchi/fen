@@ -22,6 +22,8 @@
                      :length
                      :.
                      :tostring
+                     :tonumber
+                     :math.floor
                      :assert
                      :error])]
   (tset operations op true))

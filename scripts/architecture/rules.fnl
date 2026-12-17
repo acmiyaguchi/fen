@@ -9,7 +9,7 @@
                         :turn.result
                         :types
                         :usage]}
- :decisions {:allows [] :modules [:context :turn.machine]}
+ :decisions {:allows [] :modules [:batch.plan :context :turn.machine]}
  :state {:allows [] :modules [:extensions.state :tasks.state]}
  :services {:allows [:util :foundation :state :services]
             :modules [:diagnostics
