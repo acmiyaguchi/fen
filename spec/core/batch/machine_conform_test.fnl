@@ -9,13 +9,12 @@
 (local OUTCOMES [:suspended :ok :nil :failed :cancelled])
 
 (fn q-state [m]
-  (string.format "{ phase: %q, n: %d, cap: %d, next: %d, active: %d, completed: %d, last: %d, unwind: %q }"
-                 m.phase m.n m.cap m.next m.active m.completed m.last
-                 (or m.unwind :none)))
+  (string.format "st(%q, %d, %d, %d, %d, %d, %d, %q)" m.phase m.n m.cap m.next
+                 m.active m.completed m.last (or m.unwind :none)))
 
 (fn q-input [x]
-  (string.format "{ kind: %q, index: %d, outcome: %q, unwind: %q }" x.type
-                 (or x.index 0) (or x.outcome :none) (or x.unwind :none)))
+  (string.format "inp(%q, %d, %q, %q)" x.type (or x.index 0)
+                 (or x.outcome :none) (or x.unwind :none)))
 
 (fn key [node]
   (.. (q-state node.m) "|" (table.concat node.status ",") "|" node.cursor))
@@ -64,17 +63,6 @@
                {:type :yielded}
                {:type :unwound :unwind :cancel}])
 
-(fn accepts? [phase x]
-  (case [phase x.type]
-    [:launch :launched] true
-    [:resume :resumed] true
-    [:resume :round] true
-    [:cancel :resumed] true
-    [:cancel :round] true
-    [:yield :yielded] true
-    [:yield :unwound] true
-    _ false))
-
 (fn explore [checks]
   (var states 0)
   (var edges 0)
@@ -111,16 +99,18 @@
                           ") == " (q-state reported))
                       :edge)
                 (table.insert queue {: m : status : cursor}))))
-          ;; Inputs a phase does not accept must be refused on both sides.
+          ;; Refusal depends only on (phase, kind): Quint checks `accepts` once
+          ;; per pair, and Fennel must raise in every state exactly when it refuses.
           (each [_ x (ipairs probes)]
-            (when (not (accepts? node.m.phase x))
-              (assert.has_error #(machine.step node.m x))
+            (let [accepted? (machine.accepts? node.m.phase x.type)]
+              (when (not accepted?)
+                (assert.has_error #(machine.step node.m x)))
               (tset checks
-                    (.. "transition(" (q-state node.m) ", " (q-input x)
-                        ").phase == \"invalid\"") :refused))))))
+                    (string.format "accepts(%q, %q) == %s" node.m.phase x.type
+                                   accepted?) :accepts))))))
     (values states edges)))
 
-(describe "batch machine refinement #slow #spec"
+(describe "batch machine refinement"
           (fn []
             (it "agrees with Quint on every reachable transition, refusal and settlement"
                 (fn []

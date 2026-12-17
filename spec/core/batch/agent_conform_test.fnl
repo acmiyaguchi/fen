@@ -140,4 +140,4 @@
                                       (accumulate [n 0 _ (pairs checks)]
                                         (+ n 1)))
                     (observations.verify checks "spec/core/batch/plan.qnt"
-                                         :batchPlan finally 50))))))
+                                         :batchPlan finally 200))))))

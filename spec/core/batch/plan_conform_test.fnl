@@ -56,7 +56,7 @@
                                       (accumulate [n 0 _ (pairs checks)]
                                         (+ n 1)))
                     (observations.verify checks "spec/core/batch/plan.qnt"
-                                         :batchPlan finally))))
+                                         :batchPlan finally 200))))
             (it "normalizes caps the runtime can receive"
                 (fn []
                   (assert.are.equal 4 (plan.normalize-cap nil))

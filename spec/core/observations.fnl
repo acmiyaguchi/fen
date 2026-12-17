@@ -3,8 +3,10 @@
 
 (fn verify [edges source module-name finally ?chunk]
   "Assert each distinct claim in `edges` against `source`. With ?chunk above
-   one, that many claims share a run, which keeps thousands of claims fast; a
-   failure then names the run, whose claims are listed in the report."
+   one, each claim becomes its own small definition and that many share a run:
+   Quint typechecks many small definitions far faster than a few large ones,
+   and runs much larger than a few hundred names slow down again. A failure
+   names the run; the report lists every claim with its tag."
   (let [chunk (or ?chunk 1)
         dir (testing.make-tmpdir)
         file (.. dir "/observed.qnt")
@@ -19,13 +21,21 @@
             (table.insert lines
                           (.. "  run edge" i "Test = assert(" edge ") // "
                               (tostring (. edges edge)))))
-          (for [first 1 (length sorted) chunk]
-            (table.insert lines (.. "  run edge" first "Test = assert(and {"))
-            (for [i first (math.min (length sorted) (+ first chunk -1))]
+          (do
+            (each [i edge (ipairs sorted)]
               (table.insert lines
-                            (.. "    " (. sorted i) ", // "
-                                (tostring (. edges (. sorted i))))))
-            (table.insert lines "  })"))))
+                            (.. "  pure val claim" i " = " edge " // "
+                                (tostring (. edges edge)))))
+            (for [first 1 (length sorted) chunk]
+              (table.insert lines (.. "  run claims" first
+                                      "Test = assert(and { "
+                                      (table.concat (fcollect [i first (math.min (length sorted)
+                                                                                 (+ first
+                                                                                    chunk
+                                                                                    -1))]
+                                                      (.. :claim i))
+                                                    ", ")
+                                      " })"))))))
     (table.insert lines "}")
     (testing.write-file file (table.concat lines "\n"))
     (let [log (.. dir "/report")

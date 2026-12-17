@@ -19,11 +19,26 @@ module batchMachine {
     { phase: "launch", n: n, cap: cap, next: 1, active: 0, completed: 0, last: 0,
       unwind: "none" }
 
-  pure def launched(o: str): In = { kind: "launched", index: 0, outcome: o, unwind: "none" }
-  pure def resumed(i: int, o: str): In = { kind: "resumed", index: i, outcome: o, unwind: "none" }
-  pure val round: In = { kind: "round", index: 0, outcome: "none", unwind: "none" }
-  pure val yielded: In = { kind: "yielded", index: 0, outcome: "none", unwind: "none" }
-  pure def unwound(u: str): In = { kind: "unwound", index: 0, outcome: "none", unwind: u }
+  // Positional constructors keep generated conformance claims cheap to typecheck.
+  pure def st(phase: str, n: int, cap: int, launchNext: int, active: int, completed: int,
+              last: int, unwind: str): M =
+    { phase: phase, n: n, cap: cap, next: launchNext, active: active, completed: completed,
+      last: last, unwind: unwind }
+  pure def inp(kind: str, index: int, outcome: str, unwind: str): In =
+    { kind: kind, index: index, outcome: outcome, unwind: unwind }
+
+  pure def launched(o: str): In = inp("launched", 0, o, "none")
+  pure def resumed(i: int, o: str): In = inp("resumed", i, o, "none")
+  pure val round: In = inp("round", 0, "none", "none")
+  pure val yielded: In = inp("yielded", 0, "none", "none")
+  pure def unwound(u: str): In = inp("unwound", 0, "none", u)
+
+  // Which inputs each command can produce. Refusal depends on nothing else.
+  pure def accepts(phase: str, kind: str): bool =
+    if (phase == "launch") kind == "launched"
+    else if (phase == "resume" or phase == "cancel") kind == "resumed" or kind == "round"
+    else if (phase == "yield") kind == "yielded" or kind == "unwound"
+    else false
 
   // A child that ended leaves the active set. A child that finished on its
   // own (not by cancellation) may extend the committed prefix. A child that
@@ -50,18 +65,16 @@ module batchMachine {
 
   // An input the phase does not accept leaves phase "invalid"; Fennel raises.
   pure def transition(m: M, x: In): M =
-    if (m.phase == "launch" and x.kind == "launched") {
+    if (not(accepts(m.phase, x.kind))) { ...m, phase: "invalid" }
+    else if (x.kind == "launched") {
       val f = finish({ ...m, next: m.next + 1, active: m.active + 1 }, m.next, x.outcome)
       { ...f, phase: afterLaunch(f) }
     }
-    else if ((m.phase == "resume" or m.phase == "cancel") and x.kind == "resumed")
-      finish(m, x.index, x.outcome)
-    else if (m.phase == "resume" and x.kind == "round") { ...m, phase: afterRound(m) }
-    else if (m.phase == "cancel" and x.kind == "round") { ...m, phase: "commit" }
-    else if (m.phase == "yield" and x.kind == "yielded") { ...m, phase: afterYield(m) }
-    else if (m.phase == "yield" and x.kind == "unwound")
-      { ...m, unwind: x.unwind, phase: "cancel" }
-    else { ...m, phase: "invalid" }
+    else if (x.kind == "resumed") finish(m, x.index, x.outcome)
+    else if (x.kind == "round")
+      { ...m, phase: if (m.phase == "cancel") "commit" else afterRound(m) }
+    else if (x.kind == "yielded") { ...m, phase: afterYield(m) }
+    else { ...m, unwind: x.unwind, phase: "cancel" }
 
   // The result committed for one task depends only on how that task ended and
   // why the run unwound. "abandoned" is a child that yielded again after being

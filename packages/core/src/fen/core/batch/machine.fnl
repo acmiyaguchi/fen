@@ -54,22 +54,29 @@
 (fn after-yield [m]
   (if (and (< m.active m.cap) (<= m.next m.n)) :launch :resume))
 
+(fn accepts? [phase kind]
+  "Which inputs each command can produce. Refusal depends on nothing else."
+  (case phase
+    :launch (= kind :launched)
+    :resume (or (= kind :resumed) (= kind :round))
+    :cancel (or (= kind :resumed) (= kind :round))
+    :yield (or (= kind :yielded) (= kind :unwound))
+    _ false))
+
 (fn step [m input]
-  (case [m.phase input.type]
-    [:launch :launched]
+  (assert (accepts? m.phase input.type)
+          (.. "unexpected " (tostring input.type) " in batch phase "
+              (tostring m.phase)))
+  (case input.type
+    :launched
     (let [f (finish (state m m.phase (+ m.next 1) (+ m.active 1) m.completed
                            m.last m.unwind) m.next
                     input.outcome)]
       (with-phase f (after-launch f)))
-    [:resume :resumed] (finish m input.index input.outcome)
-    [:cancel :resumed] (finish m input.index input.outcome)
-    [:resume :round] (with-phase m (after-round m))
-    [:cancel :round] (with-phase m :commit)
-    [:yield :yielded] (with-phase m (after-yield m))
-    [:yield :unwound]
-    (state m :cancel m.next m.active m.completed m.last input.unwind)
-    _ (error (.. "unexpected " (tostring input.type) " in batch phase "
-                 (tostring m.phase)))))
+    :resumed (finish m input.index input.outcome)
+    :round (with-phase m (if (= m.phase :cancel) :commit (after-round m)))
+    :yielded (with-phase m (after-yield m))
+    :unwound (state m :cancel m.next m.active m.completed m.last input.unwind)))
 
 (fn settle [outcome unwind]
   "The result kind committed for one task: its own ending if it finished,
@@ -80,4 +87,4 @@
     :nil :nil-failure
     _ (if (= unwind :cancel) :cancelled :interrupted)))
 
-{: initial : step : settle}
+{: initial : accepts? : step : settle}
