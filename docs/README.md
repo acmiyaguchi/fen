@@ -24,6 +24,7 @@ onboarding.
 | understanding the TUI design | [TUI design guide](tui.md) |
 | contributing code | [Development workflow](development.md) |
 | understanding the internals | [Architecture notes](architecture.md) |
+| specifying or verifying core behavior | [Formal core](formal-core.md) |
 | writing an extension | [Extensions](extensions.md) |
 | configuring a provider | [Providers](providers.md) |
 
@@ -32,6 +33,7 @@ onboarding.
 - [Development workflow](development.md) — dev workflow, hot reload, checks, TUI stall diagnostics, statistical profiling, and Nix result symlinks.
 - [TUI design guide](tui.md) — terminal UI spatial model, affordances, extension surfaces, recovery, and testing direction.
 - [Architecture notes](architecture.md) — module map, canonical types, reloadable microkernel, design principles.
+- [Formal core](formal-core.md) — transitions, projections, refinement, evidence and a template for new contracts.
 - [Extensions](extensions.md) — extension discovery, manifests, API surface, reload, packaging, skills, examples.
 - [Providers](providers.md) — provider interface, auth/wire differences, `models.json` custom providers.
 - [Tools](tools.md) — built-in tool contracts and deliberate omissions.

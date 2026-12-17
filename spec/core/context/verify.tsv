@@ -1,0 +1,2 @@
+# main	invariants	mode	steps	seconds	why
+contextLaws	exactSubsequence idempotent compositional	bounded	0	60	Init chooses all histories of up to four positions over 18 message classes and every split, including both endpoints.

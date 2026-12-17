@@ -3,7 +3,7 @@
 (local fennel (require :fennel))
 (set fennel.path (.. fennel.path ";./?.fnl"))
 (local policy (require :spec.core.turn.policy))
-(local testing (require :fen.testing))
+(local observations (require :spec.core.observations))
 (local types (require :fen.core.types))
 (local provider {})
 (tset package.loaded :fen.core.llm provider)
@@ -142,29 +142,6 @@
     (record a.outcome.status)
     yields))
 
-(fn verify [edges source module-name]
-  (let [dir (testing.make-tmpdir)
-        file (.. dir "/observed.qnt")
-        lines ["module observed {"
-               (string.format "  import %s.* from %q" module-name
-                              (.. "./" source))]]
-    (finally #(testing.rmtree dir))
-    (testing.write-file (.. dir "/" source ".qnt")
-                        (testing.read-file! (.. "spec/core/turn/" source ".qnt")))
-    (each [i edge (ipairs (doto (icollect [e (pairs edges)] e)
-                            (table.sort)))]
-      (table.insert lines
-                    (.. "  run edge" i "Test = assert(" edge ") // "
-                        (tostring (. edges edge)))))
-    (table.insert lines "}")
-    (testing.write-file file (table.concat lines "\n"))
-    (let [log (.. dir "/report")
-          ok (os.execute (.. (testing.shellquote (or (os.getenv :QUINT) :quint))
-                             " test " (testing.shellquote file) " >"
-                             (testing.shellquote log) " 2>&1"))]
-      (when (not ok)
-        (error (.. (testing.read-file! log) "\n" (table.concat lines "\n")))))))
-
 (describe "agent.step refines turnAbstract"
           (fn []
             (it "checks observed transitions including cancellation at every cooperative yield"
@@ -201,7 +178,8 @@
                                                 :executions 0}])]
                       (let [n (exercise edges scenario)]
                         (for [i 1 n] (exercise edges scenario i))))
-                    (verify edges :abstract :turnAbstract))))))
+                    (observations.verify edges "spec/core/turn/abstract.qnt"
+                                         :turnAbstract finally))))))
 
 (describe "turn policy refinement"
           (fn []
@@ -209,7 +187,8 @@
                 (fn []
                   (let [limit agent.SAFETY-CAP
                         (checks states transitions) (policy.explore limit)]
-                    (verify checks :policy :turnPolicy)
+                    (observations.verify checks "spec/core/turn/policy.qnt"
+                                         :turnPolicy finally)
                     ;; Per budget: three request states, three polls, one execute and
                     ;; two refusals. At the top, no previous refusal is possible.
                     (assert.are.equal (- (* 9 limit) 3) states)

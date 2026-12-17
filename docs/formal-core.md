@@ -1,0 +1,198 @@
+# The formal core of fen
+
+A cancelled turn leaves an empty assistant marker in the session.
+The next provider request must omit it, and the token ledger must charge it zero.
+That is one rule about a sequence, with consequences for three parts of the program.
+
+This page defines the vocabulary for stating such rules, the evidence we have for them, and a format for adding new ones.
+See the [architecture guide](architecture.md) for code ownership and the [spec guide](../spec/README.md) for verification commands and evidence levels.
+
+## Three kinds of computation
+
+Write `X*` for finite sequences of elements of X, `[]` for the empty sequence, and `++` for concatenation.
+Each primitive has its own state S, input I, effect requests E and views V.
+Use the smallest state that lets a reader predict the next decision.
+
+| Kind | Signature | Example |
+| --- | --- | --- |
+| Transition | δ ∶ S × I → S × E* | A tool reply selects execution or refusal |
+| Projection | π ∶ S → V | Select replayable messages from history |
+| Interpretation | (W, E) ↝ (W′, I*) | Execute tools and report settlement |
+
+A transition is defined on legal state and input pairs.
+Given the same data it produces the same next state and ordered commands.
+A projection reads the state without changing it.
+State which fields matter so a reviewer can check that changes elsewhere leave the view unchanged.
+
+W includes the external world, pending work and runtime-owned data.
+Interpretation is a relation because identical requests can time out, fail or return different results.
+An interpreter may suspend and later resume.
+Specify which effects may run concurrently, which results must be committed in order, and who reconciles interruptions.
+
+### Example 1 — A turn transition
+
+The [turn machine](../packages/core/src/fen/core/turn/machine.fnl) stores the request budget, tool restriction and refusal count.
+Its phase encodes the next command in the returned state.
+The [agent](../packages/core/src/fen/core/agent.fnl) owns the transcript.
+A transition to `:execute` requests one batch, and a transition to `:done` has no further work.
+
+Consider a reply that requests tools A and B, followed by cancellation after A completes.
+
+| Observation | Open calls in history | Owner |
+| --- | --- | --- |
+| Reply appended | [A, B] | Agent |
+| Result A appended | [B] | Batch executor |
+| Cancellation unwinds the loop | [B] | Runtime |
+| Synthetic result B appended | [] | Close-turn boundary |
+| Cancelled outcome recorded | [] | Close-turn boundary |
+
+The normal input `:settled` is legal only once every result has been committed.
+Cancellation can bypass that input altogether.
+The policy machine alone therefore cannot establish that closing pairs all calls.
+
+## Invariants and refinement
+
+A safety invariant P holds for every reachable state if both obligations hold.
+
+```text
+Initial(s)                       ⇒ P(s)
+P(s) ∧ Legal(s,i) ∧ δ(s,i)=(t,e) ⇒ P(t)
+```
+
+For example, the [abstract turn contract](../spec/core/turn/abstract.qnt) requires a closed turn to have no unanswered calls.
+Proving an invariant may require strengthening P with facts about intermediate phases.
+This argument establishes safety.
+Proving eventual closure would require progress assumptions about scheduling, callbacks and external operations.
+
+To transfer a contract to an implementation, define a mapping α from concrete states C to abstract states A.
+Choose observation boundaries first.
+For a one-step simulation with stuttering, check initial correspondence and step preservation.
+
+```text
+InitialC(c) ⇒ InitialA(α(c))
+c →C d      ⇒ α(c) = α(d)  or  α(c) →A α(d)
+```
+
+A stutter is a step invisible to the contract.
+When a contract also specifies commands or results, compare those observations as well.
+For example, a provider reply flips a parity bit in the turn model so a second plain reply cannot disappear as a stutter.
+
+The [turn monitor](../spec/core/turn/conform_test.fnl) reads outstanding IDs from the actual transcript in order.
+It must never repair the transcript before applying α.
+Otherwise the omitted result B in the example would become invisible to the check.
+The monitor observes the caller receiving a rethrown crash as the error signal and assumes normal cleanup callbacks.
+
+## Example 2 — Projecting provider history
+
+**Domain.** H is a finite sequence of canonical messages before host conversion or provider serialization.
+The [context predicate](../packages/core/src/fen/core/context.fnl) uses only role, stop reason and content emptiness.
+An empty abort marker has absent or zero-length content.
+The predicate also applies to partial histories, including cuts between a call and its result.
+Checking protocol validity is a separate [replay contract](../spec/core/replay/model.qnt).
+
+**Definition.** Give each message occurrence its original position, even when two messages have equal content.
+
+```text
+hidden(m) = assistant(m) ∧ (error(m) ∨ (aborted(m) ∧ empty(m)))
+keep(m)   = [] if hidden(m), otherwise [m]
+
+π([])       = []
+π(H ++ [m]) = π(H) ++ keep(m)
+```
+
+For a user message u, failed reply f, empty abort a and nonempty aborted fragment p,
+`π([u, f, a, p, u]) = [u, p, u]`.
+Both occurrences of u survive.
+Changing usage counters alone cannot change membership, though retained records still carry those counters.
+
+### Laws and derivations
+
+| Law | Statement | Engineering consequence |
+| --- | --- | --- |
+| Exact subsequence | The retained positions are precisely the visible positions in increasing order | No dropped, duplicated or reordered occurrences |
+| Idempotence | π(π(H)) = π(H) | Filtering an already projected history leaves it unchanged |
+| Concatenation | π(H ++ K) = π(H) ++ π(K) | An append-only update can project just the new suffix |
+
+**Exact subsequence.** Induct on the length of H.
+The empty history retains no positions.
+Appending m keeps all earlier positions unchanged and appends the last position exactly when m is visible.
+This also rules out a filter that always returns the empty sequence, which would satisfy the other two laws.
+
+**Idempotence.** Every retained occurrence is visible and unchanged.
+Applying the exact subsequence law again retains every one of those occurrences in order.
+
+**Concatenation.** Induct on K.
+The empty case follows from the identity of `[]`.
+For the induction step, write `K = L ++ [m]` and use associativity.
+
+```text
+π(H ++ L ++ [m])
+  = π(H ++ L) ++ keep(m)
+  = π(H) ++ π(L) ++ keep(m)
+  = π(H) ++ π(L ++ [m])
+```
+
+These are arguments about the definition for arbitrary finite histories.
+The executable checks below cover specific models and implementations.
+
+### What follows for token accounting
+
+For a fixed per-message estimate w, the message contribution is
+`T(H) = Σ w(m)` over the occurrences in π(H).
+Concatenation gives `T(H ++ K) = T(H) + T(K)`.
+The [token ledger](../packages/core/src/fen/core/tokens.fnl) may therefore keep an entry per history position and charge hidden messages zero.
+
+This reasoning assumes unchanged prior messages and a fixed estimator.
+After compaction, a retained usage report may describe the old history.
+The [usage ledger](../packages/core/src/fen/core/usage/ledger.fnl) checks the selected report against the rewrite epoch.
+System prompts, tool activation, host transformations and provider tokenization need separate arguments.
+In particular, concatenating two independently sorted tool lists need not produce the sorted union.
+
+## Verification ledger
+
+Read each row with its stated boundary.
+The [evidence definitions](../spec/README.md#kinds-of-evidence) distinguish model proofs, simulation and observations of running code.
+
+| Claim | Evidence and scope |
+| --- | --- |
+| Provider history satisfies all three laws | [Quint model](../spec/core/context/model.qnt) and [bounded check](../spec/core/context/verify.tsv) over every history through length four from 18 classes and every split. All choices occur in initialization, so the step bound is zero. |
+| Fennel agrees on visibility | [Conformance test](../spec/core/context/conform_test.fnl) compares all 18 singleton classes with Quint, token eligibility and an agent request using identity conversion. |
+| The agent preserves order, identity and both algebraic laws | The same test enumerates 1,555 histories of length zero through four from six representative messages and checks every split with a fake provider. |
+| Turn decisions agree with Quint | [Finite exploration](architecture.md#exhaustive-turn-policy-check) from the production cap, over the listed inputs and both tool policies. |
+| A closed turn has no unanswered calls | [Inductive model invariant](../spec/core/turn/verify.tsv), [bounded loop refinement](../spec/agent-loop/proofs/loop/verify.tsv) and [observed runtime traces](../spec/core/turn/conform_test.fnl). |
+| Decision modules use restricted operations | [Source check](architecture.md#effect-containment) under the documented assumptions about plain data, builtins and compilation. |
+
+The 18 classes combine three roles (user, assistant, tool result), three stop reasons (ordinary stop, error, abort) and two content shapes (empty, nonempty).
+The six representatives are a user, a tool result, a normal assistant, a failed assistant and both shapes of aborted assistant.
+No row claims a proof of arbitrary Lua executions.
+
+### Reproduce the checks
+
+Run from the repository root inside `nix develop`.
+
+```sh
+make check-architecture
+make test TESTS="spec/core/context/conform_test.fnl spec/core/turn/conform_test.fnl"
+make check-spec-full SPECS="spec/core/context spec/core/turn"
+make verify-spec SPECS="spec/core/context spec/core/turn spec/agent-loop/proofs/loop"
+```
+
+The [context mutants](../spec/core/context/mutants.tsv) exercise a leaked failed reply, a duplicated projection suffix and lost singleton segments.
+The negative conformance run deliberately reports an empty abort as visible.
+Both checks guard against a test that accepts every result.
+
+## Adding a primitive
+
+Use the following headings in the primitive's section of [the core spec index](../spec/core/README.md).
+Keep the executable rules beside their witnesses and checks.
+
+1. **Domain and owner.** Name the state, legal inputs, observations and runtime responsibilities.
+2. **Definition.** Give the transition or projection and state what counts as equal output.
+3. **Laws.** Write each property, its assumptions and a small example that would violate it.
+4. **Implementation mapping.** Link the code, identify the observation boundaries and explain what α forgets.
+5. **Evidence.** Link the checks, bounds, witnesses and a deliberately broken variant.
+   Record which claims remain unverified.
+
+A useful test for a proposed refactor is to name the law that permits it.
+For instance, the concatenation law justifies processing an appended suffix.
+It gives no permission to reorder messages or reuse estimates after rewriting earlier entries.

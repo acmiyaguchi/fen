@@ -1,0 +1,4 @@
+# file	sed edit	main	invariant	description
+model.qnt	s/m.stop != "error"/true/	contextLaws	exactSubsequence	replay a failed assistant reply
+model.qnt	s/ms.select(m => visible(m))/ms.select(m => visible(m)).append({ pos: 99, role: "user", stop: "stop", empty: false })/	contextLaws	idempotent	append a visible message on each projection
+model.qnt	s/ms.select(m => visible(m))/ms.select(m => visible(m) and ms.length() > 1)/	contextLaws	compositional	discard singleton segments

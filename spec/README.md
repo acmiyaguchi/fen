@@ -7,6 +7,8 @@ The goal is twofold: catch design bugs that live in interleavings (retries, canc
 These are design artifacts, not runtime code.
 Quint is a test and development dependency (provided by `nix develop`); nothing here ships in the binary.
 
+See [the formal core](../docs/formal-core.md) for the notation, worked examples and verification ledger.
+
 ## Running
 
 ```sh

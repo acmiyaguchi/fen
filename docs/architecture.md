@@ -5,6 +5,8 @@ For the day-to-day workflow and the full hot-reload model see
 [`development.md`](development.md); the auto-generated API and contract reference
 is indexed by the [generated sitemap](sitemap.html).
 
+For the mathematical contracts, their derivations and the scope of the checks, see [The formal core of fen](formal-core.md).
+
 ## Module map
 
 ```

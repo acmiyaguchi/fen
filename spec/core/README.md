@@ -2,14 +2,15 @@
 
 The domain models under `spec/` describe today's code, one subsystem at a time.
 Their findings converge on a small core (see "The small core" in [`../README.md`](../README.md)).
-This directory models that core: one directory per primitive, each with an abstract specification proved on its own, which the domains then refine.
+Each directory models one primitive.
+See [the formal core](../../docs/formal-core.md) for notation, derivations and the [contract template](../../docs/formal-core.md#adding-a-primitive).
 
 ## How a primitive is used
 
 | File | Purpose |
 | --- | --- |
 | `abstract.qnt` | The contract as an abstract state and a step relation (`absNext`), pure definitions only, so concrete models can import it. |
-| `model.qnt` | The abstract machine: every move an owner of the primitive can make. Its invariants are proved inductively (`verify.tsv`), so they hold at any depth. |
+| `model.qnt` | The abstract machine or projection laws. See `verify.tsv` for the specific inductive or bounded obligations. |
 | `<name>.qnt` | Pure helper functions a domain may share (e.g. `turn.qnt`'s replay rule). |
 | `witnesses.qnt`, `mutants.tsv` | Reachability of the interesting cases, and broken variants the invariants must catch, so the proof is not vacuous. |
 
@@ -24,6 +25,7 @@ That is why the replay rule also has its own laws (`replay/`), checked independe
 
 | Primitive | Issue | Status | Refined or used by |
 | --- | --- | --- | --- |
+| [context](context/model.qnt) — provider-visible history | — | three laws bounded through length four and every split | [Fennel conformance](context/conform_test.fnl) for visibility, token eligibility and the agent request path |
 | [turn](turn/abstract.qnt): close-turn | #668 | abstract spec proved inductively (~10 s) and to 10 steps | agent-loop: `currentRefines`/`fixedRefines` monitors on the integration model (sampled), and `proofs/loop` (bounded-safe to 12 steps) |
 | [replay](replay/model.qnt): replay of a log cut anywhere | #668 | six laws bounded-safe over every log of up to 5 entries (2–13 s each) | sessions (`fixed` replay, provider check, doctor; `proofs/replay` checks the sessions projection against the same laws) |
 | [store](store/abstract.qnt): kernel lock plus atomic replace | #669 | abstract spec proved inductively (~5 s) and to 10 steps | sessions (`proofs/lock`, `proofs/persistence`), auth (`proofs/rotation`), tools (`proofs/file-commit`) |
@@ -34,6 +36,22 @@ That is why the replay rule also has its own laws (`replay/`), checked independe
 | [runs](runs/abstract.qnt): subagent run table and mailbox | #674 | abstract spec proved inductively (~2 s) and to 10 steps | subagents (`proofs/lifecycle`), wire (`proofs/acks`) |
 | [policy](policy/abstract.qnt): child policy derived from the parent | #675 | abstract spec proved inductively (~9 s) and to 10 steps | subagents (`proofs/inheritance`), auth (`proofs/pinning`), extensions (`proofs/validation`) |
 | [reload](reload/model.qnt): /reload phases atomic under cancel and failure | — | `fixed` proved inductively (~5 s) and to 14 steps; `before` (cancel at `:after-core`/`:after-extensions`, cancel after `recover!`) is witnessed violating `cancelLeavesOld`/`registriesNotLost`/`mixTracked` | uses tasks (`proofs/holder`, holder release) and contrib (per-owner rollback); code: `sessions/commands/session.fnl` `CANCEL-POINTS` |
+
+## context
+
+**Domain and owner.** The agent selects an ordered subsequence of canonical history before host conversion.
+The separate [context integration model](../context/model.qnt) covers prompt caching and usage across a session.
+
+**Definition.** [Projection](context/model.qnt) retains all non-assistants, ordinary assistant messages and nonempty aborted replies.
+Position identifies an occurrence independently of its payload.
+
+**Laws.** [Exact subsequence, idempotence and concatenation](../../docs/formal-core.md#laws-and-derivations) hold for fixed visibility.
+
+**Implementation mapping.** [The monitor](context/conform_test.fnl) maps messages to role, stop class and emptiness.
+It captures the agent request with identity conversion, checks and removes the probe prompt, and compares the remaining objects by identity in order.
+
+**Evidence.** [Bounds](context/verify.tsv), [witnesses](context/witnesses.qnt) and [mutants](context/mutants.tsv) cover the projection independently of provider serialization.
+See the [ledger](../../docs/formal-core.md#verification-ledger) for the distinct model and implementation domains.
 
 ## turn
 

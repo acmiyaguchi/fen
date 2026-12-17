@@ -726,15 +726,22 @@ top-level sections (e.g. core API) stay at depth 1 so the TOC does not balloon."
   Only basenames matching a known docs/ page are rewritten. Links into
   `generated/` (e.g. `generated/graphs/summary.md`) are remapped to the site
   root, since copy-site-assets! flattens docs/generated/ into OUT-DIR. External
-  and unknown links pass through unchanged."
+  and unknown links pass through unchanged. Source links outside docs/
+  point to GitHub because the published site only ships the docs bundle."
   (string.gsub html "href=\"([^\"]+)\""
                (fn [href]
                  (let [file (string.match href "^([^#]*)")
                        frag (string.match href "(#[^\"]*)$")
                        base (string.match (or file "") "([^/]+)%.md$")
                        generated (string.match (or file "") "^generated/(.+)$")]
-                   (if (and base (. doc-bases base))
-                       (.. "href=\"doc-" (slug base) ".html" (or frag "") "\"")
+                   (if (string.match href "^%.%./")
+                       (.. "href=\"https://github.com/acmiyaguchi/fen/blob/main/"
+                           (string.sub href 4) "\"")
+                       (and base (. doc-bases base))
+                       (.. "href=\"doc-" (slug base) ".html"
+                           (if frag
+                               (.. "#doc-heading-" (slug (string.sub frag 2)))
+                               "") "\"")
                        generated
                        (.. "href=\"" generated (or frag "") "\"")
                        (.. "href=\"" href "\""))))))

@@ -1,0 +1,4 @@
+# main	invariant	expect
+contextLaws	exactSubsequence	holds
+contextLaws	idempotent	holds
+contextLaws	compositional	holds

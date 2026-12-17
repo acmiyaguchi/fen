@@ -94,6 +94,7 @@ Keep the architectural core small; `docs/architecture.md#design-principles` is t
 - `docs/development.md` — workflow, reload, checks, contribution flow.
 - `docs/tui.md` — TUI design guide: spatial model, affordances, recovery, testing direction.
 - `docs/architecture.md` — module map, canonical types, design principles.
+- `docs/formal-core.md` — transition and projection laws, verification evidence, adding a primitive.
 - `docs/extensions.md` — extension discovery, API, reload, packaging, and skills.
 - `docs/providers.md` — provider interface and model config.
 - `docs/tools.md` — built-in tool contracts.
