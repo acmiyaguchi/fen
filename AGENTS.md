@@ -27,6 +27,7 @@ make test                           # fast suite (excludes Busted #slow tests)
 make test-all                       # full suite, including #slow tests
 make test TESTS=path/to/test.fnl
 make fmt                            # format .fnl files changed since origin/main
+make check-architecture             # dependency groups and effect containment
 make graphs                         # regenerate docs/graphs/*.dot when module imports change
 make check                          # static checks plus the full suite
 ```
@@ -75,6 +76,15 @@ Keep the architectural core small; `docs/architecture.md#design-principles` is t
 - Put other helpers used by two or more extensions in `fen.util.*`: generic libraries at the top level, fen-specific helpers under a sub-namespace (`fen.util.wire.*`, `fen.util.panel.*`).
 - Build new streaming providers on the shared provider skeleton.
 - Keep doc data and provider transport policy out of `packages/core`.
+
+## Formal core
+
+For core behavior changes, read `docs/formal-core.md` and the relevant contract in `spec/core/README.md`.
+Identify the decision (transition), derived view (projection) or runtime effect and the law the change must preserve.
+Keep I/O, callbacks and mutable ownership in the runtime.
+Classify new core modules in `scripts/architecture/rules.fnl` and run `make check-architecture`.
+For modeled changes, follow `spec/README.md` for focused conformance, mutant and proof checks beyond `make check`.
+Report the scope of each result, distinguishing model proofs from Fennel observations.
 
 ## Gotchas
 

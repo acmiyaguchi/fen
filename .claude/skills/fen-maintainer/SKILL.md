@@ -14,7 +14,8 @@ This skill adds where to look next and the checks people forget.
 | Change | Read |
 |---|---|
 | Structure, new modules, cross-extension helpers | `docs/architecture.md#design-principles`, then the `refactoring` skill for seam cleanup |
-| Formal models, conformance harnesses, `spec/` | `spec/README.md`, `spec/core/README.md`, then the `refactoring` skill |
+| Core decisions, projections, effects | `docs/formal-core.md` and `docs/architecture.md#effect-containment` |
+| Quint models, conformance harnesses, `spec/` | `spec/README.md` and the primitive in `spec/core/README.md`. Use `refactoring` for structural changes. |
 | Test runner flags, smoke, graphs, profiling, reload rules | `docs/development.md` |
 | Extensions, manifests, register kinds, reload lists | `docs/extensions.md` |
 | Built-in tools | `docs/tools.md` |
@@ -38,6 +39,16 @@ make check
 For docs/prompt-only changes, review the diff and run `git diff --check` plus relevant doc checks.
 For test-only changes, run affected tests; broaden checks for shared harness changes.
 A command killed by a timeout has not passed; rerun it or say so.
+
+For a core module change, check membership in `scripts/architecture/rules.fnl` and installation in `packages/core/fen-core-1-1.rockspec`.
+Run `make check-architecture` early.
+The `decisions` group checks every function, including local helpers.
+If a rule needs the current time, have the runtime supply the reading as input.
+
+For changes to a modeled contract, find its `checks.tsv`, `verify.tsv` and conformance tests.
+`make check` runs implementation tests but leaves Quint simulation and Apalache proof jobs separate.
+Use the commands in `docs/formal-core.md#reproduce-the-checks` with the affected directories.
+A change to `spec/core/observations.fnl` affects both context and turn conformance.
 
 Checks people forget:
 

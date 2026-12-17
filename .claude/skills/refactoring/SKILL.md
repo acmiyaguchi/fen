@@ -1,6 +1,6 @@
 ---
 name: refactoring
-description: Model-driven architectural refactoring and core parsimony cleanup — find seams in Quint models/issues, present a Before/After ASCII architecture diagram for user approval, delegate scoped implementation to a fast worker subagent (such as flash or implementer), and verify code + formal specs in lockstep. Use when simplifying architecture, cleaning up seams, removing duplicated boundary logic, or applying formal-modeling findings.
+description: Simplify fen core and extension boundaries using transitions, projections, effect containment and Quint refinement. Use for architectural refactors, duplicated decisions, new core primitives, or changes to formal contracts and their Fennel conformance checks.
 user-invocable: true
 ---
 
@@ -30,13 +30,34 @@ Read `docs/architecture.md#design-principles` and `spec/README.md`, then check:
 
 Identify both what **changes** and what **gets deleted**.
 
+### State the contract before moving code
+
+Use `docs/formal-core.md#adding-a-primitive` for the contract format.
+For an existing primitive, reuse its vocabulary and identify the law that permits the change.
+
+| Question | Example to inspect |
+| --- | --- |
+| Which input selects the next state and command? | `packages/core/src/fen/core/turn/machine.fnl` and `spec/core/turn/policy.qnt` |
+| Which state fields determine a view? | `packages/core/src/fen/core/context.fnl` and `spec/core/context/model.qnt` |
+| Who interprets commands and reconciles interrupted effects? | `packages/core/src/fen/core/agent.fnl` and `spec/core/turn/abstract.qnt` |
+
+Keep deterministic decisions in the effect-checked `decisions` group when they fit its restricted forms.
+Keep yielding, callbacks and I/O in the runtime.
+For a behavior-preserving extraction, exercise the existing implementation first and repeat the same observations afterward.
+For a correction, capture the failing case and explain the intended change.
+
+Define the mapping from concrete observations to the contract.
+Read the actual state before repair, preserve occurrence identity where order matters, and name any assumptions about the runtime.
+Use an independent expected result or counterexample to catch a shared mistake.
+For example, an always-empty projection passes idempotence and concatenation but fails exact subsequence selection.
+
 ## 2. Present Before/After ASCII diagram (Approval Gate)
 
 Before making or delegating code edits, present a concise proposal to the user:
 
 1. **Before vs. After ASCII diagram** showing the data/control-flow collapse and which duplicated paths disappear.
 2. **What gets deleted / simplified** — exact functions, branches, and files.
-3. **Formal model impact** — which `spec/<domain>/model.qnt`, `proofs/`, `witnesses.qnt`, `mutants.tsv`, `conform.sh`, and `FINDINGS.md` files will be updated.
+3. **Formal model impact** — the law, observation boundary, counterexample and which `spec/<domain>/model.qnt`, `proofs/`, `witnesses.qnt`, `mutants.tsv`, `conform.sh`, and `FINDINGS.md` files will be updated.
 
 Stop and wait for user confirmation on the diagram before implementing.
 
@@ -59,24 +80,24 @@ While the subagent works, the parent waits for completion rather than polling.
 
 ## 4. Verify code & formal specs in lockstep
 
-A refactoring that touches a modeled boundary is not done until both code and `spec/` pass:
+Run focused checks inside `nix develop`.
+For example, these commands exercise the shared observation harness and both current decision modules.
 
 ```sh
-fennel scripts/test/fennel-check.fnl
-make test
-make test TESTS=spec/<domain>   # conformance replays (#slow #spec; skipped by plain `make test`)
-make check-spec SPECS="spec/<domain> spec/core/<primitive>"
-SPEC_MUTANTS=1 fennel scripts/spec/check.fnl spec/<domain>
+make check-architecture
+make test TESTS="spec/core/context/conform_test.fnl spec/core/turn/conform_test.fnl"
+make check-spec SPECS="spec/core/context spec/core/turn"
+make check-spec-full SPECS="spec/core/context spec/core/turn"
+make verify-spec SPECS="spec/core/context spec/core/turn spec/agent-loop/proofs/loop"
 ```
 
-When proof models (`verify.tsv`) or module imports change, also run:
-
-```sh
-make verify-spec SPECS="spec/<domain>/proofs/<proof>"
-make graphs
-make fmt
-make check
-```
+Select directories with the relevant `checks.tsv` and `verify.tsv` for other contracts.
+See `spec/README.md` for the full pre-merge checks.
+Reuse `spec/core/observations.fnl` when checking concrete observations against a self-contained Quint module.
+For new primitives, document the contract and its evidence in `spec/core/README.md`.
+Keep `docs/formal-core.md#verification-ledger` accurate when claims change.
+Report simulation, bounded verification, induction and concrete Fennel checks separately, with bounds or input domains.
+For source and build changes, run `make fmt` and `make check` before integration.
 
 Checklist before committing:
 
