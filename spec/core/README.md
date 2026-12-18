@@ -99,6 +99,14 @@ Every action has an ordered effect list, including empty lists for silent steps.
 Replay also checks the registered coroutine and the index and identity of each appended message.
 Four additional negative runs corrupt a successful commit by dropping, duplicating, swapping or misattributing results.
 
+**Reverse direction.** [Seeded walks](composition/reverse_test.fnl) drive the mailbox with 160 sequences of 40 stimuli independently of Quint.
+They keep at most one waiting job and one pending offer and target holder IDs zero through five.
+The driver classifies each step from the source projection and stimulus before consulting its outputs.
+It submits 466 distinct ground claims to an [independent relation](composition/allowed.qnt), including busy starts, negative cancellation acknowledgements, silent resumes and releases.
+The projection retains pending call count and ordered result IDs, hides internal resume rounds and clears the awaiting flag outside open turns.
+An extra claim swaps two actual results and must fail.
+These walks sample the integrated runtime, while the [scheduler search](composition/edges_test.fnl) exhausts a finite domain of the scheduler alone.
+
 **Evidence.** [Induction](composition/verify.tsv) covers the finite model at arbitrary depth.
 [Witnesses](composition/witnesses.qnt) reach both cancellation points and a second turn after exclusive work.
 [Mutants](composition/mutants.tsv) exercise early release, preemption, launch after cancellation, wrong ownership, stale release, live children at close and loss of progress.

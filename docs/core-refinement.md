@@ -19,9 +19,9 @@ Record evidence here when closing it, including the exact domain and residual as
 - [x] **1. Observe the implementation.** The [effect monitor](../spec/core/composition/effects.fnl) records scheduler outputs, launches, child resumes, settlement and message delivery for the two-child model.
   [Replay](../spec/core/composition/conform_test.fnl) checks registered jobs and transcript append identities, reuses call IDs across replies and distinguishes successful results by reply number.
   Four corrupted traces must fail at the commit that loses, duplicates, reorders or misattributes a result.
-- [ ] **2. Check the reverse direction.** Enumerate concrete decisions independently of Quint's enabled actions.
-  Check legal transitions, rejections, stale identities and silent steps against a separate relation.
-  Record reachable states, attempted inputs and distinct edges.
+- [x] **2. Check the reverse direction.** [Scheduler exploration](../spec/core/composition/edges_test.fnl) covers 1,756 projected states, 84,288 attempts and 16,100 distinct state-changing pairs.
+  [Implementation-driven walks](../spec/core/composition/reverse_test.fnl) check a separate [Quint relation](../spec/core/composition/allowed.qnt) over 6,400 sampled steps and 466 distinct claims, including rejections and stutters.
+  A swapped result pair must fail.
 - [x] **3. Compose variable batches.** [Mailbox tests](../spec/core/composition/variable_test.fnl) run 117 schedules with one to three calls and caps one to three, including partial completion and inverted finish order.
   Each cancellation point is a parent yield in the corresponding uninterrupted execution.
   The observed prefix through the last finished call must match batch settlement and the remaining calls must be paired by close.
