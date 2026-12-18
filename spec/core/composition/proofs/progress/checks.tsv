@@ -1,0 +1,7 @@
+progress	releaseDescends	holds
+progress	exitEnabled	holds
+progress	staleFenced	holds
+progress	batchOwned	holds
+progress	freshHolder	holds
+progress	refines	holds
+progress	inductiveInv	holds

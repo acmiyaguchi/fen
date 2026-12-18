@@ -89,6 +89,18 @@ Eventual release assumes the driver keeps advancing the body, including resuming
 The rank permits stuttering on stale inputs and job requests.
 It gives no wall-clock deadline or fairness guarantee.
 
+**Exit progress.** The [exit model](composition/proofs/progress/model.qnt) reuses this rank with a budget of two tool-bearing replies per turn, at most two turns, three acquisitions and one retained abandoned body at a time.
+While held, its measure is `11 × remaining replies + 2 × rank − cancel bit`.
+Each budget unit outweighs the largest doubled rank, and the cancel bit distinguishes a newly accepted cancellation.
+The measure is zero when idle.
+Induction checks that each held state has an enabled orderly transition and changes to the held computation strictly lower the measure.
+This allows request and stale-callback stutters and still requires the driver to advance the computation.
+A failed spawn consumes a holder ID before release.
+A parent exception closes the turn with an error.
+Forced abandonment ends the lease without requiring the dropped agent to complete its turn contract.
+The model tracks a late event separately from stale cancellation and release.
+The [six witnesses](composition/proofs/progress/witnesses.qnt) and [mutants](composition/proofs/progress/mutants.tsv) exercise the exits and check that a lost release path or a missing reply budget decrement is detected.
+
 **Implementation mapping.** [Trace replay](composition/conform_test.fnl) drives the real scheduler, mailbox submission, agent and parallel interpreter with a scripted provider and yielding tools.
 A wrapper yields after the agent returns so the test can inspect the outcome before release.
 The test compares holder IDs, queued requests, cancellation, batch ownership, open call counts and outcomes at each step.
@@ -104,7 +116,7 @@ They keep at most one waiting job and one pending offer and target holder IDs ze
 The driver classifies each step from the source projection and stimulus before consulting its outputs.
 It submits 466 distinct ground claims to an [independent relation](composition/allowed.qnt), including busy starts, negative cancellation acknowledgements, silent resumes and releases.
 The projection retains pending call count and ordered result IDs, hides internal resume rounds and clears the awaiting flag outside open turns.
-An extra claim swaps two actual results and must fail.
+For every distinct commit, Quint must reject the same observation with its results swapped.
 These walks sample the integrated runtime, while the [scheduler search](composition/edges_test.fnl) exhausts a finite domain of the scheduler alone.
 
 **Evidence.** [Induction](composition/verify.tsv) covers the finite model at arbitrary depth.

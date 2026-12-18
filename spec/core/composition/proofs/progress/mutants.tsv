@@ -1,0 +1,3 @@
+model.qnt	s/budget - 1/budget/	progress	releaseDescends	issue calls without consuming reply budget
+model.qnt	s/if (h == l.hid) leaseRelease(l)/if (h != l.hid) leaseRelease(l)/	progress	staleFenced	late completion releases a fresh holder
+model.qnt	s/l.body and not(t.turnOpen)/l.body and not(t.turnOpen) and l.cancel/	progress	exitEnabled	normal close cannot release

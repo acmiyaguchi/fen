@@ -158,6 +158,8 @@ The [evidence definitions](../spec/README.md#kinds-of-evidence) distinguish mode
 
 | Claim | Evidence and scope |
 | --- | --- |
+| Held computations have a decreasing measure across exits | [Exit induction](../spec/core/composition/proofs/progress/model.qnt) assumes two tool-bearing replies per turn. Eventual release needs driver progress. An abandoned body may emit external effects. |
+| The concrete mailbox follows the scheduling and joint contracts in the tested domains | [Finite scheduler exploration](../spec/core/composition/edges_test.fnl) checks 84,288 attempts. [Implementation-driven walks](../spec/core/composition/reverse_test.fnl) check 466 distinct claims from 6,400 sampled steps. [Variable batches](../spec/core/composition/variable_test.fnl) cover 117 schedules. |
 | A mailbox batch runs and delivers results under its turn's lease | [Composition](../spec/core/README.md#composition) combines lease and turn refinement with checked batch summaries. Induction covers two turns, one exclusive job and repeated pairs of yielding calls. [Agent replay](../spec/core/composition/conform_test.fnl) samples the implementation. |
 | Provider history satisfies all three laws | [Quint model](../spec/core/context/model.qnt) and [bounded check](../spec/core/context/verify.tsv) over every history through length four from 18 classes and every split. All choices occur in initialization, so the step bound is zero. |
 | Fennel agrees on visibility | [Conformance test](../spec/core/context/conform_test.fnl) compares all 18 singleton classes with Quint, token eligibility and an agent request using identity conversion. |

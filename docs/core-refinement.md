@@ -31,9 +31,11 @@ Record evidence here when closing it, including the exact domain and residual as
   [Exit tests](../spec/core/composition/exits_test.fnl) cover failed adoption, pre-launch cancellation, interruption and resuming a dropped holder after reacquisition.
   A dropped coroutine can still emit an event if another owner of the coroutine resumes it.
   Holder IDs fence cancellation and release, with no general protection for external I/O or event emission.
-- [ ] **5. Check progress and containment.** Recheck the release rank after adding exits.
-  Identify which runtime actions must eventually return and which effects each interpreter may issue.
-  Enforce import and decision restrictions with the architecture checker.
+- [x] **5. Check progress and containment.** [Exit induction](../spec/core/composition/proofs/progress/model.qnt) covers failed spawning, cancellation, crashes, dropping a body and late callbacks.
+  See [progress assumptions](../spec/core/README.md#composition) for the budget and fairness limits.
+  The [architecture checker](../scripts/architecture/check.fnl) rejects direct access to the mailbox interpreter from the agent, service imports by the session API and runtime imports by the machine.
+  The scheduler interpreter registers or forgets coroutines and publishes events, while the agent interprets provider, batch and transcript commands.
+  The driver must resume runnable work, and provider calls and child resumes must return or yield.
 - [ ] **6. Make the evidence repeatable.** Run the focused checks, negative replay, mutants, induction, static checks and repository suite.
   Review drift between the stated domain and tested cases and record any baseline failures separately.
 
