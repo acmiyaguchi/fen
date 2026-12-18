@@ -16,8 +16,9 @@ A model that omits a production transition cannot generate a replay that exposes
 Each item needs a reproducible positive check and a failing example for the bug it rules out.
 Record evidence here when closing it, including the exact domain and residual assumptions.
 
-- [ ] **1. Observe the implementation.** Capture lease, turn, batch and ordered effects at actual boundaries.
-  Detect lost, duplicate, reordered and misattributed results even if the final counts match.
+- [x] **1. Observe the implementation.** The [effect monitor](../spec/core/composition/effects.fnl) records scheduler outputs, launches, child resumes, settlement and message delivery for the two-child model.
+  [Replay](../spec/core/composition/conform_test.fnl) checks registered jobs and transcript append identities, reuses call IDs across replies and distinguishes successful results by reply number.
+  Four corrupted traces must fail at the commit that loses, duplicates, reorders or misattributes a result.
 - [ ] **2. Check the reverse direction.** Enumerate concrete decisions independently of Quint's enabled actions.
   Check legal transitions, rejections, stale identities and silent steps against a separate relation.
   Record reachable states, attempted inputs and distinct edges.

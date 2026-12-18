@@ -94,6 +94,10 @@ A wrapper yields after the agent returns so the test can inspect the outcome bef
 The test compares holder IDs, queued requests, cancellation, batch ownership, open call counts and outcomes at each step.
 It checks result IDs in transcript order against the actual assistant calls, including synthetic cancellation results.
 The negative run hides the active batch from the observation.
+The [effect monitor](composition/effects.fnl) records scheduler outputs and child steps without changing their return values.
+Every action has an ordered effect list, including empty lists for silent steps.
+Replay also checks the registered coroutine and the index and identity of each appended message.
+Four additional negative runs corrupt a successful commit by dropping, duplicating, swapping or misattributing results.
 
 **Evidence.** [Induction](composition/verify.tsv) covers the finite model at arbitrary depth.
 [Witnesses](composition/witnesses.qnt) reach both cancellation points and a second turn after exclusive work.
