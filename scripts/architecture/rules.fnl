@@ -10,7 +10,11 @@
                         :types
                         :usage]}
  :decisions {:allows []
-             :modules [:batch.machine :batch.plan :context :turn.machine]}
+             :modules [:batch.machine
+                       :batch.plan
+                       :context
+                       :tasks.plan
+                       :turn.machine]}
  :state {:allows [] :modules [:extensions.state :tasks.state]}
  :services {:allows [:util :foundation :state :services]
             :modules [:diagnostics
@@ -24,7 +28,9 @@
                       :storage.backend
                       :storage.backends.default
                       :usage.ledger]}
- :scheduler {:allows [:util :state :services :scheduler] :modules [:tasks]}
+ :mailbox {:allows [:decisions] :modules [:tasks.machine]}
+ :scheduler {:allows [:util :state :services :scheduler :decisions :mailbox]
+             :modules [:tasks :tasks.runtime]}
  :registry {:allows [:util :foundation :state :services :scheduler :registry]
             :modules [:extensions.register
                       :extensions.register.action

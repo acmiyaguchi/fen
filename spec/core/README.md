@@ -167,6 +167,33 @@ Laws, each checked on one log chosen in `init` (one Apalache step, every log of 
 
 ## tasks
 
+### Session scheduling
+
+`fen.core.tasks` exposes the public API.
+[`tasks.plan`](../../packages/core/src/fen/core/tasks/plan.fnl) routes offers and selects the next holder after admission.
+[`tasks.machine`](../../packages/core/src/fen/core/tasks/machine.fnl) applies that decision to a copy of the session and returns ordered outputs.
+[`tasks.runtime`](../../packages/core/src/fen/core/tasks/runtime.fnl) commits the session before registering coroutines and emitting events.
+Spawn failures return as inputs fenced by holder ID.
+
+For an idle session, a turn is pending exactly when the start flag is set and the follow-up queue is nonempty.
+The columns below describe the state after inserting the offered line or requested job.
+An occupied session never starts another holder.
+
+| Input | Turn pending | Only jobs ready |
+| --- | --- | --- |
+| `next-job` | Start the requesting line | Start the oldest job |
+| `offer-start` | Start the requesting line | Wait |
+| Immediate `request-job` | Wait | Start the oldest job |
+| Deferred `request-job` | Wait | Wait |
+
+[`turnPriorityInv`](tasks/proofs/holder/model.qnt) checks the previous and current holder across each transition.
+An idle session with a pending turn cannot transition directly to an exclusive holder.
+The [witness](tasks/proofs/holder/witnesses.qnt) runs a waiting reload after that turn exits.
+The [mutant](tasks/proofs/holder/mutants.tsv) removes the exclusive start guard.
+The model represents waiting jobs with a Boolean, so [concrete tests](../../packages/core/tests/tasks_test.fnl) also check which job ID actually spawns.
+
+### Task slots and requests
+
 `tasks/abstract.qnt` defines two pure abstract contracts for `#671`:
 - `tasksAbstract` (`tasksSpec`): cooperative task slots (`t1Status`, `t2Status`), owner turns (`t1Owner`, `t2Owner`), cancel requests and arms (`t1Cancel`, `t1Armed`), active poll cadence (`anyRunnable == pollActive`), and `xpcall` fault isolation (`faultCaught`).
 - `requestsAbstract` (`requestsSpec`): the session holder of `proofs/holder` (`ses`, a `holderAbstract::Session`: holder `kind` none | turn | exclusive, turn number `n`, holder id `hid`, the steer and follow-up queues, start and exclusive requests, cancel, drain modes, and every line's disposition `why`/`whyN`), which request the running turn is parked on (`parkedOn`), the `/reload` generation (`gen`), whether any resolver is attached (`hasResolver`), and the pending-request table (`rScope`, `rGen`, `rVer`, `rStatus`, `rRes`, `rRem`). Every session move is one of `holderAbstract`'s pure steps, or a composition of them; nothing of the mailbox is restated here.

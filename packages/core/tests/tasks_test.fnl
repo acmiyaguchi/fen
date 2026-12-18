@@ -245,16 +245,28 @@
                   (tasks.drop-current!)
                   (assert.are.equal :none (. (tasks.holder) :kind))
                   (assert.is_nil (tasks.current-job))))
-            (it "abandonment across /reload: a re-required tasks module still releases"
+            (it "a suspended holder releases through the reloaded runtime"
                 (fn []
-                  (let [co (hold.hold-exclusive! (fn [] (coroutine.yield)))]
-                    (coroutine.resume co)
+                  (let [co (hold.hold-exclusive! (fn [] (coroutine.yield)))
+                        old (require :fen.core.tasks.runtime)]
+                    (assert.is_true (coroutine.resume co))
+                    (finally (fn []
+                               (tset package.loaded :fen.core.tasks.runtime old)
+                               (tset package.loaded :fen.core.tasks tasks)))
+                    (tset package.loaded :fen.core.tasks.runtime nil)
                     (tset package.loaded :fen.core.tasks nil)
-                    (let [fresh (require :fen.core.tasks)]
+                    (let [fresh (require :fen.core.tasks)
+                          runtime (require :fen.core.tasks.runtime)
+                          dispatch runtime.dispatch!
+                          seen []]
+                      (set runtime.dispatch!
+                           (fn [input]
+                             (table.insert seen input.type)
+                             (dispatch input)))
                       (assert.are.equal :exclusive (. (fresh.holder) :kind))
-                      (coroutine.resume co)
-                      (assert.are.equal :none (. (fresh.holder) :kind)))
-                    (tset package.loaded :fen.core.tasks tasks))))
+                      (assert.is_true (coroutine.resume co))
+                      (assert.are.same [:release] seen)
+                      (assert.are.equal :none (. (fresh.holder) :kind))))))
             (it "request-job! starts now when idle, else waits behind running work and a pending turn"
                 (fn []
                   (let [r (tasks.request-job! {:run (fn [] (coroutine.yield))})]
@@ -353,3 +365,34 @@
                     (assert.is_true (tasks.cancel-requested? hid))
                     (tasks.release! hid)
                     (assert.is_false (tasks.cancel-requested? hid)))))))
+
+(fn check-triggers []
+  (let [tick {:type :next-job}
+        job {:type :request-job :spec {}}
+        submit {:type :offer-start :text "later" :follow-up? true}
+        line (offer "start")
+        none [:none :none :none :none]
+        ;; Expected spawn kinds for tick, deferred job, immediate job,
+        ;; and a submit that only adds a follow-up, respectively.
+        cases [[[] [:none :none :exclusive :none]]
+               [[job] [:exclusive :none :exclusive :none]]
+               [[line] [:turn :none :none :turn]]
+               [[job line] [:turn :none :none :turn]]
+               [[TURN job] none]
+               [[EXCL job line] none]]]
+    (each [_ [setup expected] (ipairs cases)]
+      (let [m (run (initial) setup)]
+        (each [i input (ipairs [tick job EXCL submit])]
+          (let [(_next outs) (tasks.step m input)
+                spawns (of-type outs :spawn)
+                spawn (. spawns 1)]
+            (assert.are.equal (. expected i) (or (?. spawn :kind) :none))
+            (assert.is_true (<= (length spawns) 1))
+            (case (?. spawn :kind)
+              :exclusive (assert.are.equal 1 spawn.job.id)
+              :turn (assert.are.equal "start" spawn.item.text))))))))
+
+(describe "scheduler trigger permissions"
+          (fn []
+            (it "starts only the eligible holder and preserves FIFO job identity"
+                check-triggers)))

@@ -226,10 +226,11 @@ A new dependency changes what every caller can reach, so review changes to the a
 | --- | --- |
 | util | Shared libraries that cannot import core or the application |
 | foundation | Core records, accounting rules and small independent helpers |
-| decisions | Turn, provider context, tool batch planning and parallel run decisions checked for effect containment |
+| decisions | Turn, provider context, tool batch and scheduler decisions checked for effect containment |
 | state | Persistent task and extension identities |
 | services | Storage, settings, diagnostics, contribution storage and events |
-| scheduler | Session ownership and job scheduling |
+| mailbox | Session transitions and ordered outputs, with imports restricted to decisions |
+| scheduler | Session API, live state updates and coroutine execution |
 | registry | Registration, validation and lookup |
 | runtime | Agent, model, tool and turn orchestration |
 | loader | Discovery, bootstrap and reload |

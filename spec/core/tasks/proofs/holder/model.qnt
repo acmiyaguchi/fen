@@ -531,6 +531,8 @@ module holderSpec {
     (kind != "turn" and behindEx != Set()) implies start
   val modesPersistInv = steerMode == setSteer and followMode == setFollow
   val cancelFencedInv = cancelOk
+  // An idle session with a requested line cannot give the next lease to a job.
+  val turnPriorityInv = (pKind == "none" and pStart and pFollowUp != Set()) implies kind != "exclusive"
 
   val safetyInvariants = and {
     sessionInvHolds,
@@ -541,6 +543,7 @@ module holderSpec {
     localOfferNeverRefusedInv,
     followUpOrderInv,
     cancelFencedInv,
+    turnPriorityInv,
     releasedInTimeInv,
     startedInTimeInv,
     takeByModeInv,

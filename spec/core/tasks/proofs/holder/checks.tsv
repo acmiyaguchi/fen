@@ -14,3 +14,4 @@ holderSpec	modesPersistInv	holds
 holderSpec	refinesLease	holds
 holderSpec	refinesLine	holds
 holderSpec	inductiveInv	holds
+holderSpec	turnPriorityInv	holds
