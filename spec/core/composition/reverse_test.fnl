@@ -262,15 +262,15 @@
                                 (.. "missing coverage " k ": " report)))
                       (print (.. "reverse: " distinct " distinct edges; "
                                  report))
+                      ;; Assert the negation in Quint so a verifier error
+                      ;; cannot masquerade as rejection of a bad commit.
+                      (let [commits (icollect [c kind (pairs claims)]
+                                      (when (= kind :commit) c))]
+                        (each [_ good (ipairs commits)]
+                          (let [bad (good:gsub "\"result:1\", \"result:2\""
+                                               "\"result:2\", \"result:1\"")]
+                            (assert.are_not.equal good bad)
+                            (tset claims (.. "not(" bad ")") :reordered))))
                       (observations.verify claims
                                            "spec/core/composition/allowed.qnt"
-                                           :allowed finally 200)
-                      ;; Sanity: the same relation must reject a reordered commit.
-                      (let [good (accumulate [found nil c kind (pairs claims)]
-                                   (or found (when (= kind :commit) c)))
-                            bad (good:gsub "\"result:1\", \"result:2\""
-                                           "\"result:2\", \"result:1\"")]
-                        (assert.are_not.equal good bad)
-                        (assert.is_false (pcall observations.verify {bad :bad}
-                                                "spec/core/composition/allowed.qnt"
-                                                :allowed finally)))))))))
+                                           :allowed finally 200)))))))
