@@ -1,0 +1,69 @@
+# Mailbox execution refinement
+
+The goal is to show that each observable step of the main mailbox agent is permitted by its scheduler, turn and batch contracts.
+Work from concrete executions as well as from the model.
+A model that omits a production transition cannot generate a replay that exposes that omission.
+
+## Starting evidence
+
+- [x] Separate scheduler decisions, transitions and effects in `9e761b1f`.
+- [x] Prove [joint safety and a conditional release rank](../spec/core/README.md#composition) in `6697b84c`.
+  The induction covers two turns, one exclusive request and repeated two-call batches with two yielding children.
+  The [replay](../spec/core/composition/conform_test.fnl) samples executions chosen by Quint.
+
+## Work queue
+
+Each item needs a reproducible positive check and a failing example for the bug it rules out.
+Record evidence here when closing it, including the exact domain and residual assumptions.
+
+- [ ] **1. Observe the implementation.** Capture lease, turn, batch and ordered effects at actual boundaries.
+  Detect lost, duplicate, reordered and misattributed results even if the final counts match.
+- [ ] **2. Check the reverse direction.** Enumerate concrete decisions independently of Quint's enabled actions.
+  Check legal transitions, rejections, stale identities and silent steps against a separate relation.
+  Record reachable states, attempted inputs and distinct edges.
+- [ ] **3. Compose variable batches.** Cover one to three calls and caps one to three, including partial completion and inverted finish order.
+  Check the relation between the committed prefix and the calls left for close.
+- [ ] **4. Exercise exits.** Cover cancellation before and during launch, interruption, tool failure, failed spawning, abandoned coroutines and late callbacks after reacquisition.
+  Distinguish orderly close from abandonment and specify which effects remain possible in each case.
+- [ ] **5. Check progress and containment.** Recheck the release rank after adding exits.
+  Identify which runtime actions must eventually return and which effects each interpreter may issue.
+  Enforce import and decision restrictions with the architecture checker.
+- [ ] **6. Make the evidence repeatable.** Run the focused checks, negative replay, mutants, induction, static checks and repository suite.
+  Review drift between the stated domain and tested cases and record any baseline failures separately.
+
+## Observation contract
+
+At a boundary let α(c) be the projection of concrete state c and π(e) the ordered visible effects of one step.
+For every attempted concrete input i in the declared domain, require the following implication.
+
+```text
+step(c, i) = (d, e)
+    => allowed(α(c), inputClass(i), α(d), π(e))
+```
+
+A silent step preserves the projection and emits no visible effect.
+An unchanged holder with a refusal or cancellation acknowledgement still has observable output.
+
+| Boundary | Observations to retain |
+| --- | --- |
+| Admission and acquisition | Holder kind, holder ID, turn number, request flags, job identity, start and spawn order |
+| Provider reply | Owning holder, reply occurrence, ordered call IDs and outstanding calls |
+| Child execution | Batch owner, call position, launch, suspension, settlement and unwind reason |
+| Delivery and close | Result identity, ordering, synthetic status, residual calls, terminal outcome |
+| Release and reacquisition | Released ID, registered coroutine, returned steering and subsequent holder |
+
+Use occurrence identities even when two replies reuse a provider call ID.
+Read the transcript and task state before cleanup.
+Keep expected values independent of the code that emits them.
+A failing trace should identify the first divergent edge.
+
+## Working agreement
+
+Take one unchecked item at a time and keep local commits independently reviewable.
+Give any delegated worker one question, a file scope, an expected counterexample and a check command.
+The coordinator owns integration, reruns the checks and updates this ledger.
+Keep scripts in Fennel or Lua, with POSIX shell only for launchers.
+
+The trusted boundary includes the Lua VM, coroutine scheduling, host I/O, provider and tool implementations, and the observation harness.
+Side sessions and the internal behavior of exclusive jobs are outside this mailbox contract.
+Record proof, finite exploration and sampled runtime evidence separately in the [verification ledger](formal-core.md#verification-ledger).

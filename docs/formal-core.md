@@ -1,5 +1,7 @@
 # The formal core of fen
 
+See the [mailbox execution refinement plan](core-refinement.md) for open obligations and evidence.
+
 A cancelled turn leaves an empty assistant marker in the session.
 The next provider request must omit it, and the token ledger must charge it zero.
 That is one rule about a sequence, with consequences for three parts of the program.
