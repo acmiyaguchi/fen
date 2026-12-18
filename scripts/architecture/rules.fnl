@@ -29,8 +29,10 @@
                       :storage.backends.default
                       :usage.ledger]}
  :mailbox {:allows [:decisions] :modules [:tasks.machine]}
- :scheduler {:allows [:util :state :services :scheduler :decisions :mailbox]
-             :modules [:tasks :tasks.runtime]}
+ :interpreter {:allows [:util :state :services :mailbox :interpreter]
+               :modules [:tasks.runtime]}
+ :scheduler {:allows [:state :scheduler :decisions :mailbox :interpreter]
+             :modules [:tasks]}
  :registry {:allows [:util :foundation :state :services :scheduler :registry]
             :modules [:extensions.register
                       :extensions.register.action

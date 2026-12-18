@@ -96,6 +96,21 @@
 
 (expect (imports :tasks "(fn resume [] (require :fen.core.tasks))") [])
 (expect (imports :tasks "(require :fen.core.tasks)") ["load-time self-import"])
+(expect (imports :tasks.plan "(require :fen.core.tasks.state)")
+        ["cannot import fen.core.tasks.state"])
+
+(expect (imports :tasks.machine "(fn run [] (require :fen.core.tasks.runtime))")
+        ["cannot import fen.core.tasks.runtime"])
+
+(expect (imports :tasks "(require :fen.core.extensions.events)")
+        ["cannot import fen.core.extensions.events"])
+
+(expect (imports :agent "(require :fen.core.tasks.runtime)")
+        ["cannot import fen.core.tasks.runtime"])
+
+(expect (imports :tasks.runtime "(require :fen.core.tasks.plan)")
+        ["cannot import fen.core.tasks.plan"])
+
 (expect (imports :types "(fn load [] (require :fen.core.extensions.state))")
         ["cannot import fen.core.extensions.state (state) via late-require"])
 
