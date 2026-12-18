@@ -25,6 +25,7 @@ That is why the replay rule also has its own laws (`replay/`), checked independe
 
 | Primitive | Issue | Status | Refined or used by |
 | --- | --- | --- | --- |
+| [composition](composition/model.qnt) — mailbox ownership across turns and parallel runs | — | inductive over two turns, one exclusive request and repeated two-call batches | [Agent replay](composition/conform_test.fnl) at coroutine yields |
 | [context](context/model.qnt) — provider-visible history | — | three laws bounded through length four and every split | [Fennel conformance](context/conform_test.fnl) for visibility, token eligibility and the agent request path |
 | [batch](batch/model.qnt) — tool calls grouped into runs, and one parallel run executed | — | planner: five laws bounded through four calls and every cut (~45 s); machine: thirteen laws bounded to ten runtime commands (~95 s) | Fennel conformance for every planner step and reachable machine transition, and agent execution of 340 call lists |
 | [turn](turn/abstract.qnt): close-turn | #668 | abstract spec proved inductively (~10 s) and to 10 steps | agent-loop: `currentRefines`/`fixedRefines` monitors on the integration model (sampled), and `proofs/loop` (bounded-safe to 12 steps) |
@@ -53,6 +54,52 @@ It captures the agent request with identity conversion, checks and removes the p
 
 **Evidence.** [Bounds](context/verify.tsv), [witnesses](context/witnesses.qnt) and [mutants](context/mutants.tsv) cover the projection independently of provider serialization.
 See the [ledger](../../docs/formal-core.md#verification-ledger) for the distinct model and implementation domains.
+
+## Composition
+
+**Domain and owner.** The main mailbox grants a turn exclusive use of the session until its coroutine exits.
+The [composition model](composition/model.qnt) allows two turns, one queued exclusive job and any number of replies per turn.
+Every tool reply contains two parallel calls with a cap of two.
+Both tools suspend twice, so the parent reaches a cancellation checkpoint with both children live.
+
+**Definition.** Each joint transition must project to a [lease step](tasks/proofs/lease/model.qnt) and an [abstract turn step](turn/abstract.qnt), including stutters.
+The model records the holder ID at turn start and batch launch separately.
+The [batch machine](batch/machine.qnt) supplies the states at the parent yield, successful commit and cancellation commit.
+The [executable summary check](composition/witnesses.qnt) computes those three states from child transitions and checks equality with the records used by the induction.
+
+**Laws.** An open turn owns the current lease, and a live batch belongs to that turn.
+An exclusive job cannot preempt either.
+A stale cancel and release leave a newer holder intact.
+Cancellation at the yield after the tool reply prevents launch.
+Cancellation at the batch yield unwinds the children and close answers the outstanding calls before release.
+The model distinguishes closing the agent from returning its coroutine.
+
+Once the provider stops issuing calls, the following rank decreases on every change to the turn, batch or running body.
+
+| Rank | Remaining work |
+| --- | --- |
+| 5 | Calls ready to launch |
+| 4 | Batch suspended |
+| 3 | Awaiting a reply |
+| 2 | Final reply received |
+| 1 | Body must return |
+| 0 | Lease released |
+
+Eventual release assumes the driver keeps advancing the body, including resuming suspended work, and the provider eventually stops issuing calls.
+The rank permits stuttering on stale inputs and job requests.
+It gives no wall-clock deadline or fairness guarantee.
+
+**Implementation mapping.** [Trace replay](composition/conform_test.fnl) drives the real scheduler, mailbox submission, agent and parallel interpreter with a scripted provider and yielding tools.
+A wrapper yields after the agent returns so the test can inspect the outcome before release.
+The test compares holder IDs, queued requests, cancellation, batch ownership, open call counts and outcomes at each step.
+It checks result IDs in transcript order against the actual assistant calls, including synthetic cancellation results.
+The negative run hides the active batch from the observation.
+
+**Evidence.** [Induction](composition/verify.tsv) covers the finite model at arbitrary depth.
+[Witnesses](composition/witnesses.qnt) reach both cancellation points and a second turn after exclusive work.
+[Mutants](composition/mutants.tsv) exercise early release, preemption, launch after cancellation, wrong ownership, stale release, live children at close and loss of progress.
+Replay samples 100 traces of 20 steps by default.
+Provider failures, forced coroutine abandonment, arbitrary tool behavior, side sessions and the internals of reload remain outside this composition.
 
 ## batch
 

@@ -1,0 +1,8 @@
+# file	sed edit	main	invariant	description
+model.qnt	s/lease.body, not(turn.turnOpen), schedule/lease.body, true, schedule/	composition	turnRequiresHolder	release a live turn
+model.qnt	s/lease.exReq, not(lease.body), not(lease.startReq)/lease.exReq, true, not(lease.startReq)/	composition	exclusiveIsolation	let a queued job preempt an agent
+model.qnt	s/runOwner == 0, not(lease.cancel),/runOwner == 0, true,/	composition	cancelSafe	launch a batch after observing cancellation
+model.qnt	s/move(lease, turn, owner, lease.hid, true)/move(lease, turn, owner, lease.hid + 1, true)/	composition	ownershipConsistent	attribute a batch to a different holder
+model.qnt	s/if (old == lease.hid) leaseRelease/if (old != lease.hid) leaseRelease/	composition	cancelSafe	release a newer holder on stale exit
+model.qnt	s/turnOpen: false, awaiting: true, outcome: "cancelled" }, 0, 0/turnOpen: false, awaiting: true, outcome: "cancelled" }, 0, runOwner/	composition	batchRequiresTurn	close before unwinding the children
+model.qnt	s/turnOpen: false, outcome: "ok"/turnOpen: true, awaiting: true, outcome: "none"/	composition	releaseRank	reopen a provider request instead of closing

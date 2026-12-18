@@ -1,0 +1,9 @@
+composition	turnRequiresHolder	holds
+composition	batchRequiresTurn	holds
+composition	exclusiveIsolation	holds
+composition	ownershipConsistent	holds
+composition	cancelSafe	holds
+composition	refinesComponents	holds
+composition	safety	holds
+composition	inductiveInv	holds
+composition	releaseRank	holds

@@ -156,6 +156,7 @@ The [evidence definitions](../spec/README.md#kinds-of-evidence) distinguish mode
 
 | Claim | Evidence and scope |
 | --- | --- |
+| A mailbox batch runs and delivers results under its turn's lease | [Composition](../spec/core/README.md#composition) combines lease and turn refinement with checked batch summaries. Induction covers two turns, one exclusive job and repeated pairs of yielding calls. [Agent replay](../spec/core/composition/conform_test.fnl) samples the implementation. |
 | Provider history satisfies all three laws | [Quint model](../spec/core/context/model.qnt) and [bounded check](../spec/core/context/verify.tsv) over every history through length four from 18 classes and every split. All choices occur in initialization, so the step bound is zero. |
 | Fennel agrees on visibility | [Conformance test](../spec/core/context/conform_test.fnl) compares all 18 singleton classes with Quint, token eligibility and an agent request using identity conversion. |
 | The agent preserves order, identity and both algebraic laws | The same test enumerates 1,555 histories of length zero through four from six representative messages and checks every split with a fake provider. |
