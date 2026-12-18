@@ -247,6 +247,15 @@ The [witness](tasks/proofs/holder/witnesses.qnt) runs a waiting reload after tha
 The [mutant](tasks/proofs/holder/mutants.tsv) removes the exclusive start guard.
 The model represents waiting jobs with a Boolean, so [concrete tests](../../packages/core/tests/tasks_test.fnl) also check which job ID actually spawns.
 
+[Scheduler exploration](composition/edges_test.fnl) starts at the Fennel initial state and tries all 48 input representatives at each of 1,756 reachable projections.
+The bounds are two issued lines, two issued jobs and three acquisitions.
+The checker also compares the destination and ordered outputs of transitions leaving the bounds, without expanding those destinations.
+It observes line sequence numbers, job IDs and keys, queue order, modes, holder identity and cancellation.
+It ignores line contents, tags, callbacks, error text and job reasons.
+The 84,288 attempts yield 16,100 distinct state-changing source/destination pairs, 10,676 silent steps and 23,396 refusals.
+These counts measure different properties and do not partition the attempts.
+Mutants remove the cancellation and release fences.
+
 ### Task slots and requests
 
 `tasks/abstract.qnt` defines two pure abstract contracts for `#671`:
