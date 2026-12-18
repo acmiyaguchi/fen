@@ -103,7 +103,11 @@ Four additional negative runs corrupt a successful commit by dropping, duplicati
 [Witnesses](composition/witnesses.qnt) reach both cancellation points and a second turn after exclusive work.
 [Mutants](composition/mutants.tsv) exercise early release, preemption, launch after cancellation, wrong ownership, stale release, live children at close and loss of progress.
 Replay samples 100 traces of 20 steps by default.
-Provider failures, forced coroutine abandonment, arbitrary tool behavior, side sessions and the internals of reload remain outside this composition.
+Separate [variable-batch tests](composition/variable_test.fnl) cover 117 concrete schedules, including cancellation between launch rounds.
+[Failure tests](composition/failure_test.fnl) check delivery across tool and parent failures.
+[Exit tests](composition/exits_test.fnl) show that dropping a suspended holder releases its lease while a retained coroutine can still emit events.
+Those examples extend runtime coverage beyond the induction.
+Provider failures, arbitrary tool behavior, side sessions and the internals of reload remain outside this composition.
 
 ## batch
 

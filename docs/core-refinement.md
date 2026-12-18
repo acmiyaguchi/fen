@@ -27,8 +27,10 @@ Record evidence here when closing it, including the exact domain and residual as
   The observed prefix through the last finished call must match batch settlement and the remaining calls must be paired by close.
   A deliberately shortened cutoff fails the check.
   This extends concrete coverage beyond the two-child induction.
-- [ ] **4. Exercise exits.** Cover cancellation before and during launch, interruption, tool failure, failed spawning, abandoned coroutines and late callbacks after reacquisition.
-  Distinguish orderly close from abandonment and specify which effects remain possible in each case.
+- [x] **4. Exercise exits.** [Failure tests](../spec/core/composition/failure_test.fnl) inject a child failure and a parent exception while children are suspended.
+  [Exit tests](../spec/core/composition/exits_test.fnl) cover failed adoption, pre-launch cancellation, interruption and resuming a dropped holder after reacquisition.
+  A dropped coroutine can still emit an event if another owner of the coroutine resumes it.
+  Holder IDs fence cancellation and release, with no general protection for external I/O or event emission.
 - [ ] **5. Check progress and containment.** Recheck the release rank after adding exits.
   Identify which runtime actions must eventually return and which effects each interpreter may issue.
   Enforce import and decision restrictions with the architecture checker.
