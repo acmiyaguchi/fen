@@ -22,8 +22,11 @@ Record evidence here when closing it, including the exact domain and residual as
 - [ ] **2. Check the reverse direction.** Enumerate concrete decisions independently of Quint's enabled actions.
   Check legal transitions, rejections, stale identities and silent steps against a separate relation.
   Record reachable states, attempted inputs and distinct edges.
-- [ ] **3. Compose variable batches.** Cover one to three calls and caps one to three, including partial completion and inverted finish order.
-  Check the relation between the committed prefix and the calls left for close.
+- [x] **3. Compose variable batches.** [Mailbox tests](../spec/core/composition/variable_test.fnl) run 117 schedules with one to three calls and caps one to three, including partial completion and inverted finish order.
+  Each cancellation point is a parent yield in the corresponding uninterrupted execution.
+  The observed prefix through the last finished call must match batch settlement and the remaining calls must be paired by close.
+  A deliberately shortened cutoff fails the check.
+  This extends concrete coverage beyond the two-child induction.
 - [ ] **4. Exercise exits.** Cover cancellation before and during launch, interruption, tool failure, failed spawning, abandoned coroutines and late callbacks after reacquisition.
   Distinguish orderly close from abandonment and specify which effects remain possible in each case.
 - [ ] **5. Check progress and containment.** Recheck the release rank after adding exits.
