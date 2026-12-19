@@ -31,7 +31,7 @@
  :mailbox {:allows [:decisions] :modules [:tasks.machine]}
  :interpreter {:allows [:util :state :services :mailbox :interpreter]
                :modules [:tasks.runtime]}
- :scheduler {:allows [:state :scheduler :decisions :mailbox :interpreter]
+ :scheduler {:allows [:state :scheduler :mailbox :interpreter]
              :modules [:tasks]}
  :registry {:allows [:util :foundation :state :services :scheduler :registry]
             :modules [:extensions.register

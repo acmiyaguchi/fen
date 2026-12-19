@@ -61,6 +61,12 @@
    :steering-mode m.modes.steering
    :follow-up-mode m.modes.follow-up})
 
+(fn M.kind-of [m]
+  (if m.holder m.holder.kind :none))
+
+(fn M.start-pending? [m]
+  (and m.start? (> (length m.follow-up) 0)))
+
 (fn counts [m]
   {:type :counts :info (M.info m)})
 
@@ -123,12 +129,15 @@
     job))
 
 (fn schedule! [m input outs]
-  (case (plan.choose m input)
-    :turn (start-turn! m input outs)
-    :exclusive (start-exclusive! m outs)))
+  (let [trigger (if (= input.type :request-job)
+                    (if input.start-now? :immediate :deferred)
+                    input.type)]
+    (case (plan.choose (not= m.holder nil) (M.start-pending? m)
+                       (> (length m.jobs) 0) trigger)
+      :turn (start-turn! m input outs)
+      :exclusive (start-exclusive! m outs))))
 
-(fn STEPS.next-job [m input outs]
-  (schedule! m input outs))
+(set STEPS.next-job schedule!)
 
 ;; request-job!: an exclusive job asks the scheduler; it never starts itself
 ;; past a pending turn. A request with the key of one already waiting updates
@@ -218,16 +227,24 @@
                   :text input.text
                   :make-turn input.line-turn}
             t input.turn
-            h m.holder]
+            h m.holder
+            kind (M.kind-of m)
+            follow? (not (not input.follow-up?))
+            target (if follow? :local
+                       (= t 0) :idle
+                       (and t (> t 0)) (if (and (= kind :turn) (= t h.n))
+                                           :current
+                                           :other)
+                       :local)]
         (set m.next-seq (+ m.next-seq 1))
-        (case (plan.route m input)
+        (case (plan.route kind target follow?)
           :follow-up (admit! m outs item :follow-up false)
           :start (admit! m outs item :follow-up true)
           :steering (admit! m outs item :steering false)
           :busy (refuse! m outs item "session is busy")
           :stale (refuse! m outs item
                           (.. "turn " (tostring t) " is not running"
-                              (if (= (plan.kind-of m) :turn)
+                              (if (= kind :turn)
                                   (.. " (turn " (tostring h.n) " is)")
                                   "")))))))
 
@@ -243,7 +260,7 @@
 
 (fn STEPS.take [m input outs]
   (let [queue (canonical-queue input.queue)
-        turn? (= (plan.kind-of m) :turn)
+        turn? (= (M.kind-of m) :turn)
         taken (if (not turn?) [] (= queue :steering)
                   (take-by-mode! m.steer m.modes.steering)
                   ;; Steering wins: follow-ups only once steer lines are drained.

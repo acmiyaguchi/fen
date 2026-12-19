@@ -14,7 +14,6 @@
 ;; error.
 ;;
 (local state (require :fen.core.tasks.state))
-(local plan (require :fen.core.tasks.plan))
 (local machine (require :fen.core.tasks.machine))
 (local runtime (require :fen.core.tasks.runtime))
 
@@ -63,7 +62,7 @@
 (fn M.holder []
   (let [m state.machine
         h m.holder]
-    {:kind (plan.kind-of m)
+    {:kind (machine.kind-of m)
      :n m.n
      :hid m.hid
      :job (?. h :job)
@@ -246,7 +245,7 @@
 ;; summary: Whether an offer asked for a turn start that the scheduler has not taken yet.
 ;; tags: tasks steering runtime
 (fn M.start-pending? []
-  (plan.start-pending? state.machine))
+  (machine.start-pending? state.machine))
 
 ;; @doc fen.core.tasks.cancel!
 ;; kind: function
@@ -298,10 +297,11 @@
 ;; summary: Copied queue texts, modes, holder, turn, and the number of waiting exclusive jobs for UI rendering such as the /queue panel.
 ;; tags: tasks steering introspect
 (fn M.snapshot []
-  (let [m state.machine]
-    {:holder (plan.kind-of m)
+  (let [m state.machine
+        kind (machine.kind-of m)]
+    {:holder kind
      :turn m.n
-     :running? (= (plan.kind-of m) :turn)
+     :running? (= kind :turn)
      :steering (runtime.texts m.steer)
      :follow-up (runtime.texts m.follow-up)
      :jobs (length m.jobs)

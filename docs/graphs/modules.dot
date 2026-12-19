@@ -519,7 +519,6 @@ digraph fen_modules {
   "fen.core.storage.backend" -> "fen.core.storage.backends.default" [label="require"];
   "fen.core.storage.backends.default" -> "fen.util.path" [label="require"];
   "fen.core.tasks" -> "fen.core.tasks.machine" [label="require"];
-  "fen.core.tasks" -> "fen.core.tasks.plan" [label="require"];
   "fen.core.tasks" -> "fen.core.tasks.runtime" [label="require"];
   "fen.core.tasks" -> "fen.core.tasks.state" [label="require"];
   "fen.core.tasks.machine" -> "fen.core.tasks.plan" [label="require"];

@@ -749,7 +749,6 @@ digraph fen_modules_clustered {
   "fen.core.storage.backend" -> "fen.core.storage.backends.default";
   "fen.core.storage.backends.default" -> "fen.util.path";
   "fen.core.tasks" -> "fen.core.tasks.machine";
-  "fen.core.tasks" -> "fen.core.tasks.plan";
   "fen.core.tasks" -> "fen.core.tasks.runtime";
   "fen.core.tasks" -> "fen.core.tasks.state";
   "fen.core.tasks.machine" -> "fen.core.tasks.plan";

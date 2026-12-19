@@ -241,7 +241,8 @@ Permissions between distinct groups must themselves form an acyclic graph, even 
 The existing `layer/deps` lint rule separately checks dependencies between rocks.
 For example, the scheduler delegates event publication to the mailbox interpreter.
 Only the scheduler and the interpreter itself can import that interpreter from core.
-The interpreter consumes mailbox transitions and cannot import scheduling policy directly.
+The session API and interpreter consume mailbox transitions and cannot import scheduling policy directly.
+The mailbox machine passes [finite facts](../spec/core/README.md#session-scheduling) to the planner and retains the queues, IDs and callbacks.
 A core import of an application or extension implementation also fails.
 The checker reads the same literal imports as the [module diagrams](graphs/modules.dot).
 It checks boundaries for late and optional imports too, but only ordinary load-time imports and macro imports participate in cycle detection.

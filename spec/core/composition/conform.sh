@@ -7,6 +7,7 @@ if [ "${1-}" = "--negative" ]; then
 fi
 "${QUINT:-quint}" test spec/core/composition/allowed.qnt
 exec fennel scripts/test/run-tests.fnl spec/core/composition/conform_test.fnl \
+  spec/core/composition/policy_test.fnl \
   spec/core/composition/edges_test.fnl \
   spec/core/composition/reverse_test.fnl \
   spec/core/composition/variable_test.fnl \

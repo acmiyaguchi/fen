@@ -111,6 +111,9 @@
 (expect (imports :tasks.runtime "(require :fen.core.tasks.plan)")
         ["cannot import fen.core.tasks.plan"])
 
+(expect (imports :tasks "(require :fen.core.tasks.plan)")
+        ["cannot import fen.core.tasks.plan"])
+
 (expect (imports :types "(fn load [] (require :fen.core.extensions.state))")
         ["cannot import fen.core.extensions.state (state) via late-require"])
 

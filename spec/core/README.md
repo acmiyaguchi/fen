@@ -252,6 +252,22 @@ Laws, each checked on one log chosen in `init` (one Apalache step, every log of 
 [`tasks.runtime`](../../packages/core/src/fen/core/tasks/runtime.fnl) commits the session before registering coroutines and emitting events.
 Spawn failures return as inputs fenced by holder ID.
 
+**Finite decisions.** The mailbox machine projects each input after admission and before selecting work.
+Two states with the same projected facts must give the same planner result.
+The [Quint relation](composition/policy.qnt) defines which results are permitted for each input.
+The [policy test](composition/policy_test.fnl) checks all 216 input and result pairs, including the denied alternatives.
+
+| Decision | Facts observed | Inputs | Results |
+| --- | --- | ---: | --- |
+| Choose work | Occupied, pending turn, waiting jobs, one of four triggers below | 32 | Turn, exclusive, none |
+| Route a line | Holder kind, target class, explicit follow-up flag | 24 | Start, steering, follow-up, busy, stale |
+
+The target classes are local, idle-only, current turn and another turn.
+An explicit follow-up ignores the target.
+The test includes every combination, even a current target without a running turn.
+The decision to start a turn leaves the machine responsible for choosing the exact line and emitting exact counts.
+Queues of lengths one and 10,000 exercise that distinction.
+
 For an idle session, a turn is pending exactly when the start flag is set and the follow-up queue is nonempty.
 The columns below describe the state after inserting the offered line or requested job.
 An occupied session never starts another holder.
