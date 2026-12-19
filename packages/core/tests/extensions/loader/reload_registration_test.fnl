@@ -644,6 +644,40 @@
                     (write-world! {:alpha (ext :b :h2 ALPHA-B)})
                     (reload-pass!)
                     (assert.are.same [:alpha] calls))))
+            (it "an entry edited after the pass observed it keeps the retry fingerprint after its register fn"
+                (fn []
+                  (let [reload-mod (require :fen.core.extensions.loader.reload)
+                        entry-key (.. "module:" (mod :alpha))
+                        world-b {:alpha (ext :b :h2 ALPHA-B)
+                                 :beta (ext :a :h1 BETA-A)}]
+                    (boot! (world-a))
+                    (write-world! world-b)
+                    ;; The pass observed B; once the helper reloads, the entry
+                    ;; changes again before it runs.
+                    (ctx.loader.load! {:extension-paths []}
+                                      {:interactive? false
+                                       :reload? true
+                                       :yield (fn [p]
+                                                (when (and (= p.phase
+                                                              :extension-module)
+                                                           (= p.module
+                                                              (mod :alpha_helper)))
+                                                  (h.write-file (file-for :alpha)
+                                                                (entry-source :alpha
+                                                                              (ext :c
+                                                                                   :h2
+                                                                                   ALPHA-B)))))})
+                    (assert.are.equal reload-mod.RETRY-FINGERPRINT
+                                      (. ext-state.reload-fingerprints
+                                         entry-key))
+                    ;; Back to the observed B: the entry, which ran C, re-runs.
+                    (write-world! world-b)
+                    (let [summary (reload-pass!)]
+                      (assert.are.same [(mod :alpha)]
+                                       (accumulate [found nil _ item (ipairs summary.extensions)]
+                                         (or found
+                                             (when (= item.name :alpha)
+                                               item.changed-modules))))))))
             (it "negative control: a reload-excluded helper stays stale and the oracle detects it"
                 (fn []
                   (let [fresh-b (fresh-observation (world-b))]

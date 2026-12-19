@@ -225,7 +225,13 @@
                   (if reg-ok?
                       (do
                         (contrib.commit! token)
-                        (reload.commit-summary! changes)
+                        ;; A reload's module pass already committed every
+                        ;; fingerprint, a reloaded module's after it ran;
+                        ;; committing the pass's observations again would
+                        ;; replace the retry sentinel of a module whose source
+                        ;; changed before it ran.
+                        (when (not opts.reload?)
+                          (reload.commit-summary! changes))
                         (record-spec-status! spec :loaded {})
                         (tset (loaded-specs) spec.name spec)
                         (events.emit {:type :extension-loaded :name spec.name})
