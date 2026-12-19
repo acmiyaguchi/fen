@@ -28,7 +28,7 @@ help:
 	@echo '  smoke-mock          — deterministic local mock-provider smoke test'
 	@echo '  check-architecture  — enforce core dependency boundaries and load-time acyclicity'
 	@echo '  check-refinement    — check mailbox composition, negative examples and induction'
-	@echo '  check-reload        — strict lint, focused reload/tasks/session tests, spec/core/reload full check + proofs'
+	@echo '  check-reload        — strict lint, focused reload/recovery/tasks/session tests, spec/core/reload full check + proofs'
 	@echo '  check               — fennel-check, strict lint, generated graph freshness, doc + link validation, tests, reload spec'
 	@echo '  lint                — static lint report (layering + hot-reload invariants), waivers included'
 	@echo '  check-lint          — lint self-test + strict lint; fails on any unwaived finding (part of check)'
@@ -235,14 +235,15 @@ verify-spec-deep:
 	SPEC_VERIFY_DEEP=1 fennel scripts/spec/verify.fnl $(SPECS)
 
 # check-reload: the /reload contract end to end — strict lint (reload list and
-# state rules), the loader/holder/tasks/session tests, and the spec/core/reload
-# model (full simulation, mutants, conformance when conform.sh exists, Apalache
-# proofs). Needs quint and apalache from nix develop.
+# state rules), the loader/holder/recovery/tasks/session tests, and the
+# spec/core/reload model (full simulation, mutants, conformance when conform.sh
+# exists, Apalache proofs). Needs quint and apalache from nix develop.
 RELOAD_SPECS := spec/core/reload
 RELOAD_TESTS := \
 	packages/core/tests/extensions/loader \
 	packages/core/tests/reload_request_test.fnl \
 	packages/core/tests/reload_holder_test.fnl \
+	packages/core/tests/runtime_recovery_test.fnl \
 	packages/core/tests/tasks \
 	packages/core/tests/tasks_test.fnl \
 	packages/fen/tests/interactive_holder_release_test.fnl \

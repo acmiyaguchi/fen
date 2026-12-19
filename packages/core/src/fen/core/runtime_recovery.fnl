@@ -2,9 +2,13 @@
 
 (local state (require :fen.core.extensions.state))
 (local util (require :fen.core.extensions.util))
+(local contrib (require :fen.core.extensions.contrib))
 
 (local M {})
 
+;; Every contrib view target (plus :hooks below), the loader records and the
+;; reload fingerprints. A view missing here would keep serving pre-recovery
+;; records until its next rebuild.
 (local REGISTRY-BUCKETS [:handlers
                          :tools-extra
                          :commands-extra
@@ -13,6 +17,7 @@
                          :panel-extra
                          :presenters
                          :introspectors-extra
+                         :actions-extra
                          :providers
                          :auth-backends
                          :session-backends
@@ -37,12 +42,18 @@
 ;; @doc fen.core.runtime_recovery.recover!
 ;; kind: function
 ;; signature: (recover! scope) -> RecoveryResult|nil, error
-;; summary: Reset only the declared registry buckets for scope and preserve session, UI table identity, logs, diagnostics, overlays, and other persistent extension state.
+;; summary: Reset the per-owner contribution store and the declared registry buckets for scope, preserving session, UI table identity, logs, diagnostics, overlays, and other persistent extension state.
 ;; tags: reload recovery runtime extensions
 (fn M.recover! [scope]
   (if (not= scope :registries)
       (values nil "unsupported recovery scope")
       (do
+        ;; The views are folds over contrib's per-owner sets. Forget the sets
+        ;; too, or the next rebuild of a view re-serves pre-recovery records
+        ;; and a failed re-register rolls back to them as if they were the
+        ;; owner's previous version. Ranks are re-reserved in discovery order
+        ;; by the reload's extension pass, as on a fresh start.
+        (contrib.reset!)
         (each [_ bucket (ipairs REGISTRY-BUCKETS)]
           (let [value (. state bucket)]
             (when (= (type value) :table)
@@ -57,8 +68,9 @@
         (when state.ui
           (set state.ui.slot nil))
         {:scope :registries
-         :buckets (copy-list (doto (copy-list REGISTRY-BUCKETS)
-                               (table.insert :hooks)))
+         :buckets (doto (copy-list REGISTRY-BUCKETS)
+                    (table.insert :hooks)
+                    (table.insert :contributions))
          :preserved [:session :ui :logs :errors :dev-overlay :runtime-info]})))
 
 M

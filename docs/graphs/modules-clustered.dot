@@ -731,6 +731,7 @@ digraph fen_modules_clustered {
   "fen.core.reload_request" -> "fen.core.extensions.events";
   "fen.core.reload_request" -> "fen.core.extensions.register.command";
   "fen.core.reload_request" -> "fen.core.tasks";
+  "fen.core.runtime_recovery" -> "fen.core.extensions.contrib";
   "fen.core.runtime_recovery" -> "fen.core.extensions.state";
   "fen.core.runtime_recovery" -> "fen.core.extensions.util";
   "fen.core.settings" -> "fen.core.storage";
