@@ -59,10 +59,20 @@
   (write (.. out :/checks.tsv) (quint.checks m))
   (write (.. out :/verify.tsv) (quint.verify m (or domains.steps 10))))
 
+(fn loose-pattern [literal]
+  "A Lua pattern matching literal with any run of whitespace where it has
+   one, so reformatting the machine source does not break a mutant."
+  (let [parts (icollect [word (string.gmatch literal "%S+")]
+                (pick-values 1
+                             (string.gsub word "[%^%$%(%)%%%.%[%]%*%+%-%?]"
+                                          "%%%0")))]
+    (table.concat parts "%s+")))
+
 (fn replace-once [text from to]
-  (let [(i j) (string.find text from 1 true)]
+  (let [pattern (loose-pattern from)
+        (i j) (string.find text pattern)]
     (when (not i) (error (.. "mutant target not found: " from) 0))
-    (when (string.find text from (+ j 1) true)
+    (when (string.find text pattern (+ j 1))
       (error (.. "mutant target is not unique: " from) 0))
     (.. (string.sub text 1 (- i 1)) to (string.sub text (+ j 1)))))
 
