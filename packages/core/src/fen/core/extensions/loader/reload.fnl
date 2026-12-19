@@ -76,17 +76,22 @@
 ;; tags: extensions loader reload fingerprint
 (set M.RETRY-FINGERPRINT "fen:reload-retry")
 
-(fn commit-reloaded! [observation modname]
+(fn commit-reloaded! [observation modname ?compiled]
   "Commit the fingerprint of a module that just reloaded. A pass observes a
    module before running it, so an edit in between would commit a
    fingerprint for source that did not run; then a later edit back to the
    observed source would go unseen (spec/core/reload/proofs/loader
-   staleDetected). Re-read the fingerprint and commit the retry sentinel
-   when it moved."
+   staleDetected). Commit the observation only when the source that ran is
+   the source on disk now and that source still has the observed
+   fingerprint, and the retry sentinel otherwise. A module run through
+   require read its source just now; a compiled module ran the text the
+   compiler worker read, possibly several yields earlier."
   (when (and observation observation.fingerprint)
-    (let [now (module-fingerprint modname)]
+    (let [ran-current? (or (= nil ?compiled)
+                           (compiler.source-current? ?compiled))
+          now (module-fingerprint modname)]
       (tset (fp-cache) observation.key
-            (if (and now
+            (if (and ran-current? now
                      (= now.fingerprint observation.fingerprint.fingerprint))
                 observation.fingerprint.fingerprint
                 M.RETRY-FINGERPRINT)))))
@@ -326,7 +331,7 @@
                           (do
                             (set reload-count (+ reload-count 1))
                             (tset prior-failures m nil)
-                            (commit-reloaded! observation m))
+                            (commit-reloaded! observation m (or compiled nil)))
                           (do
                             (tset prior-failures m true)
                             (table.insert failures (.. m ": " (tostring err))))))

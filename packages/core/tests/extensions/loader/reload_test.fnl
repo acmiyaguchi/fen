@@ -432,7 +432,60 @@
             (it "discovers nothing when the injected gate yields no dev path"
                 (fn []
                   (let [paths (run-with (fn [_] nil) "/vm/src/mod.fnl")]
-                    (assert.are.same [] paths))))))
+                    (assert.are.same [] paths))))
+            (it "commits the retry fingerprint when a compiled module's source changed before the compile"
+                (fn []
+                  ;; The pass observes "new"; an edit lands before the worker
+                  ;; reads the file and another puts "new" back before the
+                  ;; module runs. The module runs the compiled "mid", so a
+                  ;; commit of the observed "new" would hide the edit.
+                  (let [dir (testing.make-tmpdir)
+                        file (testing.write-file (.. dir "/mod.fnl") "new")]
+                    (testing.stub-path-vfs! {:getenv (fn [name]
+                                                       (when (= name
+                                                                :FEN_DEV_PATH)
+                                                         dir))
+                                             :stat (fn [_] nil)
+                                             :list-dir (fn [_] [])
+                                             :pwd-physical (fn [_] nil)})
+                    (require :fen.util.path)
+                    (let [reload (testing.reload-module :fen.core.extensions.loader.reload)
+                          read #(let [f (io.open file :rb)
+                                      text (f:read "*a")]
+                                  (f:close)
+                                  text)]
+                      (set checksum.module-fingerprint
+                           (fn [name]
+                             (when (= name modname)
+                               (let [text (read)]
+                                 {:path file
+                                  :size (length text)
+                                  :fingerprint text}))))
+                      (set compiler.compile!
+                           (fn [_ _]
+                             (testing.write-file file "mid")
+                             (let [compiled (read)]
+                               (testing.write-file file "new")
+                               {:status :ok
+                                :outputs {modname {:module modname
+                                                   :path file
+                                                   :lua "return {generation = 1}"
+                                                   :source compiled}}})))
+                      (set reload.core-modules (fn [] [modname]))
+                      (set state.reload-fingerprints
+                           {(.. "module:" modname) "old"})
+                      (set state.reload-core-failures {})
+                      (tset package.loaded modname {:generation 0})
+                      (let [(n failures) (reload.reload-core!)]
+                        (assert.are.same [] failures)
+                        (assert.are.equal 1 n)
+                        (assert.are.equal 1
+                                          (. package.loaded modname :generation))
+                        (assert.are.equal reload.RETRY-FINGERPRINT
+                                          (. state.reload-fingerprints
+                                             (.. "module:" modname))))
+                      (tset package.loaded modname nil)
+                      (testing.rmtree dir)))))))
 
 (describe "loader.reload fingerprint provider seam (#468)"
           (fn []

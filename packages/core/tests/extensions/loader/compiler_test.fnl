@@ -20,7 +20,7 @@
                          (set argv opts.argv)
                          (yield!)
                          {:exit-code 0
-                          :output "FEN-COMPILE\t5\t5\t8\nalphaa.fnlreturn 1FEN-COMPILE\t4\t5\t8\nbetab.fnlreturn 2"}))
+                          :output "FEN-COMPILE\t5\t5\t8\t1\nalphaa.fnlreturn 11FEN-COMPILE\t4\t5\t8\t1\nbetab.fnlreturn 22"}))
                   (let [batch (compiler.compile! [{:module "alpha"
                                                    :path "a.fnl"}
                                                   {:module "beta"
@@ -30,6 +30,9 @@
                     (assert.are.equal :ok batch.status (tostring batch.error))
                     (assert.are.equal "return 1" (. batch.outputs :alpha :lua))
                     (assert.are.equal "return 2" (. batch.outputs :beta :lua))
+                    ;; Each output carries the source text the worker compiled.
+                    (assert.are.equal "1" (. batch.outputs :alpha :source))
+                    (assert.are.equal "2" (. batch.outputs :beta :source))
                     (assert.are.same ["/fake/fen" :eval]
                                      [(. argv 1) (. argv 2)])
                     (assert.are.equal 1 polls))))
@@ -99,7 +102,7 @@
                   (set process.run-captured
                        (fn [_ _]
                          {:exit-code 0
-                          :output "FEN-COMPILE\t5\t5\t8\nalphaa.fnlreturn 1"}))
+                          :output "FEN-COMPILE\t5\t5\t8\t1\nalphaa.fnlreturn 11"}))
                   (let [batch (compiler.compile! [{:module "alpha"
                                                    :path "a.fnl"}
                                                   {:module "beta"
@@ -126,4 +129,7 @@
                             (assert.is_truthy (string.find (. batch.outputs
                                                               :fen.worker_fixture
                                                               :lua)
-                                                           "answer" 1 true))))))))))
+                                                           "answer" 1 true))
+                            (assert.are.equal "{:answer 42}\n"
+                                              (. batch.outputs
+                                                 :fen.worker_fixture :source))))))))))

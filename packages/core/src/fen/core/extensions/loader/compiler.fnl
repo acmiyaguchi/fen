@@ -8,13 +8,16 @@
 (local M {})
 
 ;; Records are length-framed because generated Lua can contain arbitrary bytes.
+;; Each record carries the source text the worker compiled, so the loader can
+;; tell whether the module it runs is still the source on disk.
 (local WORKER "local fennel=require('fennel')
 local function read(path) local f,err=io.open(path,'rb'); assert(f,err); local s=f:read('*a'); f:close(); return s end
 for i=1,#arg,2 do
   local mod,path=arg[i],arg[i+1]
-  local ok,lua=pcall(fennel.compileString,read(path),{filename=path})
+  local src=read(path)
+  local ok,lua=pcall(fennel.compileString,src,{filename=path})
   if not ok then error(path..': '..tostring(lua), 0) end
-  io.write('FEN-COMPILE\\t',#mod,'\\t',#path,'\\t',#lua,'\\n',mod,path,lua)
+  io.write('FEN-COMPILE\\t',#mod,'\\t',#path,'\\t',#lua,'\\t',#src,'\\n',mod,path,lua,src)
 end")
 
 (fn parse-output [text expected]
@@ -26,31 +29,51 @@ end")
         (when (not newline)
           (error "compiler worker returned an incomplete header"))
         (let [header (string.sub text pos (- newline 1))
-              (ml pl ll) (string.match header
-                                       "^FEN%-COMPILE\t(%d+)\t(%d+)\t(%d+)$")
+              (ml pl ll sl) (string.match header
+                                          "^FEN%-COMPILE\t(%d+)\t(%d+)\t(%d+)\t(%d+)$")
               _header (when (not ml)
                         (error "compiler worker returned an invalid header"))
               mod-len (tonumber ml)
               path-len (tonumber pl)
               lua-len (tonumber ll)
+              source-len (tonumber sl)
               body-start (+ newline 1)
               mod-end (+ body-start mod-len -1)
               path-start (+ mod-end 1)
               path-end (+ path-start path-len -1)
               lua-start (+ path-end 1)
-              lua-end (+ lua-start lua-len -1)]
-          (when (> lua-end n)
+              lua-end (+ lua-start lua-len -1)
+              source-start (+ lua-end 1)
+              source-end (+ source-start source-len -1)]
+          (when (> source-end n)
             (error "compiler worker returned a truncated record"))
           (let [mod (string.sub text body-start mod-end)
                 path (string.sub text path-start path-end)
-                compiled-lua (string.sub text lua-start lua-end)]
+                compiled-lua (string.sub text lua-start lua-end)
+                source (string.sub text source-start source-end)]
             (when (or (not (. expected mod)) (not= (. expected mod) path))
               (error (.. "compiler worker returned an unexpected module " mod)))
             (when (. out mod)
               (error (.. "compiler worker returned duplicate module " mod)))
-            (tset out mod {:module mod :path path :lua compiled-lua})
-            (set pos (+ lua-end 1))))))
+            (tset out mod {:module mod
+                           :path path
+                           :lua compiled-lua
+                           :source source})
+            (set pos (+ source-end 1))))))
     out))
+
+;; @doc fen.core.extensions.loader.compiler.source-current?
+;; kind: function
+;; signature: (source-current? output) -> boolean
+;; summary: Whether the file a compiled output came from still holds the source text the worker compiled.
+;; tags: extensions loader reload compiler
+(fn M.source-current? [output]
+  (let [(f _err) (io.open output.path :rb)]
+    (if (not f)
+        false
+        (let [now (f:read "*a")]
+          (f:close)
+          (= now output.source)))))
 
 (fn M.compile! [candidates ?yield!]
   "Candidates are ordered {:module :path} records. Unsupported when this
