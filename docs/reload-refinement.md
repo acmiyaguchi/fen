@@ -56,7 +56,11 @@ A closed item records its check and the exact domain that check covers.
   The domain excludes cancellation, recovery and the extension pass, since every replayed state has no cancel request and no recovery.
 - [x] **3. Compose with the scheduler.** The [holder test](../packages/core/tests/reload_holder_test.fnl) runs the real `clear-reload-modules!` on `fen.core.tasks.runtime` and `fen.core.tasks` inside an exclusive job.
   It checks that both module tables and the persistent task state keep their identity, that the job stays exclusive with a job and a turn queued before the refresh, and that release dispatches through the refreshed runtime before the pending turn starts.
-  The domain is one forced refresh of two modules with one queued job and one queued turn, and no seeded failing variant exists yet.
+  A recording wrapper marks a release that actually released a holder, and the positive test requires that release to run through the refreshed `dispatch!`.
+  A negative control seeds a frame-local `dispatch!` capture taken before the refresh.
+  The release through that capture runs the pre-refresh `dispatch!`, so the same oracle rejects it, while the frame's next module-table lookup is fresh.
+  After release the old frame's stale cancel and release are fenced by holder ID while the next turn holds, and the queued job and turn still run.
+  The domain is one forced refresh of two modules with one queued job and one queued turn.
 - [x] **4. Fresh-start equivalence for module tables.** The [equivalence test](../packages/core/tests/extensions/loader/reload_equivalence_test.fnl) reloads temporary dependency, consumer and state modules through `clear-reload-modules!` and compares the result with a fresh boot of the new sources on the preserved state.
   It covers added, changed and removed exports, dependency-only and consumer-only edits, and an unchanged reload that re-runs nothing and keeps function identity.
   Two negative controls, a stored function capture and a re-run state module, must make the comparison fail.
@@ -67,18 +71,95 @@ A closed item records its check and the exact domain that check covers.
 - [x] **6. One reloadable predicate.** The [graph generator](../scripts/docs/gen-graphs.fnl) colours core nodes with the loader's `core-reloadable?` instead of parsing a list from `main.fnl`.
   A change to the predicate changes the tracked graphs, so `make check-graphs` fails until they are regenerated.
   Extension modules are coloured as outside core reload because they reload through manifest lists.
+- [x] **7. Registration equivalence for extension owners.** The [registration test](../packages/core/tests/extensions/loader/reload_registration_test.fnl) loads two or three temporary user extensions through the real loader with real file fingerprints.
+  Its oracle is a fresh start of the target sources, projected by value with every registered callable invoked.
+  The projection covers commands, tools, status, panels, controls, hooks, input handlers, introspectors, actions, prompt fragments, bus subscribers and owner fold order.
+  A control requires fresh A and fresh B to differ in every projected view except owner order.
+  An unchanged pass, A to B and back to A, and a single-owner `reload-extension!` each equal a fresh start, including removed and shadowed contributions.
+  A register failure after partial staging restores the owner's A set exactly, and a fixed retry equals fresh B.
+  A helper compile failure stages nothing and serves A until fixed.
+  An entry compile failure after its helper reloaded must also serve exactly fresh A, because owner rollback restores the helper as described below.
+  A reload-excluded helper must make the comparison fail.
+  `events.list` omits an event whose live bucket is empty after its last subscriber is removed.
+  The loader ranks every discovered owner in discovery order before loading, so an owner first loaded by a later enable or an `only-names` pass folds in its discovery slot.
+  A repeated register failure keeps the first `:stale-since`, because the loader captures it before `make-api` replaces the owner record.
+  Each of these three behaviors has a dedicated case.
+  The domain is user extensions with fixed discovery specs, stubbed settings and one helper module per owner.
+- [x] **8. End-to-end `/reload`.** The [integration test](../extensions/behaviors/actions/sessions/tests/reload_integration_test.fnl) dispatches the `/reload` command registered from the real sessions manifest.
+  It runs through the scheduler's exclusive job, runtime recovery, `reload-core!` restricted to one temporary core module and the real extension loader with a temporary two-module extension.
+  A cancel before recovery leaves old code, registries and messages, and the next `/reload` applies both edits.
+  A cancel after recovery began finishes the reload with fresh registries, kept messages and a released holder.
+  In that case the forced extension pass re-runs the edited helper although recovery cleared its fingerprint, yields after it before the entry re-registers, and ends with the helper at v1.
+  The agent constructor, providers, settings, discovery enumeration and loop tick are fakes.
+- [x] **9. Replay `/reload` scenarios from the phase model.** [command.qnt](../spec/core/reload/command.qnt) imports the unmodified phase model and names deterministic scenarios.
+  Each scenario fixes whether the reload recovers registries, the phase at which a Ctrl-C arrives and the error injected at each phase.
+  Quint generates one trace per scenario from the instance with the `early` and `atomic` fixes, which is the one the code is meant to refine.
+  The [command replay](../spec/core/reload/command_test.fnl) replays each trace once with any injected extension error raised in the extension's module body.
+  Only the four scenarios that inject an extension error, `failExt`, `failExtRecover`, `cancelCore1Compile` and `cancelExtFailExt`, are replayed a second time with the error raised in its register function after the first of its two registrations.
+  Each run dispatches `/reload` and goes through the scheduler's exclusive job, `cancel-current!`, the real `recover!`, `reload-core!` over two temporary core modules and the real loader over one temporary extension.
+  The `/reload` command comes from a fixture owner named `sessions`, whose entry calls the real sessions command module's `register`.
+  Discovery lists that fixture beside the temporary extension, so the real loader re-registers `/reload` after recovery and the follow-up `/reload` can dispatch it.
+  The fixture is a second loader owner outside the model, whose single extension owner is the temporary extension, and its registrations are not compared with model state.
+  After every step it compares the job's phase, the holder and its ID, the cancel request, the outcome, module identities and versions, committed fingerprints, the extension module version and the version its handler serves, both-or-none registration, the liveness of the modeled extension's registrations and the dirty record with the model state.
+  At the end it checks the recovery count, the late-cancel notice and the raised error.
+  A follow-up `/reload` without injected failures must then end with every module and registration at v1.
+  It reloads the extension again exactly when the model left it old, and reloads both core modules when the model left either old and none otherwise, because any outstanding core change makes the core pass reload the whole core set.
+  Both extension failure shapes are checked against the model without exceptions.
+  A failed register leaves the extension module at its old version under its old registrations, as the model's `regMatchesModule` requires.
+  After recovery a failed register leaves the extension's registrations cleared with the failure recorded, and pre-recovery registrations do not return as a stale previous version.
+  Wrappers around `recover!`, the compiler batch, the run state's `reload-modules` and `load-extensions` hooks and the agent factory add probe yields so the test regains control at each model phase.
+  These probes are instrumentation, not production yields.
+  The ordinary yields are the command's own `reload-start`, `after-core` and `after-extensions` yields, the per-module yield of `reload-core!`, the extension pass's yields and the rebuild's yields.
+  The wrappers only label ordinary yields, and an unlabelled one fails the replay.
+  A Ctrl-C before the first resume, at `reload-start`, at the core pass's yield after the first module and before the second, at `after-core` or at `after-extensions` therefore arrives where production can deliver one.
+  A Ctrl-C during recovery, at the start of the core pass, at the compiler batch, at the start of the extension pass, at the rebuild or at the agent factory is set at a probe.
+  Those cases show how later phases treat a pending cancel rather than when production can deliver it.
+  Negative controls in the same test replay three traces of the model without fixes, `cancelPreRecover`, `cancelAfterCore` and `cancelAfterExt`, which must fail because the code does not honor those cancels.
+  A `failFirst` trace with the first module marked new at the second module's phase must fail at the `c1` comparison.
+  These negative controls run whether or not the corruption variable is set.
+  `FEN_SPEC_CONFORM_CORRUPT=1`, which `conform.sh --negative` sets, makes the main case replay traces of the model without fixes, which must fail.
+  The test is tagged `#slow #spec`, so `make test` skips it and `make test-all` runs it.
+  [conform.sh](../spec/core/reload/conform.sh) runs it beside the core-pass replay, so `make check-reload-spec` and `make check` also run it in both modes, while `RELOAD_TESTS` does not list it.
+  The modeled domain is one trace per named scenario, two core modules and one extension whose entry is its only module, plus the unmodeled `sessions` fixture owner.
+  Discovery, `core-reloadable?` and module fingerprints are narrowed to the temporary files, and providers and the agent factory are stand-ins.
+
+## Owner rollback and global recovery
+
+Owner rollback is the failure path of an extension pass.
+`contrib.rollback!` restores the failing owner's previous contribution set, the loader marks the owner `:stale` and the pass continues with later owners.
+A repeated failure keeps the owner's first `:stale-since`.
+Before a module-shaped owner's module pass, the loader snapshots the `package.loaded` value and a raw copy of the top-level fields of each manifest reload module that is not reload-excluded, and of the entry when the load will drop it.
+It also records the prior fingerprint of every manifest reload module, excluded ones too, since the module pass commits those as well.
+A failed module pass, entry require or register call puts back those values and top-level fields and those fingerprints, so the restored registrations resolve the old module tables in place.
+Where recovery had cleared a fingerprint, a sentinel takes its place so the next reload re-runs the restored module.
+An unchanged reload takes a single fingerprint probe and makes no snapshot.
+
+The rollback is shallow and per owner.
+Nested tables and metatables are not copied, so a re-run body that mutated them in place leaves that mutation.
+Modules that the failed attempt newly required stay loaded, and other side effects of re-run module bodies stay in effect.
+Core modules and owners that committed earlier in the pass are not rolled back, so a reload as a whole is not atomic and a partial result is left recorded for the next reload to retry.
+
+Global recovery runs only when a reload requests the `registries` scope, as `/reload --recover registries` does.
+`runtime_recovery.recover!` resets the per-owner contribution store and clears every registry bucket for all owners, including actions and reload fingerprints, and keeps the session and UI table identities.
+The reload then forces the core pass, and every owner re-registers from an empty store with ranks reserved again in discovery order.
+A failed owner after recovery therefore has no previous version to restore and stays unregistered with its error recorded.
+The loader forwards the reload's `force?` flag and `yield` callback to each owner's load, so a recovering reload re-runs every extension reload module although recovery cleared their fingerprints, and paces the pass module by module.
+When the compiler batch fails, the core pass records every withheld module as failed, so the next reload retries them even if no fingerprint changed, as after a forced reload or a recovery.
+The core pass drops failure records for modules no longer loaded, since only reloading a module clears its record.
 
 ## Open research
 
-- Registration equivalence is unchecked.
-  A test should compare commands, registries, subscribers and prompt fragments after reload with a fresh boot, including removed contributions.
-- Loader conformance does not yet replay cancel points, `recover!` or the extension pass, which the phase model covers.
+- Owner rollback is shallow, so state that a re-run module body mutates below its table's top level, or outside its own table, is not restored.
+  No check covers such a module.
+- No reload is globally atomic across the core pass and extension owners, and the phase model admits that only as a recorded mix.
+- The command replay covers cancel points, `recover!` and the extension pass only for its named scenarios, one trace each.
+  It has no helper module and no second owner, and its cancels during recovery, the compiler batch, pass starts, the rebuild and the agent factory arrive at probe yields.
 - Freshness is checked only for syntactic stores of load-time aliases.
   Calls through aliases, method calls, closures, stores through a second alias of the target, non-`fen` modules and data built at runtime remain unchecked.
 - The phase model has one extension owner and two core modules, and larger module sets rely on the per-owner contrib argument.
+  It is not a proof about the loader, whose conformance rests on the replayed traces and example tests above.
 - Fresh-start equivalence depends on the chosen α, and any state outside α, such as caches in reloadable modules, needs its own argument.
 - No check yet covers active computations other than the holder and idle pickers.
-- The holder composition test lacks a variant that captures `dispatch!` and must fail.
 - Extension manifests' `reload-modules` lists are checked by `make lint`, not by any model.
 
 Record proof, finite exploration and sampled runtime evidence separately in the [verification ledger](formal-core.md#verification-ledger).

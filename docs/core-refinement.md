@@ -44,8 +44,11 @@ Record evidence here when closing it, including the exact domain and residual as
 - [ ] **Hot reload.** Show that `/reload` preserves identity, freshness, registration ownership, idempotence, recoverability and fresh-start equivalence, and state its boundary with active computations.
   The [reload refinement](reload-refinement.md) defines each property and tracks its work queue and open obligations.
   The phase model is proved inductively for two core modules and one extension owner.
-  Loader conformance for the core pass, one scheduler composition test, module-table equivalence and a capture lint are recorded there with their scope.
-  Registration equivalence, cancel and extension-pass conformance, and active computations remain open.
+  Loader conformance for the core pass, scheduler composition with a seeded `dispatch!` capture, module-table equivalence and a capture lint are recorded there with their scope.
+  Registration equivalence for extension owners and an end-to-end `/reload` test through the real scheduler, recovery and loader are recorded there too.
+  A command replay drives the real `/reload` through named scenarios of the unmodified phase model, including cancels, recovery and the extension pass, with probe yields added as instrumentation.
+  A failed owner reload rolls back that owner's contributions, manifest modules and fingerprints, shallowly and without making the whole reload atomic.
+  Cancel and extension-pass conformance beyond those scenarios, helper modules, multiple owners and other active computations remain open.
 
 ## Reproducing the evidence
 
