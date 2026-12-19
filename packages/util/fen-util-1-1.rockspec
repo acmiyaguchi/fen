@@ -73,6 +73,7 @@ $(CC) $(CFLAGS) -I$(LUA_INCDIR) -shared vendor/fen_random.c -o .lrbuild/fen_rand
          ["fen.util.machine.ir"] = ".lrbuild/util/machine/ir.lua",
          ["fen.util.machine.macros"] = "src/fen/util/machine/macros.fnl",
          ["fen.util.machine.quint"] = ".lrbuild/util/machine/quint.lua",
+         ["fen.util.macro_deps"] = ".lrbuild/util/macro_deps.lua",
          ["fen.util.panel"] = ".lrbuild/util/panel/init.lua",
          ["fen.util.panel.toggle"] = ".lrbuild/util/panel/toggle.lua",
          ["fen.util.path"] = ".lrbuild/util/path/init.lua",

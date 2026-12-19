@@ -265,6 +265,7 @@ digraph fen_modules {
   "fen.util.machine.ir" [fillcolor="lightyellow", label="fen.util.machine.ir", style="filled", tooltip="packages/util/src/fen/util/machine/ir.fnl persistent"];
   "fen.util.machine.macros" [fillcolor="lightyellow", label="fen.util.machine.macros", style="filled", tooltip="packages/util/src/fen/util/machine/macros.fnl persistent"];
   "fen.util.machine.quint" [fillcolor="lightyellow", label="fen.util.machine.quint", style="filled", tooltip="packages/util/src/fen/util/machine/quint.fnl persistent"];
+  "fen.util.macro_deps" [fillcolor="lightyellow", label="fen.util.macro_deps", style="filled", tooltip="packages/util/src/fen/util/macro_deps.fnl persistent"];
   "fen.util.panel" [fillcolor="lightyellow", label="fen.util.panel", style="filled", tooltip="packages/util/src/fen/util/panel/init.fnl persistent"];
   "fen.util.panel.toggle" [fillcolor="lightyellow", label="fen.util.panel.toggle", style="filled", tooltip="packages/util/src/fen/util/panel/toggle.fnl persistent"];
   "fen.util.path" [fillcolor="lightyellow", label="fen.util.path", style="filled", tooltip="packages/util/src/fen/util/path/init.fnl persistent"];
@@ -403,6 +404,7 @@ digraph fen_modules {
   "fen.core.extensions.loader.reload" -> "fen.core.llm.models" [color="gray50", label="late", style="dashed"];
   "fen.core.extensions.loader.reload" -> "fen.util.checksum" [label="require"];
   "fen.core.extensions.loader.reload" -> "fen.util.clock" [label="require"];
+  "fen.core.extensions.loader.reload" -> "fen.util.macro_deps" [label="require"];
   "fen.core.extensions.loader.reload" -> "fen.util.path" [label="require"];
   "fen.core.extensions.logs" -> "fen.core.extensions.state" [label="require"];
   "fen.core.extensions.logs" -> "fen.util.json" [label="require"];

@@ -87,6 +87,7 @@ Model results hold for the generated Quint model within the stated domain, Fenne
 | Steering no longer resets refusals | Simulation, then Fennel observation | every generated invariant still holds and the two backends agree; the handwritten machine and `policy.qnt` both reject it, first at a steered poll reply |
 | Edited machine source through `/reload` | Fennel observation through the real core reload pass | applied in place to the same module table |
 | Failed expansion through `/reload` | same | reported with its location; the last working machine keeps running; the next clean reload applies |
+| Macro-library edit through `/reload` | same | the importer's fingerprint changes and it recompiles with the edited macro; an edit to a module the macro requires is seen too |
 
 ### Findings
 
@@ -94,15 +95,13 @@ Model results hold for the generated Quint model within the stated domain, Fenne
   The steering mutant satisfies every invariant the machine states, and both generated backends agree on it.
   Only the separately written machine and `policy.qnt` catch it.
   Generating the model removes the drift between code and model, not the need for a separately written statement of intent.
-- **A macro-only edit is invisible to `/reload`.**
-  Reload fingerprints each loaded module's own source, and macro modules are not loaded modules.
-  Fennel also caches macro modules in `fennel.macro-loaded`, so a forced in-process reload keeps the old expansion.
-  `spec/machines/turn/reload_test.fnl` records this.
-  Until reload tracks macro dependencies, a change to the machine library needs a restart.
-  The test runner's compile cache already scans `import-macros` dependencies and could be the model for the fix.
+- **`/reload` now sees macro-only edits.**
+  Reload fingerprints each loaded module's own source, and macro modules are not loaded modules, so an edit to the machine library used to go unseen; Fennel's `fennel.macro-loaded` cache also kept the old expansion on a forced reload.
+  [`fen.util.macro_deps`](../packages/util/src/fen/util/macro_deps.fnl) now folds every imported macro module, and every module it requires at compile time, into the importer's fingerprint, and reload drops those macro modules from the cache before recompiling.
+  `spec/machines/turn/reload_test.fnl` checks both an edit to the macro module and one to a module it requires.
 - **The test compile cache can store a stale expansion.**
   `scripts/test/fennel_compile_cache.lua` keys generated Lua on macro sources but compiles a miss with whatever `fennel.macro-loaded` holds.
-  It only matters when a macro module changes inside one test process.
+  It only matters when a macro module changes inside one test process and something compiles before the macro cache is dropped; reload now drops it first.
 - **Shipping `defmachine` in production needs build support.**
   The build and `fennel-check` now skip `machine/macros.fnl` like the testing macros, and the rock installs it as source.
   A production module using the macro would also need the macro path in the Nix build and in the reload compiler worker.
@@ -118,7 +117,7 @@ Model results hold for the generated Quint model within the stated domain, Fenne
 ### Recommendation
 
 Revise before adopting for the turn policy.
-The approach works technically, and nothing in the pilot argues against it, but the production turn machine should stay handwritten until reload tracks macro dependencies and the build carries macro modules.
+The approach works technically, and nothing in the pilot argues against it, but the production turn machine should stay handwritten until the build carries macro modules into the Nix package and the reload compiler worker.
 The next useful measurement is a machine with more duplication, such as [web transcript rows](../spec/presenters/proofs/web-rows/model.qnt), to see whether the library cost pays off across machines.
 
 ## One question, three interpretations

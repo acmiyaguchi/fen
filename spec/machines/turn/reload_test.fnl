@@ -2,14 +2,10 @@
 ;; (fen.core.extensions.loader.reload) on its in-process require path.
 ;;
 ;; A private copy of the machine library stands in for fen.util.machine, so
-;; the test can edit the macro without touching the real one.
-;;
-;; The last case records a known gap rather than desired behavior: reload
-;; fingerprints each loaded module's own source, and macro modules are not
-;; loaded modules, so a macro-only edit is invisible to it. Fennel also caches
-;; macro modules in fennel.macro-loaded, so even a forced in-process reload
-;; keeps the old expansion. A worker compile runs in a fresh process and has
-;; no such cache, but it is still only started when some module changed.
+;; the test can edit the macro without touching the real one. A macro-only
+;; edit changes no loaded module's file, so reload folds imported macro
+;; modules into each importer's fingerprint (fen.util.macro_deps) and drops
+;; them from fennel.macro-loaded before recompiling.
 (local fennel (require :fennel))
 (local testing (require :fen.testing))
 (local state (require :fen.core.extensions.state))
@@ -51,23 +47,6 @@
                   (testing.write-file (.. dir "/pilotmach/" name ".fnl")
                                       (pick-values 1 (edit name text))))))
 
-            ;; The test runner's compile cache (scripts/test/fennel_compile_cache.lua)
-            ;; keys generated Lua on macro sources but compiles a miss with whatever
-            ;; fennel.macro-loaded holds, so a stale macro would be stored under the
-            ;; new key. Compile without it while the macro changes under us.
-
-            (fn uncached-dofile [filename opts ...]
-              (if (and opts opts.env)
-                  ;; Macro modules: the cache bypasses these itself.
-                  (saved.dofile filename opts ...)
-                  (let [o (collect [k v (pairs (or opts {}))]
-                            k
-                            v)]
-                    (set o.filename filename)
-                    ((fennel.load-code (fennel.compile-string (testing.read-file! filename)
-                                                              o)
-                                       nil (.. "@" filename)) ...))))
-
             (fn forget-macros! []
               (each [k (pairs fennel.macro-loaded)]
                 (when (string.match k "^pilotmach")
@@ -81,9 +60,7 @@
                                  :macro-path fennel.macro-path
                                  :core-modules reload-loader.core-modules
                                  :fingerprints state.reload-fingerprints
-                                 :failures state.reload-core-failures
-                                 :dofile fennel.dofile})
-                           (set fennel.dofile uncached-dofile)
+                                 :failures state.reload-core-failures})
                            (write-lib! (fn [_ text] text))
                            (testing.write-file (.. dir "/pilotmod.fnl")
                                                (machine-source "(< state.n 3)"))
@@ -95,7 +72,6 @@
                            (set state.reload-fingerprints {})
                            (set state.reload-core-failures {})))
             (after_each (fn []
-                          (set fennel.dofile saved.dofile)
                           (set package.path saved.path)
                           (set fennel.path saved.fennel-path)
                           (set fennel.macro-path saved.macro-path)
@@ -145,7 +121,7 @@
                       (assert.are.same [] failures)
                       (assert.are.equal 1 n)
                       (assert.are.equal 4 (run m))))))
-            (it "does not see a macro-only edit (known gap: restart, or invalidate and force)"
+            (it "recompiles a machine whose macro library changed"
                 (fn []
                   (let [m (baseline!)
                         (_ old-rejection) (run m)]
@@ -155,22 +131,32 @@
                                                    "no action accepts input"
                                                    "rejected input")
                                       text)))
-                    ;; Unseen: nothing the reload pass fingerprints changed.
+                    (let [(n failures summary) (reload-loader.reload-core!)
+                          (_ rejection) (run m)]
+                      (assert.are.same [] failures)
+                      (assert.are.equal 1 summary.changed)
+                      (assert.are.equal 1 n)
+                      (assert.are.equal m (. package.loaded :pilotmod))
+                      (assert.are_not.equal old-rejection rejection)
+                      (assert.truthy (string.find rejection
+                                                  "counter: rejected input tick")
+                                     rejection))
+                    ;; Nothing changed since: the next reload is a no-op.
                     (let [(n failures summary) (reload-loader.reload-core!)]
                       (assert.are.same [] failures)
                       (assert.are.equal 0 summary.changed)
-                      (assert.are.equal 0 n)
-                      (assert.are.equal old-rejection (select 2 (run m))))
-                    ;; A forced in-process reload recompiles with the cached macro.
-                    (reload-loader.reload-core! nil {:force? true})
-                    (assert.are.equal old-rejection (select 2 (run m)))
-                    ;; Dropping the macro cache first applies the edit.
-                    (forget-macros!)
-                    (let [(n failures) (reload-loader.reload-core! nil
-                                                                   {:force? true})]
+                      (assert.are.equal 0 n)))))
+            (it "sees an edit to a module the macro requires at compile time"
+                (fn []
+                  (let [m (baseline!)]
+                    ;; ir.fnl is reached only through the macro module's require.
+                    (write-lib! (fn [name text]
+                                  (if (= name :ir)
+                                      (string.gsub text
+                                                   "only integers are supported"
+                                                   "only whole numbers are supported")
+                                      text)))
+                    (let [(_n failures summary) (reload-loader.reload-core!)]
                       (assert.are.same [] failures)
-                      (assert.are.equal 1 n)
-                      (let [(_ rejection) (run m)]
-                        (assert.truthy (string.find rejection
-                                                    "counter: rejected input tick")
-                                       rejection))))))))
+                      (assert.are.equal 1 summary.changed))
+                    (assert.are.equal 3 (run m)))))))

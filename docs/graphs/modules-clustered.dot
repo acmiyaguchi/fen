@@ -502,6 +502,7 @@ digraph fen_modules_clustered {
     "fen.util.machine.ir" [fillcolor="lightyellow", label="fen.util.machine.ir", style="filled", tooltip="packages/util/src/fen/util/machine/ir.fnl persistent"];
     "fen.util.machine.macros" [fillcolor="lightyellow", label="fen.util.machine.macros", style="filled", tooltip="packages/util/src/fen/util/machine/macros.fnl persistent"];
     "fen.util.machine.quint" [fillcolor="lightyellow", label="fen.util.machine.quint", style="filled", tooltip="packages/util/src/fen/util/machine/quint.fnl persistent"];
+    "fen.util.macro_deps" [fillcolor="lightyellow", label="fen.util.macro_deps", style="filled", tooltip="packages/util/src/fen/util/macro_deps.fnl persistent"];
     "fen.util.panel" [fillcolor="lightyellow", label="fen.util.panel", style="filled", tooltip="packages/util/src/fen/util/panel/init.fnl persistent"];
     "fen.util.panel.toggle" [fillcolor="lightyellow", label="fen.util.panel.toggle", style="filled", tooltip="packages/util/src/fen/util/panel/toggle.fnl persistent"];
     "fen.util.path" [fillcolor="lightyellow", label="fen.util.path", style="filled", tooltip="packages/util/src/fen/util/path/init.fnl persistent"];
@@ -633,6 +634,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.loader.reload" -> "fen.core.llm.models";
   "fen.core.extensions.loader.reload" -> "fen.util.checksum";
   "fen.core.extensions.loader.reload" -> "fen.util.clock";
+  "fen.core.extensions.loader.reload" -> "fen.util.macro_deps";
   "fen.core.extensions.loader.reload" -> "fen.util.path";
   "fen.core.extensions.logs" -> "fen.core.extensions.state";
   "fen.core.extensions.logs" -> "fen.util.json";

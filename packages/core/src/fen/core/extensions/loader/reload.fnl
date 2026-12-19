@@ -3,6 +3,7 @@
 
 (local state (require :fen.core.extensions.state))
 (local checksum (require :fen.util.checksum))
+(local macro-deps (require :fen.util.macro_deps))
 (local flat (require :fen.core.extensions.loader.flat))
 (local manifest-mod (require :fen.core.extensions.loader.manifest))
 (local compiler (require :fen.core.extensions.loader.compiler))
@@ -42,15 +43,20 @@
 (fn module-fingerprint [modname]
   "Flat first-party extensions load through a custom searcher, so the checksum
    backend cannot find their source; fall back to the flat source path."
-  (or (checksum.module-fingerprint modname)
-      (let [source (flat.source-path modname)]
-        (when source
-          (checksum.file-fingerprint source)))))
+  ;; Imported macro modules are part of a module's source: an edit to one
+  ;; must change the fingerprint of every module compiled with it.
+  (macro-deps.extend (or (checksum.module-fingerprint modname)
+                         (let [source (flat.source-path modname)]
+                           (when source
+                             (checksum.file-fingerprint source))))))
 
 (fn module-observation [modname]
   (let [key (.. "module:" (tostring modname))
         fp (module-fingerprint modname)
         (changed? resolved?) (fingerprint-change key fp)]
+    ;; Fennel caches macro modules; drop them so the recompile sees the edit.
+    (when (and changed? fp fp.macros)
+      (macro-deps.forget! fp.macros))
     {:key key :fingerprint fp :changed? changed? :resolved? resolved?}))
 
 (fn module-change [modname]
