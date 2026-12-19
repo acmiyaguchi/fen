@@ -13,7 +13,7 @@ module witnesses {
   run reachRefinedCleanReloadTest =
     S::initWith(Set(0)).then(flip(0)).then(flip(1)).then(flip(2)).then(flip(3))
       .then(S::request(false, false)).then(S::stepPre).then(S::stepRecover)
-      .then(S::stepStart).then(S::stepCoreOk).then(S::stepCoreOk)
+      .then(S::stepStart).then(S::stepCompile).then(S::stepCoreOk).then(S::stepCoreOk)
       .then(S::stepAfterCore).then(S::stepPlan).then(S::stepModOk)
       .then(S::stepModOk).then(S::stepModsDone).then(S::stepRegisterOk)
       .then(S::stepPassEnd).then(S::stepAfterExt).then(S::stepRebuildOk)
@@ -26,7 +26,7 @@ module witnesses {
   // and the first-party failure raises after the pass.
   run reachRecoverRegisterFailureTest =
     S::initWith(Set(0)).then(flip(2)).then(S::request(true, false)).then(S::stepPre)
-      .then(S::stepRecover).then(S::stepStart).then(S::stepCoreOk)
+      .then(S::stepRecover).then(S::stepStart).then(S::stepCompile).then(S::stepCoreOk)
       .then(S::stepCoreOk).then(S::stepAfterCore).then(S::stepPlan)
       .then(S::stepModOk).then(S::stepModOk).then(S::stepModsDone)
       .then(S::stepRegisterFail).then(S::stepPassEnd)
@@ -38,7 +38,7 @@ module witnesses {
   // the sentinel and ends on a fresh start.
   run reachSentinelRetryConvergesTest =
     S::initWith(Set(0)).then(flip(2)).then(S::request(true, false)).then(S::stepPre)
-      .then(S::stepRecover).then(S::stepStart).then(S::stepCoreOk)
+      .then(S::stepRecover).then(S::stepStart).then(S::stepCompile).then(S::stepCoreOk)
       .then(S::stepCoreOk).then(S::stepAfterCore).then(S::stepPlan)
       .then(S::stepModOk).then(S::stepModOk).then(S::stepModsDone)
       .then(S::stepRegisterFail).then(S::stepPassEnd)
@@ -61,7 +61,7 @@ module witnesses {
       .then(S::stepPassEnd).then(S::stepAfterExt).then(S::stepRebuildOk)
       .then(S::stepDone)
       .then(S::request(false, false)).then(S::stepPre).then(S::stepRecover)
-      .then(S::stepStart).then(S::stepCoreOk).then(S::stepCoreOk)
+      .then(S::stepStart).then(S::stepCompile).then(S::stepCoreOk).then(S::stepCoreOk)
       .then(S::stepAfterCore).then(S::stepPlan).then(S::stepModsDone)
       .then(S::stepRegisterOk).then(S::stepPassEnd).then(S::stepAfterExt)
       .then(S::stepRebuildOk).then(S::stepDone)
@@ -75,13 +75,24 @@ module witnesses {
   run reachEditDuringReloadRetriedTest =
     S::initWith(Set(0)).then(toggle(0)).then(S::request(false, false))
       .then(S::stepPre).then(S::stepRecover).then(S::stepStart).then(toggle(0))
-      .then(S::stepCoreOk).then(S::stepCoreOk).then(S::stepAfterCore)
+      .then(S::stepCompile).then(S::stepCoreOk).then(S::stepCoreOk).then(S::stepAfterCore)
       .then(S::stepPlan).then(S::stepModsDone).then(S::stepRegisterOk)
       .then(S::stepPassEnd).then(S::stepAfterExt).then(S::stepRebuildOk)
       .then(S::stepDone).then(toggle(0))
       .expect(S::outcome == "ok" and S::fp.get(0) == S::SENT
               and not(S::fresh(0)) and S::changed(0) and S::staleDetected
               and S::inductive)
+
+  // A source edited before the compiler batch reads it and edited back
+  // before its compiled module runs: the module runs the intermediate text,
+  // so it commits the retry sentinel although the source on disk is again
+  // the observed version.
+  run reachCompiledEditRetriedTest =
+    S::initWith(Set(0)).then(toggle(0)).then(S::request(false, false))
+      .then(S::stepPre).then(S::stepRecover).then(S::stepStart).then(toggle(0))
+      .then(S::stepCompile).then(toggle(0)).then(S::stepCore(false, true))
+      .expect(S::disk.get(0) == S::obs.get(0) and not(S::fresh(0))
+              and S::fp.get(0) == S::SENT and S::inductive)
 
   // A Ctrl-C at :reload-start: nothing changed.
   run reachCancelAtStartTest =

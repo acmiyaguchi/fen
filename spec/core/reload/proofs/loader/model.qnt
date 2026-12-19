@@ -15,9 +15,13 @@
 //                  SENT otherwise, so an edit during the reload is retried.
 //   core pass      reload-core!: reload every core module when forced, when
 //                  a failure record exists or when any fingerprint changed;
-//                  a failed compiler batch runs nothing and records every
-//                  module; a module that raises keeps its old table and is
-//                  recorded.
+//                  the compiler batch reads every core source first, and a
+//                  module then runs either that text (a compiled overlay) or
+//                  its source at its own step (require); it commits the
+//                  observation only when the text it ran is the source on
+//                  disk and still the observed version. A failed compiler
+//                  batch runs nothing and records every module; a module
+//                  that raises keeps its old table and is recorded.
 //   owner pass     load-module-spec!: contrib.begin! hides the owner's old
 //                  registrations behind an empty staged set; the module pass
 //                  reloads from the first changed module onward (every
@@ -83,6 +87,8 @@ module loader {
   var ostat: int -> str      // state.extensions status
   var reloadAll: bool        // the core pass's decision
   var obs: int -> int        // source version a pass observed before running
+  var src: int -> int        // per core module: source version the compiler batch read
+  var srcRead: bool          // the compiler batch of this core pass has read
   var first: Set[int]        // first-party owners, fixed at startup
   // load-module-spec!'s snapshot of the owner in progress (whole maps; only
   // the owner's modules are read back) and contrib.begin!'s token.old.
@@ -162,6 +168,7 @@ module loader {
     nondet d = ALL.setOfMaps(VERS).oneOf()
     all {
       disk' = d, loaded' = d, fp' = d, obs' = d,
+      src' = CORE.mapBy(m => d.get(m)),
       regs' = OMODS.mapBy(m => d.get(m)),
       snapLoaded' = d, snapFp' = d, loaded0' = d, fp0' = d,
       snapRegs' = OMODS.mapBy(m => d.get(m)),
@@ -171,7 +178,7 @@ module loader {
     coreFail0' = CORE.mapBy(_ => false),
     ostat' = OWNERS.mapBy(_ => "loaded"),
     ostat0' = OWNERS.mapBy(_ => "loaded"),
-    reloadAll' = false, snapTaken' = false, hadOld' = false,
+    reloadAll' = false, snapTaken' = false, hadOld' = false, srcRead' = false,
     ownerFailed' = OWNERS.mapBy(_ => false),
     failedCore' = false, failedExt' = false, clean' = true, edited' = false,
     refOK' = false,
@@ -205,7 +212,7 @@ module loader {
 
   // A source edit, between reloads or during one.
   action edit(m: int, v: int): bool = all {
-    disk' = disk.set(m, v), obs' = obs, first' = first,
+    disk' = disk.set(m, v), obs' = obs, first' = first, src' = src, srcRead' = srcRead,
     loaded' = loaded, fp' = fp, coreFail' = coreFail, regs' = regs, ostat' = ostat,
     pc' = pc, keepControl, keepSnap, keepRun,
     clean' = clean, edited' = true,
@@ -221,6 +228,7 @@ module loader {
     pc' = PRE, ci' = 0, oi' = 0, mi' = 0, osub' = PLAN,
     holder' = true, recover' = rec, force' = all_, cancelReq' = false,
     outcome' = "", reloadAll' = false, obs' = obs, first' = first,
+    src' = src, srcRead' = srcRead,
     keepData, keepSnap,
     ownerFailed' = OWNERS.mapBy(_ => false),
     failedCore' = false, failedExt' = false,
@@ -239,6 +247,7 @@ module loader {
     recover' = recover, force' = force, outcome' = outcome, reloadAll' = reloadAll,
     keepData, keepSnap, keepRun, keepGhost,
     clean' = clean, edited' = edited, obs' = obs, first' = first,
+    src' = src, srcRead' = srcRead,
     prevAbs' = alpha,
   }
 
@@ -287,11 +296,18 @@ module loader {
     prevAbs' = alpha,
   }
 
-  action job(inj: bool): bool = all { observe(inj), obs' = obs }
+  action job(inj: bool): bool = all {
+    observe(inj), obs' = obs, src' = src, srcRead' = srcRead,
+  }
 
-  // What a module commits after it reloaded: the observation, if the source
-  // still is the version observed, and the retry sentinel otherwise.
-  def committed(m: int): int = if (disk.get(m) == obs.get(m)) obs.get(m) else SENT
+  // What a module that ran version `ran` commits: the observation, if it ran
+  // the source on disk and that source is still the version observed, and
+  // the retry sentinel otherwise.
+  def commitRan(m: int, ran: int): int =
+    if (ran == disk.get(m) and disk.get(m) == obs.get(m)) obs.get(m) else SENT
+
+  // A module run through require reads its source at its own step.
+  def committed(m: int): int = commitRan(m, disk.get(m))
 
   action keepPos = all { ci' = ci, oi' = oi, mi' = mi, osub' = osub, reloadAll' = reloadAll }
 
@@ -321,6 +337,7 @@ module loader {
   action stepStart = all {
     pc == START, observe(false),
     obs' = ALL.mapBy(m => if (CORE.contains(m)) disk.get(m) else obs.get(m)),
+    src' = src, srcRead' = false,
     moveTo(CORE1), ci' = 0, oi' = oi, mi' = mi, osub' = osub,
     reloadAll' = (force or recover or CORE.exists(m => coreFail.get(m))
                   or CORE.exists(m => changed(m))),
@@ -339,7 +356,7 @@ module loader {
   // The transactional compiler batch fails: no module runs, every module is
   // recorded.
   action stepCompileFail = all {
-    pc == CORE1, reloadAll, ci == 0, job(true),
+    pc == CORE1, reloadAll, ci == 0, not(srcRead), job(true),
     moveTo(AFTERCORE), keepPos,
     coreFail' = CORE.mapBy(_ => true),
     disk' = disk, loaded' = loaded, fp' = fp, regs' = regs, ostat' = ostat,
@@ -347,20 +364,32 @@ module loader {
     ownerFailed' = ownerFailed, failedCore' = true, failedExt' = failedExt,
   }
 
-  // Core module ci runs (ok) or raises and keeps its old table (fail).
-  action stepCore(bad: bool): bool = all {
-    pc == CORE1, reloadAll, job(bad),
-    moveTo(if (ci == NC - 1) AFTERCORE else CORE1),
-    ci' = if (ci == NC - 1) 0 else ci + 1,
-    oi' = oi, mi' = mi, osub' = osub, reloadAll' = reloadAll,
-    loaded' = if (bad) loaded else loaded.set(ci, disk.get(ci)),
-    fp' = if (bad) fp else fp.set(ci, committed(ci)),
-    coreFail' = coreFail.set(ci, bad),
-    disk' = disk, regs' = regs, ostat' = ostat,
-    keepSnap,
-    ownerFailed' = ownerFailed,
-    failedCore' = (failedCore or bad),
-    failedExt' = failedExt,
+  // The compiler batch reads every core source; its worker runs while the
+  // job yields, so edits may land before and after it.
+  action stepCompile = all {
+    pc == CORE1, reloadAll, ci == 0, not(srcRead), observe(false), obs' = obs,
+    src' = CORE.mapBy(m => disk.get(m)), srcRead' = true,
+    moveTo(CORE1), keepPos, keepData, keepSnap, keepRun,
+  }
+
+  // Core module ci runs (ok) or raises and keeps its old table (fail). It
+  // runs the text the compiler batch read (viaCompiler) or its source now.
+  action stepCore(bad: bool, viaCompiler: bool): bool = all {
+    pc == CORE1, reloadAll, srcRead, job(bad),
+    val ran = if (viaCompiler) src.get(ci) else disk.get(ci)
+    all {
+      moveTo(if (ci == NC - 1) AFTERCORE else CORE1),
+      ci' = if (ci == NC - 1) 0 else ci + 1,
+      oi' = oi, mi' = mi, osub' = osub, reloadAll' = reloadAll,
+      loaded' = if (bad) loaded else loaded.set(ci, ran),
+      fp' = if (bad) fp else fp.set(ci, commitRan(ci, ran)),
+      coreFail' = coreFail.set(ci, bad),
+      disk' = disk, regs' = regs, ostat' = ostat,
+      keepSnap,
+      ownerFailed' = ownerFailed,
+      failedCore' = (failedCore or bad),
+      failedExt' = failedExt,
+    },
   }
 
   action stepAfterCore = all {
@@ -390,6 +419,7 @@ module loader {
       snapTaken' = (recover or start < NM), snapLoaded' = loaded, snapFp' = fp,
       snapRegs' = regs, hadOld' = ownerRegistered(o),
       obs' = ALL.mapBy(m => if (mine.contains(m)) disk.get(m) else obs.get(m)),
+      src' = src, srcRead' = srcRead,
       fp' = ALL.mapBy(m =>
         if (IDX.exists(i => i < start and m == omod(o, i))) disk.get(m) else fp.get(m)),
       regs' = OMODS.mapBy(m => if (mine.contains(m)) NONE else regs.get(m)),
@@ -461,8 +491,8 @@ module loader {
   // (`quint verify --step=<name>`); `step` is their disjunction.
   action stepEdit = all { nondet m = ALL.oneOf() nondet v = VERS.oneOf() edit(m, v) }
   action stepRequest = all { nondet rec = Bool.oneOf() nondet a = Bool.oneOf() request(rec, a) }
-  action stepCoreOk = stepCore(false)
-  action stepCoreFail = stepCore(true)
+  action stepCoreOk = all { nondet v = Bool.oneOf() stepCore(false, v) }
+  action stepCoreFail = all { nondet v = Bool.oneOf() stepCore(true, v) }
   action stepModOk = stepMod(false)
   action stepModFail = stepMod(true)
   action stepRegisterOk = stepRegister(false)
@@ -479,7 +509,7 @@ module loader {
     request(rec, all_),
     cancel,
     stepCancelled, stepPre, stepRecover, stepStart, stepCoreSkip,
-    stepCompileFail, stepCore(false), stepCore(true), stepAfterCore,
+    stepCompile, stepCompileFail, stepCoreOk, stepCoreFail, stepAfterCore,
     stepPassEnd, stepPlan, stepModsDone, stepMod(false), stepMod(true),
     stepRegister(false), stepRegister(true), stepAfterExt,
     stepRebuild(false), stepRebuild(true), stepDone,
@@ -569,7 +599,7 @@ module loader {
     OUTCOMES.contains(outcome), reloadAll.in(Bool), snapTaken.in(Bool),
     hadOld.in(Bool), failedCore.in(Bool), failedExt.in(Bool), clean.in(Bool),
     edited.in(Bool), refOK.in(Bool), first.in(OWNERS.powerset()),
-    obs.in(ALL.setOfMaps(VERS)),
+    obs.in(ALL.setOfMaps(VERS)), src.in(CORE.setOfMaps(VERS)), srcRead.in(Bool),
     disk.in(ALL.setOfMaps(VERS)), loaded.in(ALL.setOfMaps(VERS)),
     fp.in(ALL.setOfMaps(FPS)), coreFail.in(CORE.setOfMaps(Bool)),
     regs.in(OMODS.setOfMaps(REGV)), ostat.in(OWNERS.setOfMaps(STATS)),
@@ -592,6 +622,8 @@ module loader {
       CORE.forall(m => not(coreFail.get(m))
                        and (fp.get(m) == NONE or fp.get(m) == obs.get(m))),
     },
+    (pc == CORE1 and ci > 0) implies srcRead,
+    (pc == CORE1 and not(reloadAll)) implies not(srcRead),
     (pc == EXT and osub == REG) implies mi == NM,
     (pc == EXT and oi == NO) implies osub == PLAN,
     (pc == EXT and osub == MODS and not(snapTaken)) implies mi == NM,
@@ -647,6 +679,7 @@ module loader {
   val observations = not(edited) implies and {
     (pc == CORE1 or AFTER_CORE.contains(pc)) implies
       CORE.forall(m => obs.get(m) == disk.get(m)),
+    (pc == CORE1 and srcRead) implies CORE.forall(m => src.get(m) == disk.get(m)),
     OWNERS.forall(o => (activeOwner(o) or processedOwner(o)) implies
       ownerMods(o).forall(m => obs.get(m) == disk.get(m))),
   }
