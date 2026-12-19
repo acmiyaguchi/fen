@@ -125,6 +125,7 @@ A closed item records its check and the exact domain that check covers.
 
 - [x] **10. Prove the loader refines the phase model.** The [loader model](../spec/core/reload/proofs/loader/model.qnt) keeps the phase machine and adds what the loader does inside each phase.
   It models fingerprints with the cleared and sentinel values, failure records, the core pass's skip, compile-failure and per-module paths, and owners whose helpers precede the entry.
+  In the core pass the compiler batch reads every core source before any module runs, and each module then runs either that text, as a compiled overlay does, or its source at its own step, as `require` does.
   It also models the owner snapshot and rollback, the staged registration set, recovery and the forced passes, the first-party raise after the extension pass, any set of first-party owners and source edits at any time, including while a reload runs.
   Its laws are holder release, cancel leaving every loader record unchanged, success without a concurrent edit leaving a fresh start of the sources, registrations matching the running module versions between reloads, no missing fingerprint without a failure record and no edit going unseen.
   The last law says that between reloads every module whose table does not run its source shows a changed fingerprint or a failure record.
@@ -133,17 +134,34 @@ A closed item records its check and the exact domain that check covers.
   Every step of a reload in which every module is stale and every owner is registered at the request, with no edit since, projects to a step of the phase model or a stutter, through a history variable.
   The projection hides the extension pass's internal steps, as the phase model's single `EXT` step does, and maps the core modules after the first onto the phase model's second module, whose step is the last of them.
   Writing the projection found a production transition the phase model lacked, the raise after a failed first-party owner, which the phase model now has.
-  Allowing edits during a reload found a race in the loader.
+  Allowing edits during a reload found two races in the loader, and the replay in item 11 found a third.
   A pass observes a module's fingerprint before running it and committed that observation afterwards, so a module that ran a newer source kept the older fingerprint, and a later edit back to the older source went unseen.
-  A reloaded module now re-reads its fingerprint and commits the retry sentinel when it moved, in [reload.fnl](../packages/core/src/fen/core/extensions/loader/reload.fnl), with a [test](../packages/core/tests/extensions/loader/reload_test.fnl) for each pass that fails without the fix.
-  Apalache proves one inductive invariant, which contains every law and the refinement, with one obligation for each of the 23 transitions and each of three instances.
+  A reloaded module now commits the observation only when the source it ran is the source on disk and still has the observed fingerprint, and the retry sentinel otherwise, in [reload.fnl](../packages/core/src/fen/core/extensions/loader/reload.fnl).
+  A compiled core module ran the text the compiler worker read, possibly several yields before it ran, so a re-read after the run could match the observation while the module ran an intermediate edit.
+  The [worker](../packages/core/src/fen/core/extensions/loader/compiler.fnl) now returns the source text it compiled, and the commit compares that text with the file.
+  [reload_test.fnl](../packages/core/tests/extensions/loader/reload_test.fnl) has a test for each pass and for the compiled path, and each fails without its fix.
+  Apalache proves one inductive invariant, which contains every law and the refinement, with one obligation for each of the 24 transitions and each of three instances.
   The instances are two core modules with one owner of two modules, two core modules with two owners of two modules, and three core modules with three owners of three modules, each with every set of first-party owners.
-  Seven [witnesses](../spec/core/reload/proofs/loader/witnesses.qnt) reach the refined path, a register failure after recovery, the sentinel retry, a compile failure after recovery, an edit during a reload, a cancel and a failure of an owner that is not first party.
-  Six [mutants](../spec/core/reload/proofs/loader/mutants.tsv) remove the module restore, the sentinel, the compile-failure records, the forced owner pass after recovery, the early cancel point and the fingerprint re-check, and each breaks a law.
+  Eight [witnesses](../spec/core/reload/proofs/loader/witnesses.qnt) reach the refined path, a register failure after recovery, the sentinel retry, a compile failure after recovery, an edit during a reload, an edit around the compiler batch, a cancel and a failure of an owner that is not first party.
+  Seven [mutants](../spec/core/reload/proofs/loader/mutants.tsv) remove the module restore, the sentinel, the compile-failure records, the forced owner pass after recovery, the early cancel point, the fingerprint re-check and the compiled-text comparison, and each breaks a law.
   `make check-reload-proof` runs these checks, which take about 45 minutes and are not part of `make check`.
   The domain is the listed instances with two source versions per module.
-  A module's run and its fingerprint re-check are one step in the model, so an edit and an edit back inside that window are outside it.
+  A module run through `require` reads its source and re-checks its fingerprint in one step of the model, so an edit and an edit back inside that window, which has no yield, are outside it.
   Owner enable and disable, `reload-exclude`, path-shaped extensions, a dropped entry and owner fold order are outside the model and covered by the loader and registration tests.
+
+- [x] **11. Replay loader-model traces through the real `/reload`.** [conform_test.fnl](../spec/core/reload/proofs/loader/conform_test.fnl) replays random traces of the loader model's `main` instance through the real `/reload` command, scheduler job, `recover!`, `reload-core!` and extension loader.
+  The instance has two core modules and two owners of a helper and an entry, with random initial versions, a random set of first-party owners and edits at any time.
+  After every step at which the code pauses it compares each module's version, each fingerprint as a version, missing or the retry sentinel, the core failure records, each owner module's registration, each owner's status, the holder, the cancel request and the outcome with the model.
+  After each trace it finishes the job and requires a clean `/reload` to leave a fresh start of the sources.
+  Half the traces come from the model's `step` and half from [conform.qnt](../spec/core/reload/proofs/loader/conform.qnt)'s `quietStep`, a subset without injected failures or cancels and with edits only between reloads, so that many reloads finish.
+  The test fails unless the traces exercise 19 named cases, among them compiled and required module runs, a compiled module whose source changed around the compiler batch, failures in every pass, a first-party raise, recovery, a cancel, both outcomes and edits during a reload.
+  Probe yields added around recovery, the compiler batch, both passes, each owner's observation and the agent factory are instrumentation.
+  A compiler stub reads and compiles the sources in-process, as the worker does, and gives a compiled output to the modules the trace runs compiled.
+  The code does not pause between some model steps, an owner's fast path and its register fn, and none of those steps reads a source, so the replay runs the code ahead to its next pause with the trace's later injections and applies the trace's edits in between.
+  The replay found the third race: after an owner's register fn succeeded, the loader committed the pass's observations again and replaced a reloaded module's retry sentinel.
+  Only a first load commits its observations on success now, in [init.fnl](../packages/core/src/fen/core/extensions/loader/init.fnl), with a [registration test](../packages/core/tests/extensions/loader/reload_registration_test.fnl) that fails without the fix.
+  [conform.sh](../spec/core/reload/proofs/loader/conform.sh) replays 100 traces of each kind, and `--negative` replays traces of a model whose failed owner keeps its swapped modules, which must fail.
+  The domain is the sampled traces of one instance, with the unmodeled `sessions` fixture owner, stand-in providers and agent factory, and fingerprints narrowed to the temporary files.
 
 ## Owner rollback and global recovery
 
@@ -174,7 +192,7 @@ The core pass drops failure records for modules no longer loaded, since only rel
 - The loader model is proved for three fixed instances, and larger module and owner sets rely on the per-module and per-owner symmetry of its steps, which is not mechanized.
   A finite-state checker cannot cover every size, and a parametric proof needs a proof assistant or a cutoff theorem for this model.
 - The loader model is a proof about a model of the loader.
-  The code's conformance to it rests on reading, on the phase-model replays and on the example tests above, and no replay drives the loader from the loader model's traces.
+  The code's conformance to it is tested on sampled traces of one instance, not proved, and the replay's run-ahead segments rest on the argument that the steps they skip read no source.
 - Owner rollback is shallow, so state that a re-run module body mutates below its table's top level, or outside its own table, is not restored.
   The loader model treats a module as its version and so cannot express such state, and no check covers such a module.
 - No reload is globally atomic across the core pass and extension owners, and the phase model admits that only as a recorded mix.
