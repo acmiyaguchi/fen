@@ -238,6 +238,12 @@
         prior-failures (or state.reload-core-failures {})
         diagnostics []]
     (set state.reload-core-failures prior-failures)
+    ;; A failure record is only cleared by reloading its module, so drop records
+    ;; for modules no longer loaded: they could never clear and would force
+    ;; reload-all forever. (Clearing fields during `pairs` is allowed in Lua.)
+    (each [m _ (pairs prior-failures)]
+      (when (not (list-has? mods m))
+        (tset prior-failures m nil)))
     ;; If anything changed, reload the complete core set: modules that capture
     ;; dependency functions would otherwise keep stale consumers.
     (each [_ m (ipairs mods)]
@@ -266,7 +272,13 @@
                        :modules (length candidates)})
         (if (= batch.status :failed)
             ;; Compilation is transactional: on batch error execute no module at all.
+            ;; Record every withheld module as failed so the next reload retries
+            ;; even when no fingerprint changes: a forced reload of unchanged
+            ;; sources, or one after recovery cleared the baseline, would
+            ;; otherwise commit fresh fingerprints and keep the old core running.
             (do
+              (each [_ item (ipairs observations)]
+                (tset prior-failures item.module true))
               (table.insert failures (.. "compiler: " (tostring batch.error)))
               (table.insert diagnostics
                             {:phase :compiler-error

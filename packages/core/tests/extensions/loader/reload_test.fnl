@@ -204,6 +204,63 @@
                                       (. state.reload-fingerprints
                                          (.. "module:" modname)))
                     (assert.are.equal :failed (. summary.diagnostics 1 :status)))))
+
+            (fn fail-compile-once! []
+              (var calls 0)
+              (set compiler.compile!
+                   (fn [_ _]
+                     (set calls (+ calls 1))
+                     (if (= calls 1)
+                         {:status :failed :error "bad Fennel" :duration-ms 7}
+                         {:status :ok :outputs {} :duration-ms 0}))))
+
+            (it "retries a failed forced compile on the next ordinary reload"
+                (fn []
+                  (fail-compile-once!)
+                  (let [(n failures _summary) (reload-loader.reload-core! nil
+                                                                          {:force? true})]
+                    (assert.are.equal 0 n)
+                    (assert.are.equal 1 (length failures))
+                    (assert.is_true (. state.reload-core-failures modname)))
+                  (let [(n failures summary) (reload-loader.reload-core!)]
+                    (assert.are.equal 1 n)
+                    (assert.are.same [] failures)
+                    (assert.are.equal 0 summary.changed)
+                    (assert.are.equal 1 (. package.loaded modname :generation))
+                    (assert.is_nil (next state.reload-core-failures)))
+                  ;; The retry cleared the record: the next reload is the fast path.
+                  (let [(n failures) (reload-loader.reload-core!)]
+                    (assert.are.equal 0 n)
+                    (assert.are.same [] failures))))
+            (it "retries a failed forced compile after recovery cleared fingerprints"
+                (fn []
+                  ;; runtime-recovery clears reload-fingerprints, so neither the
+                  ;; forced pass nor the retry has a baseline to detect a change.
+                  (set state.reload-fingerprints {})
+                  (fail-compile-once!)
+                  (let [(n failures) (reload-loader.reload-core! nil
+                                                                 {:force? true})]
+                    (assert.are.equal 0 n)
+                    (assert.are.equal 1 (length failures))
+                    (assert.is_nil (. state.reload-fingerprints
+                                      (.. "module:" modname))))
+                  (let [(n failures summary) (reload-loader.reload-core!)]
+                    (assert.are.equal 1 n)
+                    (assert.are.same [] failures)
+                    (assert.are.equal 0 summary.changed)
+                    (assert.are.equal 1 (. package.loaded modname :generation))
+                    (assert.are.equal "old"
+                                      (. state.reload-fingerprints
+                                         (.. "module:" modname)))
+                    (assert.is_nil (next state.reload-core-failures)))))
+            (it "drops failure records for modules that are no longer loaded"
+                (fn []
+                  (set state.reload-core-failures
+                       {:fen.zz_incremental_reload_gone_test true})
+                  (let [(n failures) (reload-loader.reload-core!)]
+                    (assert.are.equal 0 n)
+                    (assert.are.same [] failures)
+                    (assert.is_nil (next state.reload-core-failures)))))
             (it "keeps the successful fingerprint after a failed require so retry works"
                 (fn []
                   (set source "broken")
