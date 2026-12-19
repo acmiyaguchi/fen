@@ -27,6 +27,7 @@ help:
 	@echo '  smoke               — live provider smoke test using FEN_BIN or fen on PATH'
 	@echo '  smoke-mock          — deterministic local mock-provider smoke test'
 	@echo '  check-architecture  — enforce core dependency boundaries and load-time acyclicity'
+	@echo '  check-refinement    — check mailbox composition, negative examples and induction'
 	@echo '  check               — fennel-check, strict lint, generated graph freshness, doc + link validation, and tests'
 	@echo '  lint                — static lint report (layering + hot-reload invariants), waivers included'
 	@echo '  check-lint          — lint self-test + strict lint; fails on any unwaived finding (part of check)'
@@ -208,6 +209,11 @@ doc-coverage:
 	@fennel scripts/docs/doc-coverage.fnl
 
 # Quint design models (spec/); needs quint from nix develop. Not part of `check`.
+.PHONY: check-refinement
+check-refinement: check-architecture
+	$(MAKE) check-spec-full SPECS="spec/core/composition spec/core/composition/proofs/progress" SPEC_REPLAY_TRACES=1000
+	$(MAKE) verify-spec SPECS="spec/core/composition spec/core/composition/proofs/progress"
+
 # check-spec: simulation, witnesses, coverage, conformance (fast gate).
 # check-spec-full: also mutants, simulated violated rows, 20000 samples.
 # verify-spec: Apalache proof obligations declared in spec/**/verify.tsv.

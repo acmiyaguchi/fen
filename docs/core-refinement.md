@@ -36,8 +36,24 @@ Record evidence here when closing it, including the exact domain and residual as
   The [architecture checker](../scripts/architecture/check.fnl) rejects direct access to the mailbox interpreter from the agent, service imports by the session API and runtime imports by the machine.
   The scheduler interpreter registers or forgets coroutines and publishes events, while the agent interprets provider, batch and transcript commands.
   The driver must resume runnable work, and provider calls and child resumes must return or yield.
-- [ ] **6. Make the evidence repeatable.** Run the focused checks, negative replay, mutants, induction, static checks and repository suite.
-  Review drift between the stated domain and tested cases and record any baseline failures separately.
+- [x] **6. Make the evidence repeatable.** Run the commands below after changing any contract, projection or interpreter.
+  The focused gate checks architecture, 1,000 model traces, independent walks, scheduler exploration, batch and exit scenarios, negative examples, ten mutants and both induction obligations.
+
+## Reproducing the evidence
+
+```sh
+nix develop -c make check-refinement
+nix develop -c make check
+```
+
+The first command checks the composition and exit models and their implementation evidence.
+The second runs static checks and the full repository suite.
+The JSON comparison tests also fail on local main at `0a9d9366` for corpus entry 41 and generated case 15 at seed 24301.
+Compare the failing inputs before attributing a future regression to this baseline.
+
+The finite search bounds apply to the projected mailbox state.
+The joint walks and batch schedules exercise concrete examples and do not establish a universal simulation theorem for Lua.
+The two induction proofs concern the state machines described in the [specification](../spec/core/README.md#composition).
 
 ## Observation contract
 
