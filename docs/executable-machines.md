@@ -4,6 +4,30 @@ This is a design proposal for [executable-machines-v1](https://github.com/acmiya
 The examples describe proposed semantics.
 The [formal core](formal-core.md) and [specification guide](../spec/README.md) describe the evidence available today.
 
+## First experiment — the turn policy
+
+Does one restricted Fennel definition beat maintaining the [turn machine](../packages/core/src/fen/core/turn/machine.fnl) and [Quint policy](../spec/core/turn/policy.qnt) separately?
+Start with this sequential decision and keep both handwritten references unchanged.
+
+1. Validate the unexpanded machine forms and lower them to a small, backend-independent transition representation.
+2. Have the macro return ordinary Fennel forms for the initializer and step function.
+   The existing Fennel compiler emits Lua, so the experiment needs no separate Lua code generator.
+3. Translate the same transitions into Quint for the existing exploration, mutant and Apalache workflows.
+   Compare enabled inputs, successor states and ordered outputs with the independent handwritten references over a declared finite domain.
+   Require a known policy mutation to fail.
+4. Compare authoring effort, diagnostics, generated runtime cost and maintenance surface.
+   Exercise a machine-source edit and a macro-only edit through /reload.
+   Check that dependents recompile or report a restart requirement, and that failed expansion preserves the last working behavior.
+   Document library placement and dependency rules before introducing a runtime import.
+
+The Fennel definitions own the transition semantics.
+Quint is the first verification adapter, so a future checker can replace it without changing machine authors' code.
+Keep independently written properties and negative controls even if generated specifications eventually replace handwritten transitions.
+
+Use the results of the formal-core release checks and the duplicate-decision audit to select a stable baseline before adopting the pilot.
+The following examples describe possible extensions.
+Require a concrete use case before adding another solver, a process scheduler or a userspace pilot.
+
 ## One question, three interpretations
 
 Suppose a worker releases a resource, acquires it again, then receives a delayed release from its first acquisition.
@@ -18,7 +42,7 @@ We want to describe this rule once in Fennel and ask three questions.
 | TLA+ and TLC | Can an interleaving from an initial state let a stale release succeed? |
 | Alloy | Is there any well-formed pair of states within scope where a stale release changes ownership? |
 
-The first version targets explicitly labeled state machines in both the kernel and ordinary extensions.
+The longer-term design targets explicitly labeled state machines in both the kernel and ordinary extensions.
 PlusCal-style processes are a surface language.
 The common intermediate representation (IR) describes guarded transitions.
 It has no built-in concept of a session, provider, presenter or Lua coroutine.
@@ -98,7 +122,7 @@ The property language can quantify over a model domain, relate two states or exp
 Properties carry no production cost unless explicitly compiled into monitors.
 Add a primitive only when a worked example cannot be expressed safely and clearly by lowering existing constructs.
 
-## Concurrency and cost
+## Future process layer and cost
 
 Lower a process to its identity, a program counter and locals that survive suspension.
 A label selects an atomic action and an await expression contributes a guard.
@@ -120,7 +144,7 @@ Agree on an overhead budget before measuring.
 Report time per committed step, allocations, peak memory, resume counts, blocked work and cancellation latency with tracing disabled.
 Record the Lua version, hardware, workload and variation across runs.
 
-## What the backends establish
+## Possible additional verification backends
 
 - **TLA+.** Generate Init and a disjunction of actions with explicit frame conditions.
   Represent output occurrences so repeated identical outputs remain distinguishable from stuttering.
@@ -139,8 +163,10 @@ Record the Lua version, hardware, workload and variation across runs.
 
 ## Adoption criteria
 
-Use the mutex fixture, [turn policy](../spec/core/turn/policy.qnt) and [web transcript rows](../spec/presenters/proofs/web-rows/model.qnt) to evaluate the same IR.
-The last two pilots retain their handwritten implementations as independent references.
-Document unsupported constructs, adapter costs and trusted assumptions for each pilot.
-Recommend adoption separately for each.
-Production migration, general coroutine translation, temporal Alloy generation and translator proofs remain later decisions.
+Adopt, revise or defer the turn experiment on its own evidence.
+Record the domain checked, remaining trusted assumptions and the cost of keeping the generated and handwritten versions in agreement during evaluation.
+A passing generated model alone cannot establish correctness of either generator.
+
+If the approach works, try [web transcript rows](../spec/presenters/proofs/web-rows/model.qnt) to test portability beyond the kernel.
+Use a real scheduler or reload workflow to justify concurrency features.
+Add TLC or Alloy only for a specific question the existing workflow handles poorly, such as counterexample presentation or relational fixture generation.
