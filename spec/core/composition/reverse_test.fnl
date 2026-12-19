@@ -76,6 +76,23 @@
     (string.format "allowed(%s, inp(%s, %d), %s, [%s])" (v a) (q kind) id (v b)
                    (table.concat (icollect [_ l (ipairs labels)] (q l)) ", "))))
 
+;; Read attribution from the interpreter's effects, independently of the
+;; source state used to classify the stimulus. Every child must agree.
+(fn attribution [kind raw target]
+  (let [source (. {:reply :assistant
+                   :answer :assistant
+                   :launch :execute
+                   :commit :result
+                   :release :released} kind)]
+    (if (= kind :cancel) target source
+        (let [ids (icollect [_ [tag id detail] (ipairs raw)]
+                    (when (= tag source)
+                      (if (or (= tag :execute) (= tag :result)) detail id)))]
+          (assert.are.equal (if (or (= kind :launch) (= kind :commit)) 2 1)
+                            (length ids))
+          (each [_ hid (ipairs ids)] (assert.are.equal (. ids 1) hid))
+          (. ids 1)) 0)))
+
 (fn walk [monitor claims seen]
   (tasks.reset!)
   (monitor.drain)
@@ -196,22 +213,26 @@
             b (alpha)
             ;; Classify from the source state and stimulus only. A lost
             ;; launch or commit must never turn into a silent tick.
-            (kind id) (case stimulus
-                        :offer :offer
-                        :request :request
-                        :start (if (and (= a.holder :none) a.exReq) :exclusive
-                                   :start)
-                        :cancel (values :cancel target)
-                        _ (if (= a.holder :none) :tick
-                              (not a.turnOpen) (values :release a.hid)
-                              a.cancel :abort
-                              (> a.runOwner 0) (values :commit a.runOwner)
-                              (> a.calls 0) (values :launch a.owner)
-                              (not a.awaiting) :close
-                              (= stimulus :tick) :tick
-                              (values stimulus a.owner)))]
+            kind (case stimulus
+                   :offer :offer
+                   :request :request
+                   :start (if (and (= a.holder :none) a.exReq) :exclusive
+                              :start)
+                   :cancel :cancel
+                   _ (if (= a.holder :none) :tick
+                         (not a.turnOpen) :release
+                         a.cancel :abort
+                         (> a.runOwner 0) :commit
+                         (> a.calls 0) :launch
+                         (not a.awaiting) :close
+                         (= stimulus :tick) :tick
+                         stimulus))
+            id (attribution kind raw target)]
         (assert.is_true (effects.registered? (tasks.holder)))
-        (tset claims (claim a kind (or id 0) b labels) kind)
+        (tset claims (claim a kind id b labels) kind)
+        (when (and (> id 0) (not= kind :cancel))
+          (tset claims (.. "not(" (claim a kind (- id 1) b labels) ")")
+                :wrong-owner))
         (tset seen kind (+ 1 (or (. seen kind) 0)))
         (tset seen :steps (+ 1 (or seen.steps 0)))
         (when (and (= kind :start) (not= a.holder :none)) (set seen.busy true))
@@ -235,11 +256,14 @@
                       (set seed w)
                       (walk monitor claims seen))
                     (let [distinct (accumulate [n 0 _ (pairs claims)] (+ n 1))
+                          wrong (accumulate [n 0 _ k (pairs claims)]
+                                  (if (= k :wrong-owner) (+ n 1) n))
                           report (table.concat (icollect [k v (pairs seen)]
                                                  (.. k "=" (tostring v)))
                                                " ")]
                       (assert.are.equal (* WALKS STEPS) seen.steps)
-                      (assert.are.equal 466 distinct)
+                      (assert.are.equal 466 (- distinct wrong))
+                      (assert.are.equal 57 wrong)
                       (each [_ k (ipairs [:offer
                                           :start
                                           :request
@@ -260,8 +284,9 @@
                                           :during])]
                         (assert (. seen k)
                                 (.. "missing coverage " k ": " report)))
-                      (print (.. "reverse: " distinct " distinct edges; "
-                                 report))
+                      (print (.. "reverse: " (- distinct wrong)
+                                 " distinct edges, " wrong
+                                 " wrong-owner probes, " report))
                       ;; Assert the negation in Quint so a verifier error
                       ;; cannot masquerade as rejection of a bad commit.
                       (let [commits (icollect [c kind (pairs claims)]

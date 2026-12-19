@@ -115,6 +115,8 @@ Four additional negative runs corrupt a successful commit by dropping, duplicati
 They keep at most one waiting job and one pending offer and target holder IDs zero through five.
 The driver classifies each step from the source projection and stimulus before consulting its outputs.
 It submits 466 distinct ground claims to an [independent relation](composition/allowed.qnt), including busy starts, negative cancellation acknowledgements, silent resumes and releases.
+The driver reads holder IDs from assistant messages, tool executions, results and release outputs.
+Quint must reject 57 additional claims that attribute these effects to a previous ID.
 The projection retains pending call count and ordered result IDs, hides internal resume rounds and clears the awaiting flag outside open turns.
 For every distinct commit, Quint must reject the same observation with its results swapped.
 These walks sample the integrated runtime, while the [scheduler search](composition/edges_test.fnl) exhausts a finite domain of the scheduler alone.
