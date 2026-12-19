@@ -29,6 +29,7 @@ help:
 	@echo '  check-architecture  — enforce core dependency boundaries and load-time acyclicity'
 	@echo '  check-refinement    — check mailbox composition, negative examples and induction'
 	@echo '  check-reload        — strict lint, focused reload/recovery/tasks/session tests, spec/core/reload full check + proofs'
+	@echo '  check-reload-proof  — loader-level reload model: simulation, witnesses, mutants, per-transition induction (~45 min)'
 	@echo '  check               — fennel-check, strict lint, generated graph freshness, doc + link validation, tests, reload spec'
 	@echo '  lint                — static lint report (layering + hot-reload invariants), waivers included'
 	@echo '  check-lint          — lint self-test + strict lint; fails on any unwaived finding (part of check)'
@@ -251,7 +252,7 @@ RELOAD_TESTS := \
 	extensions/adapters/session-backends/jsonl/tests \
 	extensions/behaviors/actions/sessions/tests
 
-.PHONY: check-reload check-reload-tests check-reload-spec
+.PHONY: check-reload check-reload-tests check-reload-spec check-reload-proof
 check-reload: check-lint check-reload-tests check-reload-spec
 
 check-reload-tests:
@@ -260,6 +261,16 @@ check-reload-tests:
 check-reload-spec:
 	$(MAKE) check-spec-full SPECS="$(RELOAD_SPECS)"
 	$(MAKE) verify-spec SPECS="$(RELOAD_SPECS)"
+
+# check-reload-proof: the loader-level refinement of the reload phase model
+# (spec/core/reload/proofs/loader). Its induction is one Apalache obligation
+# per transition and instance (69 in all, ~2 min each), so it is not part of
+# `check`; three slots keep the 4 GB Apalache servers within 16 GB of memory.
+RELOAD_PROOF_SPECS := spec/core/reload/proofs/loader
+RELOAD_PROOF_JOBS ?= 3
+check-reload-proof:
+	$(MAKE) check-spec-full SPECS="$(RELOAD_PROOF_SPECS)"
+	SPEC_VERIFY_JOBS=$(RELOAD_PROOF_JOBS) $(MAKE) verify-spec SPECS="$(RELOAD_PROOF_SPECS)"
 
 # TLC liveness for the session lease (needs nix for TLC + JDK). Not part of `check`.
 check-liveness:

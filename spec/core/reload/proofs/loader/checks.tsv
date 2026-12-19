@@ -1,0 +1,7 @@
+# main	invariant	expect (holds|violated)	issues (violated rows)
+small	laws	holds
+main	laws	holds
+small	inductive	holds
+main	inductive	holds
+wide	laws	holds
+wide	inductive	holds
