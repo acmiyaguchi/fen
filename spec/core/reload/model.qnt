@@ -16,7 +16,9 @@
 //                    pc 4 CORE1    reload-core!: compiler batch, then the
 //                    pc 5 CORE2      modules in place, one by one
 //                    pc 6 AFTERCORE yield :after-core
-//                    pc 7 EXT      load-extensions (per-owner contrib txn)
+//                    pc 7 EXT      load-extensions (per-owner contrib txn;
+//                                  raises after the pass if a first-party
+//                                  owner failed)
 //                    pc 8 AFTEREXT yield :after-extensions
 //                    pc 9 REBUILD  tui, providers, backend, agent rebuild
 //                    pc 10 DONE    summary
@@ -27,6 +29,10 @@
 //     ../contrib; here one owner whose module and registrations move together.
 //   * failed-module retry (prior-failures, uncommitted fingerprints):
 //     ../../extensions (#625); here the `dirty` flag.
+//   * the loader inside each phase (fingerprints, failure records, helper
+//     modules, several owners, owner rollback, recovery): proofs/loader,
+//     which refines this model through `absNext` and proves that a later
+//     clean reload recovers from any recorded mix.
 //
 // FIXES:
 //   "early"  the cancel point precedes recovery (cancel after recover! left
@@ -34,9 +40,10 @@
 //   "atomic" cancel is honored only before the first swap; once a swap has
 //            begun the reload runs to its end (cancel at :after-core or
 //            :after-extensions left new core with old extensions/agent)
-module reload {
-  const FIXES: Set[str]
 
+// Pure definitions of the phase machine: the state record and each step as
+// a function, so a refining model can import them without these variables.
+module reloadAbs {
   pure val IDLE = 0
   pure val PRE = 1
   pure val REC = 2
@@ -48,6 +55,91 @@ module reload {
   pure val AFTEREXT = 8
   pure val REBUILD = 9
   pure val DONE = 10
+
+  // The whole state as one record, so a refining model can name an abstract
+  // step: each action below applies one of the pure steps that follow.
+  type R = {
+    pc: int, holder: bool, recover: bool, cancelReq: bool, c1: int, c2: int,
+    ext: int, regv: int, registries: str, dirty: bool, outcome: str,
+  }
+
+  pure val ERRS = Set("none", "exec", "compile", "raise")
+
+  pure val rInit: R = {
+    pc: IDLE, holder: false, recover: false, cancelReq: false, c1: 0, c2: 0,
+    ext: 0, regv: 0, registries: "live", dirty: false, outcome: "",
+  }
+
+  pure def cancelPoint(p: int, fixes: Set[str]): bool =
+    (if (fixes.contains("early")) p == PRE else p == START)
+      or (not(fixes.contains("atomic")) and (p == AFTERCORE or p == AFTEREXT))
+
+  // reload-body exit: RELOAD-CANCEL, an error, or a return; with-holder
+  // releases the holder on each.
+  pure def finish(s: R, o: str): R =
+    { ...s, pc: IDLE, holder: false, outcome: o, cancelReq: false }
+
+  // /reload (or a reload request's job) takes the exclusive holder. The
+  // versions are relative to this reload: 0 is whatever ran before it.
+  // Enabled when pc == IDLE.
+  pure def rRequest(rec: bool): R =
+    { ...rInit, pc: PRE, holder: true, recover: rec }
+
+  // Ctrl-C (tasks.cancel-current!) may arrive at any point of the job.
+  // Enabled when holder and not(cancelReq).
+  pure def rCancel(s: R): R = { ...s, cancelReq: true }
+
+  // One phase step, enabled when pc != IDLE. err: "none" | "exec" (a module
+  // raises while executing: it is restored, the failure recorded) | "compile"
+  // (the compiler batch fails: no module runs) | "raise" (an uncaught error
+  // leaves the body).
+  pure def rAdvance(s: R, err: str, fixes: Set[str]): R =
+    if (cancelPoint(s.pc, fixes) and s.cancelReq) finish(s, "cancelled")
+    else if (s.pc == PRE) { ...s, pc: REC }
+    else if (s.pc == REC)
+      { ...s, pc: START, registries: if (s.recover) "cleared" else s.registries }
+    else if (s.pc == START) { ...s, pc: CORE1 }
+    else if (s.pc == CORE1)
+      if (err == "compile") { ...s, pc: AFTERCORE, dirty: true }
+      else { ...s, pc: CORE2,
+             c1: if (err == "exec") s.c1 else 1,
+             dirty: if (err == "exec") true else s.dirty }
+    else if (s.pc == CORE2)
+      { ...s, pc: AFTERCORE,
+        c2: if (err == "exec") s.c2 else 1,
+        dirty: if (err == "exec") true else s.dirty }
+    else if (s.pc == AFTERCORE) { ...s, pc: EXT }
+    else if (s.pc == EXT)
+      // contrib.rollback! restores the owner's previous registrations and
+      // the failing module; the owner is :stale and retried next reload.
+      if (err == "exec") { ...s, pc: AFTEREXT, ext: 0, regv: 0, dirty: true }
+      // A first-party owner failed: the pass rolls it back like any owner,
+      // then load-extensions raises after the last owner, skipping the
+      // rebuild.
+      else if (err == "raise")
+        finish({ ...s, ext: 0, regv: 0, dirty: true }, "raised")
+      else { ...s, pc: AFTEREXT, ext: 1, regv: 1, registries: "live" }
+    else if (s.pc == AFTEREXT) { ...s, pc: REBUILD }
+    else if (s.pc == REBUILD)
+      if (err == "raise") finish(s, "raised") else { ...s, pc: DONE }
+    else finish(s, if (s.dirty) "failed" else "ok")
+
+  // One abstract step from a to b, or a stutter: what a refining model's
+  // step must project to.
+  pure def absNext(fixes: Set[str], a: R, b: R): bool = or {
+    b == a,
+    a.pc == IDLE and Set(true, false).exists(rec => b == rRequest(rec)),
+    a.holder and not(a.cancelReq) and b == rCancel(a),
+    a.pc != IDLE and ERRS.exists(err => b == rAdvance(a, err, fixes)),
+  }
+
+}
+
+module reload {
+  const FIXES: Set[str]
+
+  import reloadAbs.*
+  export reloadAbs.*
 
   var pc: int
   var holder: bool          // tasks holder held by the reload job
@@ -61,111 +153,29 @@ module reload {
   var dirty: bool           // a failure was recorded for retry
   var outcome: str          // "" | "ok" | "failed" | "cancelled" | "raised"
 
-  action init = all {
-    pc' = IDLE, holder' = false, recover' = false, cancelReq' = false,
-    c1' = 0, c2' = 0, ext' = 0, regv' = 0, registries' = "live",
-    dirty' = false, outcome' = "",
+  val cur: R = {
+    pc: pc, holder: holder, recover: recover, cancelReq: cancelReq, c1: c1,
+    c2: c2, ext: ext, regv: regv, registries: registries, dirty: dirty,
+    outcome: outcome,
   }
 
-  pure def cancelPoint(p: int, fixes: Set[str]): bool =
-    (if (fixes.contains("early")) p == PRE else p == START)
-      or (not(fixes.contains("atomic")) and (p == AFTERCORE or p == AFTEREXT))
-
-  // reload-body exit: RELOAD-CANCEL, an error, or a return; with-holder
-  // releases the holder on each.
-  action finish(o: str): bool = all {
-    pc' = IDLE,
-    holder' = false,
-    outcome' = o,
-    recover' = recover, cancelReq' = false,
+  action setR(r: R): bool = all {
+    pc' = r.pc, holder' = r.holder, recover' = r.recover,
+    cancelReq' = r.cancelReq, c1' = r.c1, c2' = r.c2, ext' = r.ext,
+    regv' = r.regv, registries' = r.registries, dirty' = r.dirty,
+    outcome' = r.outcome,
   }
 
-  // /reload (or a reload request's job) takes the exclusive holder. The
-  // versions are relative to this reload: 0 is whatever ran before it.
-  action request(rec: bool): bool = all {
-    pc == IDLE,
-    pc' = PRE, holder' = true, recover' = rec, cancelReq' = false,
-    c1' = 0, c2' = 0, ext' = 0, regv' = 0, registries' = "live",
-    dirty' = false, outcome' = "",
-  }
-
-  // Ctrl-C (tasks.cancel-current!) may arrive at any point of the job.
-  action cancel: bool = all {
-    holder, not(cancelReq),
-    cancelReq' = true,
-    pc' = pc, holder' = holder, recover' = recover, c1' = c1, c2' = c2,
-    ext' = ext, regv' = regv, registries' = registries, dirty' = dirty,
-    outcome' = outcome,
-  }
-
-  action keepVersions: bool = all {
-    c1' = c1, c2' = c2, ext' = ext, regv' = regv, registries' = registries,
-    dirty' = dirty,
-  }
-
-  action goto(p: int): bool = all {
-    pc' = p, holder' = holder, recover' = recover, cancelReq' = cancelReq,
-    outcome' = outcome,
-  }
-
-  // One phase step. err: "none" | "exec" (a module raises while executing:
-  // it is restored, the failure recorded) | "compile" (the compiler batch
-  // fails: no module runs) | "raise" (an uncaught error leaves the body).
-  action advance(err: str): bool = all {
-    pc != IDLE,
-    if (cancelPoint(pc, FIXES) and cancelReq) all { finish("cancelled"), keepVersions }
-    else if (pc == PRE) all { goto(REC), keepVersions }
-    else if (pc == REC) all {
-      goto(START),
-      registries' = if (recover) "cleared" else registries,
-      c1' = c1, c2' = c2, ext' = ext, regv' = regv, dirty' = dirty,
-    }
-    else if (pc == START) all { goto(CORE1), keepVersions }
-    else if (pc == CORE1)
-      if (err == "compile") all {
-        goto(AFTERCORE),
-        dirty' = true,
-        c1' = c1, c2' = c2, ext' = ext, regv' = regv, registries' = registries,
-      }
-      else all {
-        goto(CORE2),
-        c1' = if (err == "exec") c1 else 1,
-        dirty' = if (err == "exec") true else dirty,
-        c2' = c2, ext' = ext, regv' = regv, registries' = registries,
-      }
-    else if (pc == CORE2) all {
-      goto(AFTERCORE),
-      c2' = if (err == "exec") c2 else 1,
-      dirty' = if (err == "exec") true else dirty,
-      c1' = c1, ext' = ext, regv' = regv, registries' = registries,
-    }
-    else if (pc == AFTERCORE) all { goto(EXT), keepVersions }
-    else if (pc == EXT)
-      if (err == "exec") all {
-        // contrib.rollback! restores the owner's previous registrations and
-        // the failing module; the owner is :stale and retried next reload.
-        goto(AFTEREXT),
-        ext' = 0,
-        regv' = 0, dirty' = true,
-        c1' = c1, c2' = c2, registries' = registries,
-      }
-      else all {
-        goto(AFTEREXT),
-        ext' = 1, regv' = 1, registries' = "live",
-        c1' = c1, c2' = c2, dirty' = dirty,
-      }
-    else if (pc == AFTEREXT) all { goto(REBUILD), keepVersions }
-    else if (pc == REBUILD)
-      if (err == "raise") all { finish("raised"), keepVersions }
-      else all { goto(DONE), keepVersions }
-    else all { finish(if (dirty) "failed" else "ok"), keepVersions },
-  }
+  action init = setR(rInit)
+  action request(rec: bool): bool = all { pc == IDLE, setR(rRequest(rec)) }
+  action cancel: bool = all { holder, not(cancelReq), setR(rCancel(cur)) }
+  action advance(err: str): bool = all { pc != IDLE, setR(rAdvance(cur, err, FIXES)) }
 
   action step = any {
     nondet rec = Set(true, false).oneOf()
     request(rec),
     cancel,
-    nondet err = Set("none", "exec", "compile", "raise").oneOf()
+    nondet err = ERRS.oneOf()
     advance(err),
   }
 
