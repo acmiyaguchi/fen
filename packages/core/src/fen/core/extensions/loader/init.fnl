@@ -51,14 +51,20 @@
 ;; A reload stages the owner's new contribution set (contrib.begin!) and swaps it
 ;; in only on success. On failure the previous version stays serving, marked
 ;; :stale, and the pass continues with the next owner (#624, #625).
+(fn begin-staged! [spec]
+  "contrib.begin! plus the owner's current :stale-since, captured before
+   make-api replaces the owner's record, so a repeated register failure keeps
+   the first stale time like a repeated module failure."
+  (doto (contrib.begin! spec.name)
+    (tset :stale-since (?. state.extensions spec.name :stale-since))))
+
 (fn fail-staged! [spec token err]
   (contrib.rollback! token)
   (if (and token.old (. state.extensions spec.name))
-      (let [display-err (actionable-error spec err)
-            prior (. state.extensions spec.name)]
+      (let [display-err (actionable-error spec err)]
         (record-spec-status! spec :stale
                              {:error (tostring display-err)
-                              :stale-since (or prior.stale-since (clock.now-s))})
+                              :stale-since (or token.stale-since (clock.now-s))})
         (log.warn (.. "extension " spec.name
                       " reload failed; keeping the previous version (stale): "
                       (tostring display-err))))
@@ -89,27 +95,133 @@
               (ok? reg-err) (pcall register api-with-load)]
           (if ok? (values true nil) (values false reg-err))))))
 
+;; A module-shaped reload swaps the owner's modules before its register fn
+;; runs, so rolling back the contribution set alone would leave the restored
+;; registrations resolving swapped tables (spec/core/reload/model.qnt
+;; regMatchesModule). A failed reload also puts back what the pass may have
+;; swapped: package.loaded values, the contents of tables reloaded in place,
+;; and the fingerprints it committed. Only the owner's manifest modules (minus
+;; :reload-exclude, which the pass never runs) and its entry are covered;
+;; modules they newly required stay loaded.
+
+;; Restored in place of a missing baseline (recovery clears the fingerprints)
+;; so the next reload re-runs a module restored to its old code; it never
+;; equals a real fingerprint.
+(local ROLLBACK-FINGERPRINT "fen:reload-rollback")
+
+(fn list-has? [xs x]
+  (accumulate [found? false _ v (ipairs (or xs [])) &until found?]
+    (= v x)))
+
+(fn raw-copy [t]
+  (let [out {}]
+    (var k (next t))
+    (while (not= k nil)
+      (tset out k (rawget t k))
+      (set k (next t k)))
+    out))
+
+(fn restore-raw! [t contents]
+  (var k (next t))
+  (while (not= k nil)
+    (let [following (next t k)]
+      (rawset t k nil)
+      (set k following)))
+  (each [k v (pairs contents)]
+    (rawset t k v)))
+
+(fn module-snapshot [manifest entry-module drop-entry?]
+  "What a failed reload restores: each non-excluded reload module and a
+   dropped entry (package.loaded value plus raw table contents), and the prior
+   fingerprint of every reload module, excluded ones too, since the module
+   pass commits theirs as well. Fingerprint keys follow reload.fnl's
+   `module:<name>`."
+  (let [mods (manifest-mod.reload-modules manifest [entry-module])
+        excluded (manifest-mod.reload-exclude manifest)
+        fps (or state.reload-fingerprints {})
+        loaded []
+        fingerprints []
+        protected {}]
+    (fn protect! [m]
+      (when (not (. protected m))
+        (tset protected m true)
+        (let [v (. package.loaded m)]
+          (table.insert loaded
+                        {:name m
+                         :value v
+                         :contents (when (= (type v) :table) (raw-copy v))}))))
+
+    (each [_ m (ipairs mods)]
+      (let [protected? (not (list-has? excluded m))
+            key (.. "module:" (tostring m))]
+        (when protected? (protect! m))
+        (table.insert fingerprints
+                      {: key
+                       :value (. fps key)
+                       :retry? (and protected? (not= nil (. package.loaded m)))})))
+    (when drop-entry? (protect! entry-module))
+    {: loaded : fingerprints}))
+
+(fn restore-modules! [snapshot]
+  (each [_ rec (ipairs snapshot.loaded)]
+    (when rec.contents
+      (restore-raw! rec.value rec.contents))
+    (tset package.loaded rec.name rec.value))
+  (let [fps state.reload-fingerprints]
+    (when fps
+      (each [_ rec (ipairs snapshot.fingerprints)]
+        (tset fps rec.key (if (and (= nil rec.value) rec.retry?)
+                              ROLLBACK-FINGERPRINT
+                              rec.value))))))
+
+(fn reload-pending? [summary]
+  (or (> summary.changed 0) (> (length (or summary.unresolved-modules [])) 0)))
+
 (fn load-module-spec! [spec opts]
   "Module-shaped extension: stage a fresh contribution set, require the entry
    module (reloading `:reload-modules` on /reload) and run its register fn.
    Success commits the set and the fingerprints; any failure restores the
-   previous version, marked :stale, and returns (false err) instead of raising."
+   previous version (contributions and swapped modules), marked :stale, and
+   returns (false err) instead of raising."
   (let [entry-module (manifest-mod.entry-module-of spec.manifest)
-        token (contrib.begin! spec.name)]
-    (when (and (or (not opts.reload?) opts.force?)
-               (. package.loaded entry-module))
-      (tset package.loaded entry-module nil))
-    (let [(changes module-err) (if opts.reload?
-                                   (reload.clear-reload-modules! spec.manifest
-                                                                 [entry-module]
-                                                                 opts.yield
-                                                                 {:force? opts.force?})
-                                   (reload.change-summary (manifest-mod.reload-modules spec.manifest
-                                                                                       [entry-module])))]
-      (if module-err
-          (do
-            (fail-staged! spec token module-err)
-            (values false (actionable-error spec module-err) changes))
+        token (begin-staged! spec)
+        mods (manifest-mod.reload-modules spec.manifest [entry-module])
+        ;; A first load re-requires the entry; a forced reload re-requires an
+        ;; entry the module pass will not reload in place. Dropped just before
+        ;; the require, so a module failure never loses the entry's identity.
+        drop-entry? (or (not opts.reload?)
+                        (and opts.force?
+                             (or (not (list-has? mods entry-module))
+                                 (list-has? (manifest-mod.reload-exclude spec.manifest)
+                                            entry-module))))
+        ;; Unchanged fast path: one fingerprint probe, no snapshot, no module
+        ;; pass. Its commit matches what the pass commits when nothing reloads.
+        probe (when (and opts.reload? (not opts.force?))
+                (reload.change-summary mods))
+        snapshot (when (and opts.reload?
+                            (or opts.force? (reload-pending? probe)))
+                   (module-snapshot spec.manifest entry-module drop-entry?))
+        (changes module-err) (if (not opts.reload?)
+                                 (reload.change-summary mods)
+                                 snapshot
+                                 (reload.clear-reload-modules! spec.manifest
+                                                               [entry-module]
+                                                               opts.yield
+                                                               {:force? opts.force?})
+                                 (do
+                                   (reload.commit-summary! probe)
+                                   (values probe nil)))]
+    (fn fail! [err]
+      (when snapshot
+        (restore-modules! snapshot))
+      (fail-staged! spec token err)
+      (values false (actionable-error spec err) changes))
+
+    (if module-err
+        (fail! module-err)
+        (do
+          (when drop-entry?
+            (tset package.loaded entry-module nil))
           (let [(ok? entry-or-err) (pcall require entry-module)]
             (if ok?
                 (let [(reg-ok? reg-err) (try-register-entry! spec entry-or-err)]
@@ -121,17 +233,13 @@
                         (tset (loaded-specs) spec.name spec)
                         (events.emit {:type :extension-loaded :name spec.name})
                         (values true nil changes))
-                      (do
-                        (fail-staged! spec token reg-err)
-                        (values false (actionable-error spec reg-err) changes))))
-                (do
-                  (fail-staged! spec token entry-or-err)
-                  (values false (actionable-error spec entry-or-err) changes))))))))
+                      (fail! reg-err)))
+                (fail! entry-or-err)))))))
 
 (fn load-path-spec! [spec _opts]
   "Path-shaped extension: dofile the entry, call its register fn with the api.
    Staged like load-module-spec!."
-  (let [token (contrib.begin! spec.name)
+  (let [token (begin-staged! spec)
         changes (reload.change-summary (manifest-mod.reload-modules spec.manifest
                                                                     []))
         entry-path (or spec.entry-path
@@ -277,6 +385,14 @@
                        :presenter (or opts.presenter :tui)
                        :reload? mode.reload?}
         yield! mode.yield
+        ;; Per-spec load mode: the admissibility view plus the reload controls
+        ;; a recovery needs to reach every module (force? re-runs unchanged
+        ;; modules; yield paces the pass module by module).
+        load-opts {:interactive? discover-opts.interactive?
+                   :presenter discover-opts.presenter
+                   :reload? discover-opts.reload?
+                   :force? (= mode.force? true)
+                   :yield yield!}
         specs (discover.discover (or opts.extension-paths []) yield!)
         ;; Read at load time so /reload follows settings.json edits.
         ext-settings (. ((. (require :fen.core.settings) :load)) :extensions)
@@ -284,11 +400,16 @@
         first-party-failures []
         skip-names mode.skip-names
         only-names mode.only-names]
+    ;; Rank every discovered owner in discovery (priority) order before any
+    ;; loads, so an owner first loaded later (enabled, or reached by a scoped
+    ;; pass) folds in its discovery slot, as a fresh start would place it.
+    (contrib.reserve-order! (icollect [_ spec (ipairs specs)]
+                              spec.name))
     (each [_ spec (ipairs specs)]
       (when (and (admissible? spec discover-opts)
                  (include-name? spec.name only-names)
                  (not (skip-name? spec.name skip-names)))
-        (let [summary (load-spec-with-status! spec discover-opts ext-settings)]
+        (let [summary (load-spec-with-status! spec load-opts ext-settings)]
           (table.insert summaries summary)
           (when (and (= spec.source :first-party) (= summary.status :error))
             (table.insert first-party-failures

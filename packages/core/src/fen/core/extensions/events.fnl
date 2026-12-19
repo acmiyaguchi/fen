@@ -144,15 +144,16 @@
 ;; @doc fen.core.extensions.events.list
 ;; kind: function
 ;; signature: (list) -> table
-;; summary: Return a safe introspection table of subscribed event names and handler owners without exposing handler functions.
+;; summary: Return a safe introspection table of subscribed event names and handler owners without exposing handler functions; events with no handlers are omitted.
 ;; tags: extensions events introspection
 (fn M.list []
+  ;; Live buckets outlive their last handler (an in-progress emit checks
+  ;; membership on them), so skip empty ones to match a fresh start.
   (let [out {}]
     (each [event-name bucket (pairs state.handlers)]
-      (let [entries []]
-        (each [_ e (ipairs bucket)]
-          (table.insert entries {:owner e.__owner}))
-        (tset out event-name entries)))
+      (when (> (length bucket) 0)
+        (tset out event-name (icollect [_ e (ipairs bucket)]
+                               {:owner e.__owner}))))
     out))
 
 M
