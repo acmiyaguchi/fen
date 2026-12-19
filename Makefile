@@ -234,10 +234,14 @@ verify-spec-deep:
 check-liveness:
 	sh scripts/spec/liveness.sh
 
-# check-machines: machines written with defmachine (spec/machines/*): generate
-# Quint, simulate, prove with Apalache, and require every source mutant to be
-# caught. Needs quint and apalache from nix develop. Not part of `check`.
+# check-machines: all executable-machine evidence in one command. The machine
+# library and pilot tests (elaboration, differential against the handwritten
+# turn machine and policy.qnt, Lua against generated Quint, the shared-defect
+# negative control, /reload), then for spec/machines/*: generate Quint,
+# simulate, prove with Apalache, and require every source mutant to be caught.
+# Needs quint and apalache from nix develop. Not part of `check`.
 check-machines:
+	fennel scripts/test/run-tests.fnl packages/util/tests/machine spec/machines
 	fennel scripts/machines/check.fnl $(MACHINES)
 
 check-docs:

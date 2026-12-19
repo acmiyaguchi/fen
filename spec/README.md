@@ -19,7 +19,7 @@ make check-spec SPECS=spec/network
 make check-spec SPECS=spec/core/turn
 make verify-spec     # Apalache proof obligations (verify.tsv); minutes
 make verify-spec-deep # also the expensive ones (verify-deep.tsv)
-make check-machines  # spec/machines: generate Quint from defmachine, simulate, prove, mutants
+make check-machines  # spec/machines: machine tests, then generated Quint: simulate, prove, mutants
 ```
 
 Machines under `spec/machines/` are written once with `defmachine`; their Quint models are generated, never checked in (see [executable machines](../docs/executable-machines.md#turn-policy-pilot-results)).
