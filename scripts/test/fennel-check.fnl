@@ -169,6 +169,7 @@
                     " -not -path '*/dist/*'" " -not -path '*/tests/*'"
                     " -not -path '*/vendor/*'" " -not -path '*/.lrbuild/*'"
                     " -not -path 'packages/testing/src/fen/testing/macros.fnl'"
+                    " -not -path 'packages/util/src/fen/util/machine/macros.fnl'"
                     " | sort"))
 
 (fn main []

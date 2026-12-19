@@ -41,8 +41,11 @@
       (string.format "(%q,%s,%d,%d)" after.phase after.disabled? after.refusals
                      (- before.remaining after.remaining))))
 
-(fn explore [limit]
-  (let [actions (inputs)
+(fn explore [limit ?machine]
+  "Explore every reachable policy state of `?machine` (default: the production
+   turn machine) and return the distinct claims against policy.qnt."
+  (let [machine (or ?machine machine)
+        actions (inputs)
         queue []
         seen {}
         checks {}]
