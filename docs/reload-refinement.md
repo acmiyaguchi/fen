@@ -123,6 +123,24 @@ A closed item records its check and the exact domain that check covers.
   The modeled domain is one trace per named scenario, two core modules and one extension whose entry is its only module, plus the unmodeled `sessions` fixture owner.
   Discovery, `core-reloadable?` and module fingerprints are narrowed to the temporary files, and providers and the agent factory are stand-ins.
 
+- [x] **10. Prove the loader refines the phase model.** The [loader model](../spec/core/reload/proofs/loader/model.qnt) keeps the phase machine and adds what the loader does inside each phase.
+  It models fingerprints with the cleared and sentinel values, failure records, the core pass's skip, compile-failure and per-module paths, and owners whose helpers precede the entry.
+  It also models the owner snapshot and rollback, the staged registration set, recovery and the forced passes, the first-party raise after the extension pass and source edits between reloads.
+  Its laws are holder release, cancel leaving every loader record unchanged, success leaving a fresh start of the sources, registrations matching the running module versions between reloads and no edit going unseen.
+  Its recoverability law says that a reload without an injected failure ends `ok`, whatever failures, cancels, recoveries or raises came before it.
+  With the success law, any later clean reload therefore converges to a fresh start.
+  For two core modules, every step of a reload in which every module is stale and every owner is registered projects to a step of the phase model or a stutter, through a history variable.
+  The projection hides the extension pass's internal steps, as the phase model's single `EXT` step does.
+  Writing the projection found a production transition the phase model lacked, the raise after a failed first-party owner, which the phase model now has.
+  Apalache proves one inductive invariant, which contains every law and the refinement, with one obligation for each of the 23 transitions and each of three instances.
+  The instances are two core modules with one owner of two modules, two core modules with two owners of two modules, and three core modules with three owners of three modules and two first-party owners.
+  The third instance checks the laws but not the refinement.
+  Six [witnesses](../spec/core/reload/proofs/loader/witnesses.qnt) reach the refined path, a register failure after recovery, the sentinel retry, a compile failure after recovery, a cancel and a failure of an owner that is not first party.
+  Five [mutants](../spec/core/reload/proofs/loader/mutants.tsv) remove the module restore, the sentinel, the compile-failure records, the forced owner pass after recovery and the early cancel point, and each breaks a law.
+  `make check-reload-proof` runs these checks, which take about 45 minutes and are not part of `make check`.
+  The domain is the listed instances with two source versions per module and no edits while a reload runs.
+  Owner enable and disable, `reload-exclude`, path-shaped extensions, a dropped entry and owner fold order are outside the model and covered by the loader and registration tests.
+
 ## Owner rollback and global recovery
 
 Owner rollback is the failure path of an extension pass.
@@ -149,15 +167,19 @@ The core pass drops failure records for modules no longer loaded, since only rel
 
 ## Open research
 
+- The loader model is proved for three fixed instances, and larger module and owner sets rely on the per-module and per-owner symmetry of its steps, which is not mechanized.
+  Its refinement of the phase model is proved only for two core modules.
+- The loader model is a proof about a model of the loader.
+  The code's conformance to it rests on reading, on the phase-model replays and on the example tests above, and no replay drives the loader from the loader model's traces.
+- Source edits during a reload are outside the loader model.
+  The loader commits the fingerprint it observed before running a module, so an edit in between is retried by the next reload, but no check covers that.
 - Owner rollback is shallow, so state that a re-run module body mutates below its table's top level, or outside its own table, is not restored.
-  No check covers such a module.
+  The loader model treats a module as its version and so cannot express such state, and no check covers such a module.
 - No reload is globally atomic across the core pass and extension owners, and the phase model admits that only as a recorded mix.
 - The command replay covers cancel points, `recover!` and the extension pass only for its named scenarios, one trace each.
   It has no helper module and no second owner, and its cancels during recovery, the compiler batch, pass starts, the rebuild and the agent factory arrive at probe yields.
 - Freshness is checked only for syntactic stores of load-time aliases.
   Calls through aliases, method calls, closures, stores through a second alias of the target, non-`fen` modules and data built at runtime remain unchecked.
-- The phase model has one extension owner and two core modules, and larger module sets rely on the per-owner contrib argument.
-  It is not a proof about the loader, whose conformance rests on the replayed traces and example tests above.
 - Fresh-start equivalence depends on the chosen α, and any state outside α, such as caches in reloadable modules, needs its own argument.
 - No check yet covers active computations other than the holder and idle pickers.
 - Extension manifests' `reload-modules` lists are checked by `make lint`, not by any model.

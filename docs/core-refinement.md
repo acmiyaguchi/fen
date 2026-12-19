@@ -48,7 +48,8 @@ Record evidence here when closing it, including the exact domain and residual as
   Registration equivalence for extension owners and an end-to-end `/reload` test through the real scheduler, recovery and loader are recorded there too.
   A command replay drives the real `/reload` through named scenarios of the unmodified phase model, including cancels, recovery and the extension pass, with probe yields added as instrumentation.
   A failed owner reload rolls back that owner's contributions, manifest modules and fingerprints, shallowly and without making the whole reload atomic.
-  Cancel and extension-pass conformance beyond those scenarios, helper modules, multiple owners and other active computations remain open.
+  A loader-level model with fingerprints, failure records, helpers, several owners, rollback and recovery is proved inductively for three instances, including its refinement of the phase model for two core modules and recovery by any later clean reload.
+  Conformance of the code to the loader model beyond the phase-model replays, larger instances, shallow rollback and other active computations remain open.
 
 ## Reproducing the evidence
 
