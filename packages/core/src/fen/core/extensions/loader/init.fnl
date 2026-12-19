@@ -104,11 +104,6 @@
 ;; :reload-exclude, which the pass never runs) and its entry are covered;
 ;; modules they newly required stay loaded.
 
-;; Restored in place of a missing baseline (recovery clears the fingerprints)
-;; so the next reload re-runs a module restored to its old code; it never
-;; equals a real fingerprint.
-(local ROLLBACK-FINGERPRINT "fen:reload-rollback")
-
 (fn list-has? [xs x]
   (accumulate [found? false _ v (ipairs (or xs [])) &until found?]
     (= v x)))
@@ -171,7 +166,9 @@
     (when fps
       (each [_ rec (ipairs snapshot.fingerprints)]
         (tset fps rec.key (if (and (= nil rec.value) rec.retry?)
-                              ROLLBACK-FINGERPRINT
+                              ;; Recovery cleared this baseline: retry the
+                              ;; module restored to its old code next time.
+                              reload.RETRY-FINGERPRINT
                               rec.value))))))
 
 (fn reload-pending? [summary]

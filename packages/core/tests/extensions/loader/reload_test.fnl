@@ -76,6 +76,59 @@
                                     (. package.loaded :fen.test.reload-c
                                        :generation))))))
 
+(describe "loader.reload extension module fingerprints"
+          (fn []
+            (local modname :fen.test.reload-fp)
+            (local key (.. "module:" modname))
+            (local checksum (require :fen.util.checksum))
+            (local original-module-fingerprint checksum.module-fingerprint)
+            (var source "old")
+            (before_each (fn []
+                           (set source "old")
+                           (set state.reload-fingerprints {key "old"})
+                           (set checksum.module-fingerprint
+                                (fn [name]
+                                  (when (= name modname)
+                                    {:path "fp.fnl"
+                                     :size (length source)
+                                     :fingerprint source})))
+                           (tset package.loaded modname {:generation 0})))
+            (after_each (fn []
+                          (set checksum.module-fingerprint
+                               original-module-fingerprint)
+                          (tset package.loaded modname nil)
+                          (tset package.preload modname nil)
+                          (set state.reload-fingerprints {})))
+            (it "commits the observed fingerprint when the source held still"
+                (fn []
+                  (set source "new")
+                  (tset package.preload modname (fn [] {:generation 1}))
+                  (let [(_summary err) (reload-loader.clear-reload-modules! {:reload-modules [modname]}
+                                                                            [])]
+                    (assert.is_nil err)
+                    (assert.are.equal 1 (. package.loaded modname :generation))
+                    (assert.are.equal "new" (. state.reload-fingerprints key)))))
+            (it "commits the retry fingerprint when the source changes while the module runs"
+                (fn []
+                  (set source "new")
+                  (tset package.preload modname
+                        (fn []
+                          (set source "newer")
+                          {:generation 1}))
+                  (let [(_summary err) (reload-loader.clear-reload-modules! {:reload-modules [modname]}
+                                                                            [])]
+                    (assert.is_nil err)
+                    (assert.are.equal reload-loader.RETRY-FINGERPRINT
+                                      (. state.reload-fingerprints key)))
+                  ;; An edit back to the observed "new": the module ran "newer",
+                  ;; so the next reload must still re-run it.
+                  (set source "new")
+                  (tset package.preload modname (fn [] {:generation 2}))
+                  (reload-loader.clear-reload-modules! {:reload-modules [modname]}
+                                                       [])
+                  (assert.are.equal 2 (. package.loaded modname :generation))
+                  (assert.are.equal "new" (. state.reload-fingerprints key))))))
+
 (describe "loader.reload incremental core reload"
           (fn []
             (local modname "fen.zz_incremental_reload_test")
@@ -164,6 +217,30 @@
                     (assert.are.equal 1 summary.changed)
                     (assert.are.equal 1 summary.reloaded)
                     (assert.are.equal 1 (. package.loaded modname :generation))
+                    (assert.are.equal "new"
+                                      (. state.reload-fingerprints
+                                         (.. "module:" modname))))))
+            (it "commits the retry fingerprint when the source changes while the module runs"
+                (fn []
+                  ;; Observed "new", but "newer" is on disk once the module ran:
+                  ;; committing "new" would let an edit back to "new" go unseen.
+                  (set source "new")
+                  (tset package.preload modname
+                        (fn []
+                          (set source "newer")
+                          {:generation 1}))
+                  (let [(n failures) (reload-loader.reload-core!)]
+                    (assert.are.equal 1 n)
+                    (assert.are.same [] failures)
+                    (assert.are.equal reload-loader.RETRY-FINGERPRINT
+                                      (. state.reload-fingerprints
+                                         (.. "module:" modname))))
+                  (set source "new")
+                  (tset package.preload modname (fn [] {:generation 2}))
+                  (let [(n failures) (reload-loader.reload-core!)]
+                    (assert.are.equal 1 n)
+                    (assert.are.same [] failures)
+                    (assert.are.equal 2 (. package.loaded modname :generation))
                     (assert.are.equal "new"
                                       (. state.reload-fingerprints
                                          (.. "module:" modname))))))

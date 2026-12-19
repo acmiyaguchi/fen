@@ -69,6 +69,28 @@
     (when observation
       (commit-fingerprint! observation.key observation.fingerprint))))
 
+;; @doc fen.core.extensions.loader.reload.RETRY-FINGERPRINT
+;; kind: value
+;; signature: RETRY-FINGERPRINT : string
+;; summary: Fingerprint committed for a module whose source may not be the one that ran; it never equals a real fingerprint, so the next reload re-runs the module.
+;; tags: extensions loader reload fingerprint
+(set M.RETRY-FINGERPRINT "fen:reload-retry")
+
+(fn commit-reloaded! [observation modname]
+  "Commit the fingerprint of a module that just reloaded. A pass observes a
+   module before running it, so an edit in between would commit a
+   fingerprint for source that did not run; then a later edit back to the
+   observed source would go unseen (spec/core/reload/proofs/loader
+   staleDetected). Re-read the fingerprint and commit the retry sentinel
+   when it moved."
+  (when (and observation observation.fingerprint)
+    (let [now (module-fingerprint modname)]
+      (tset (fp-cache) observation.key
+            (if (and now
+                     (= now.fingerprint observation.fingerprint.fingerprint))
+                observation.fingerprint.fingerprint
+                M.RETRY-FINGERPRINT)))))
+
 ;; @doc fen.core.extensions.loader.reload.file-changed?!
 ;; kind: function
 ;; signature: (file-changed?! file-path) -> boolean
@@ -192,7 +214,7 @@
       (if (and reload? (not (list-has? excluded modname)))
           (let [(ok? err) (reload-module-in-place! modname)]
             (if ok?
-                (commit-observation! summary modname)
+                (commit-reloaded! (?. summary :observations modname) modname)
                 (set failure (.. "reload " (tostring modname) ": "
                                  (tostring err))))
             (when (and ?yield (not failure))
@@ -304,8 +326,7 @@
                           (do
                             (set reload-count (+ reload-count 1))
                             (tset prior-failures m nil)
-                            (commit-fingerprint! observation.key
-                                                 observation.fingerprint))
+                            (commit-reloaded! observation m))
                           (do
                             (tset prior-failures m true)
                             (table.insert failures (.. m ": " (tostring err))))))
