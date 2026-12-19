@@ -51,3 +51,8 @@ jobs:
             .#checks.x86_64-linux.tests
             # Exercise the public overlay against the stable consumer package set.
           nix build --no-link --print-build-logs .#checks.x86_64-linux.downstream
+
+      - name: Check reload contract
+        # Lint, focused reload/tasks/session tests, and the spec/core/reload
+        # model checks and proofs; quint and apalache come from the dev shell.
+        run: nix develop -c make check-reload

@@ -170,6 +170,7 @@ The [evidence definitions](../spec/README.md#kinds-of-evidence) distinguish mode
 | Tool calls group into serial calls and capped parallel runs | [Quint model](../spec/core/batch/plan.qnt) and [bounded check](../spec/core/batch/verify.tsv) of five laws over every list of up to four calls from 20 classes, both cooperation modes and every cut. [Step conformance](../spec/core/batch/plan_conform_test.fnl) compares all 240 distinct planner steps; [execution conformance](../spec/core/batch/agent_conform_test.fnl) runs the agent on 340 call lists and matches the observed runs and widths. |
 | A parallel run commits results in call order, independently of completion order, and refines the turn contract's answer step | [Bounded check](../spec/core/batch/verify.tsv) of thirteen laws for ten runtime commands over one to three tasks, caps one to three, every resume outcome and unwind. [Machine conformance](../spec/core/batch/machine_conform_test.fnl) checks every reachable transition from 4,078 states; execution conformance shows identical transcripts under opposite finish orders. Agent cancellation paths are example-tested only. |
 | A pending turn takes priority over an exclusive job | [Holder invariant](../spec/core/tasks/proofs/holder/model.qnt) and [mutant](../spec/core/tasks/proofs/holder/mutants.tsv) for the exclusive start guard. [Trace replay](../spec/core/tasks/conform_test.fnl) checks the machine. [Concrete tests](../packages/core/tests/tasks_test.fnl) cover four triggers across six session setups. |
+| `/reload` leaves all old code, all new code or a recorded mix, and releases the holder | [Phase induction](../spec/core/reload/model.qnt) over two core modules and one extension owner. [Conformance](../spec/core/reload/conform_test.fnl) replays success, failure and compile-error traces of the core pass through the real loader, without cancellation or the extension pass. The [reload refinement](reload-refinement.md) records the scheduler, equivalence and capture checks with their scope and the remaining open work. |
 | Decision modules use restricted operations | [Source check](architecture.md#effect-containment) under the documented assumptions about plain data, builtins and compilation. |
 
 The 18 classes combine three roles (user, assistant, tool result), three stop reasons (ordinary stop, error, abort) and two content shapes (empty, nonempty).
@@ -185,6 +186,7 @@ make check-architecture
 make test TESTS="spec/core/context/conform_test.fnl spec/core/turn/conform_test.fnl"
 make check-spec-full SPECS="spec/core/context spec/core/turn"
 make verify-spec SPECS="spec/core/context spec/core/turn spec/agent-loop/proofs/loop"
+make check-reload
 ```
 
 The [context mutants](../spec/core/context/mutants.tsv) exercise a leaked failed reply, a duplicated projection suffix and lost singleton segments.

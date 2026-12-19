@@ -17,11 +17,12 @@
 
 (fn facts-for [rule kind]
   (let [path (.. DIR rule "/" kind ".fnl")]
-    (if (= rule :reload_state)
+    (if (or (= rule :reload_state) (= rule :reload_capture))
         {:files [{: path :reloadable? true :source (read-file path)}]}
         (fennel.dofile path))))
 
 (local RS (.. DIR "reload_state/bad.fnl"))
+(local RC (.. DIR "reload_capture/bad.fnl"))
 
 ;; rule -> sorted "rule path:line" strings expected from bad.fnl
 (local EXPECT {:layer ["layer/deps app.fnl:7" "layer/deps core.fnl:3"]
@@ -40,7 +41,12 @@
                               (.. "reload/state " RS ":12")
                               (.. "reload/state " RS ":13")
                               (.. "reload/state " RS ":14")
-                              (.. "reload/state " RS ":16")]})
+                              (.. "reload/state " RS ":16")]
+               :reload_capture [(.. "reload/capture " RC ":10")
+                                (.. "reload/capture " RC ":12")
+                                (.. "reload/capture " RC ":13")
+                                (.. "reload/capture " RC ":14")
+                                (.. "reload/capture " RC ":16")]})
 
 (fn keys [findings]
   (let [out (icollect [_ f (ipairs findings)]
@@ -64,6 +70,7 @@
 (each [_ rule (ipairs [:layer
                        :reload_list
                        :reload_state
+                       :reload_capture
                        :require_resolve
                        :rockspec_installs])]
   (let [check (. (require (.. :lint.rules. rule)) :check)

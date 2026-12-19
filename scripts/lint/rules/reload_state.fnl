@@ -8,81 +8,29 @@
 ;; alias (`(let [s state] (tset s ...))`) or a method call is not tracked.
 
 (local fennel (require :fennel))
+(local {: FUNCTION-HEADS
+        : BINDING-HEADS
+        : head
+        : root-name
+        : table-literal?
+        : line-of
+        : extend
+        : binding-names} (require :lint.ast))
 
 (local M {})
 
-(local FUNCTION-HEADS {:fn true :lambda true "λ" true :hashfn true})
 (local MUTATORS {:table.insert true :table.remove true :table.sort true})
-;; Forms whose first argument is a binding vector scoping over the body.
-(local BINDING-HEADS {:let true
-                      :each true
-                      :for true
-                      :icollect true
-                      :collect true
-                      :accumulate true
-                      :faccumulate true
-                      :fcollect true
-                      :with-open true})
-
-(fn head [form]
-  (and (fennel.list? form) (fennel.sym? (. form 1)) (tostring (. form 1))))
-
-(fn root-name [form]
-  "Base binding a set/tset target refers to: `x`, `x.y`, `(. x k)` -> x."
-  (if (fennel.sym? form) (string.match (tostring form) "^([^.:]+)")
-      (= (head form) ".") (root-name (. form 2))))
-
-(fn table-literal? [form]
-  (and (= :table (type form)) (not (fennel.list? form))
-       (not (fennel.sym? form)) (not (fennel.varg? form))))
 
 (fn table-value? [form]
   "A table literal, or `(setmetatable <table literal> ...)`."
   (or (table-literal? form)
       (and (= (head form) :setmetatable) (table-literal? (. form 2)))))
 
-(fn line-of [form fallback]
-  (or (?. (fennel.ast-source form) :line) fallback))
-
 (fn mutated-binding [form]
   "Name of the binding `form` mutates, or nil."
   (let [h (head form)]
     (if (or (= h :set) (= h :tset) (. MUTATORS (or h "")))
         (root-name (. form 2)))))
-
-(fn pattern-names [pat out]
-  "Collect symbol names bound by a destructuring pattern into `out`."
-  (if (fennel.sym? pat) (tset out (tostring pat) true) (= :table (type pat))
-      (each [k v (pairs pat)]
-        (when (fennel.sym? k)
-          (tset out (tostring k) true))
-        (pattern-names v out)))
-  out)
-
-(fn extend [shadowed names]
-  (let [out (collect [k v (pairs shadowed)] (values k v))]
-    (each [k (pairs names)]
-      (tset out k true))
-    out))
-
-(fn binding-names [h form]
-  "Names a scoping form binds for its body."
-  (let [names {}]
-    (if (. FUNCTION-HEADS h)
-        (let [args (if (fennel.sym? (. form 2)) (. form 3) (. form 2))]
-          (when (fennel.sequence? args)
-            (pattern-names args names)))
-        (. BINDING-HEADS h)
-        (let [bindings (. form 2)]
-          (when (fennel.sequence? bindings)
-            (if (= h :let)
-                (for [i 1 (length bindings) 2]
-                  (pattern-names (. bindings i) names))
-                ;; each/for/icollect…: every non-call binding before the iterator.
-                (each [_ b (ipairs bindings)]
-                  (when (not (fennel.list? b))
-                    (pattern-names b names)))))))
-    names))
 
 (fn exported-names [last]
   "Binding names that form the module's export surface."

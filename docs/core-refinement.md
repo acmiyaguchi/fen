@@ -39,6 +39,14 @@ Record evidence here when closing it, including the exact domain and residual as
 - [x] **6. Make the evidence repeatable.** Run the commands below after changing any contract, projection or interpreter.
   The focused gate checks architecture, 1,000 model traces, independent walks, scheduler exploration, batch and exit scenarios, negative examples, ten mutants and both induction obligations.
 
+## Research agenda
+
+- [ ] **Hot reload.** Show that `/reload` preserves identity, freshness, registration ownership, idempotence, recoverability and fresh-start equivalence, and state its boundary with active computations.
+  The [reload refinement](reload-refinement.md) defines each property and tracks its work queue and open obligations.
+  The phase model is proved inductively for two core modules and one extension owner.
+  Loader conformance for the core pass, one scheduler composition test, module-table equivalence and a capture lint are recorded there with their scope.
+  Registration equivalence, cancel and extension-pass conformance, and active computations remain open.
+
 ## Reproducing the evidence
 
 ```sh
@@ -47,7 +55,7 @@ nix develop -c make check
 ```
 
 The first command checks the composition and exit models and their implementation evidence.
-The second runs static checks and the full repository suite.
+The second runs static checks, the full repository suite and the reload model checks.
 The JSON comparison tests also fail on local main at `0a9d9366` for corpus entry 41 and generated case 15 at seed 24301.
 Compare the failing inputs before attributing a future regression to this baseline.
 

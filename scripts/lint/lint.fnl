@@ -7,6 +7,8 @@
 ;;   layer/deps    cross-rock require not covered by rockspec dependencies
 ;;   reload/list   extension module missing from, or phantom in, reload-modules
 ;;   reload/state  module-level var/table mutated at call time in a reloadable module
+;;   reload/capture   load-time alias of a fen.* export stored into another
+;;                 module's table in a reloadable module (pinned after /reload)
 ;;   require/resolve  require/mock of a fen.* module that nothing provides
 ;;   rockspec/installs install list out of step with a rock's sources
 ;;   lint/waiver   a waiver without a reason
@@ -33,6 +35,7 @@
 (local RULES (icollect [_ name (ipairs [:layer
                                         :reload_list
                                         :reload_state
+                                        :reload_capture
                                         :require_resolve
                                         :rockspec_installs])]
                (require (.. :lint.rules. name))))

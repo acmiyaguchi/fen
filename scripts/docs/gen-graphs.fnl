@@ -8,6 +8,7 @@
 
 (local scanner (require :docs.scanner))
 (local graph (require :docs.graph))
+(local reloadable (require :fen.core.extensions.loader.reloadable))
 
 (local OUT-DIR "docs/generated/graphs")
 (local TRACKED-DIR "docs/graphs")
@@ -98,19 +99,6 @@
 
 (fn starts-with? [s prefix]
   (= (string.sub (tostring s) 1 (length prefix)) prefix))
-
-(fn parse-reloadable []
-  "Read packages/fen/src/fen/main.fnl's RELOADABLE vector as source of truth."
-  (let [text (read-file "packages/fen/src/fen/main.fnl")
-        start (string.find text "%(local%s+RELOADABLE%s+%[")
-        out []]
-    (when start
-      (let [finish (or (string.find text "%]%)" start) (length text))
-            body (string.sub text start finish)]
-        (each [m (string.gmatch body ":([%w%._%-]+)")]
-          (when (starts-with? m "fen.")
-            (table.insert out m)))))
-    out))
 
 (fn module-nodes [tree]
   (let [nodes {}
@@ -243,7 +231,6 @@
   (let [tree (scan-tree*)
         agg (aggregate*)
         (nodes source-mods) (module-nodes tree)
-        reloadable (graph.set-from-list (parse-reloadable))
         edges []
         seen-edges {}]
     (each [_ dep (ipairs agg.dependencies)]
@@ -266,14 +253,15 @@
     (add-c-bootstrap-deps! nodes edges seen-edges)
     ;; Reloadability annotations.
     (each [id attrs (pairs nodes)]
-      (if (. reloadable id)
+      (if (and (. source-mods id) (reloadable.core-reloadable? id))
           (do
             (tset attrs :fillcolor :palegreen)
             (tset attrs :tooltip (.. (or attrs.tooltip "") " reloadable")))
           (. source-mods id)
           (do
             (tset attrs :fillcolor :lightyellow)
-            (tset attrs :tooltip (.. (or attrs.tooltip "") " persistent")))))
+            (tset attrs :tooltip
+                  (.. (or attrs.tooltip "") " outside core reload")))))
     ;; Cycle annotations over source/internal modules only.
     (let [source-list []
           source-edges []
@@ -372,8 +360,8 @@
              ""
              "## Legend"
              ""
-             "- pale green nodes: reloadable modules"
-             "- light yellow nodes: persistent/source modules"
+             "- pale green nodes: core modules /reload refreshes in place"
+             "- light yellow nodes: source modules outside core reload"
              "- light cyan component nodes: scripts or C/bootstrap sources"
              "- gray dashed ellipse nodes: external or native modules"
              "- red nodes/edges: load-time strongly connected component membership"

@@ -28,7 +28,8 @@ help:
 	@echo '  smoke-mock          — deterministic local mock-provider smoke test'
 	@echo '  check-architecture  — enforce core dependency boundaries and load-time acyclicity'
 	@echo '  check-refinement    — check mailbox composition, negative examples and induction'
-	@echo '  check               — fennel-check, strict lint, generated graph freshness, doc + link validation, and tests'
+	@echo '  check-reload        — strict lint, focused reload/tasks/session tests, spec/core/reload full check + proofs'
+	@echo '  check               — fennel-check, strict lint, generated graph freshness, doc + link validation, tests, reload spec'
 	@echo '  lint                — static lint report (layering + hot-reload invariants), waivers included'
 	@echo '  check-lint          — lint self-test + strict lint; fails on any unwaived finding (part of check)'
 	@echo '  bench-tui           — run TUI transcript CPU microbenchmarks'
@@ -136,7 +137,9 @@ smoke-mock:
 	FEN_BIN="$${FEN_BIN:-fen}" scripts/smoke/mock.sh
 
 # CI and release-quality local validation always retain slow-test coverage.
-check: check-static test-all
+# check-static already runs check-lint and test-all covers RELOAD_TESTS, so
+# check adds only the reload spec half of check-reload.
+check: check-static test-all check-reload-spec
 
 check-static: check-architecture check-fennel check-lint fmt-check test-fmt check-graphs check-docs check-links
 
@@ -208,7 +211,8 @@ docs-serve: docs
 doc-coverage:
 	@fennel scripts/docs/doc-coverage.fnl
 
-# Quint design models (spec/); needs quint from nix develop. Not part of `check`.
+# Quint design models (spec/); needs quint from nix develop. Only the reload
+# model (check-reload-spec) is part of `check`.
 .PHONY: check-refinement
 check-refinement: check-architecture
 	$(MAKE) check-spec-full SPECS="spec/core/composition spec/core/composition/proofs/progress" SPEC_REPLAY_TRACES=1000
@@ -229,6 +233,32 @@ verify-spec:
 # verify-spec-deep: also the expensive obligations in spec/**/verify-deep.tsv.
 verify-spec-deep:
 	SPEC_VERIFY_DEEP=1 fennel scripts/spec/verify.fnl $(SPECS)
+
+# check-reload: the /reload contract end to end — strict lint (reload list and
+# state rules), the loader/holder/tasks/session tests, and the spec/core/reload
+# model (full simulation, mutants, conformance when conform.sh exists, Apalache
+# proofs). Needs quint and apalache from nix develop.
+RELOAD_SPECS := spec/core/reload
+RELOAD_TESTS := \
+	packages/core/tests/extensions/loader \
+	packages/core/tests/reload_request_test.fnl \
+	packages/core/tests/reload_holder_test.fnl \
+	packages/core/tests/tasks \
+	packages/core/tests/tasks_test.fnl \
+	packages/fen/tests/interactive_holder_release_test.fnl \
+	packages/fen/tests/session \
+	extensions/adapters/session-backends/jsonl/tests \
+	extensions/behaviors/actions/sessions/tests
+
+.PHONY: check-reload check-reload-tests check-reload-spec
+check-reload: check-lint check-reload-tests check-reload-spec
+
+check-reload-tests:
+	fennel scripts/test/run-tests.fnl $(RELOAD_TESTS)
+
+check-reload-spec:
+	$(MAKE) check-spec-full SPECS="$(RELOAD_SPECS)"
+	$(MAKE) verify-spec SPECS="$(RELOAD_SPECS)"
 
 # TLC liveness for the session lease (needs nix for TLC + JDK). Not part of `check`.
 check-liveness:

@@ -9,7 +9,7 @@
 (local compiler (require :fen.core.extensions.loader.compiler))
 (local clock (require :fen.util.clock))
 (local path (require :fen.util.path))
-(local {: core-reloadable?} (require :fen.core.extensions.loader.reloadable))
+(local reloadable (require :fen.core.extensions.loader.reloadable))
 
 (local M {})
 
@@ -206,7 +206,7 @@
    persistent-identity modules, sorted for deterministic reload order."
   (let [out []]
     (each [modname (pairs package.loaded)]
-      (when (core-reloadable? modname)
+      (when (reloadable.core-reloadable? modname)
         (table.insert out modname)))
     (table.sort out)
     out))

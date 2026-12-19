@@ -20,11 +20,14 @@ make check-spec SPECS=spec/core/turn
 make verify-spec     # Apalache proof obligations (verify.tsv); minutes
 make verify-spec-deep # also the expensive ones (verify-deep.tsv)
 make check-machines  # spec/machines: machine tests, then generated Quint: simulate, prove, mutants
+make check-reload    # lint, focused reload tests, spec/core/reload full check and proofs
 ```
 
 Machines under `spec/machines/` are written once with `defmachine`; their Quint models are generated, never checked in (see [executable machines](../docs/executable-machines.md#turn-policy-pilot-results)).
 
-`check-spec` and `verify-spec` are not part of `make check` or CI; the [conformance](#conformance) replays are.
+`check-spec` and `verify-spec` are not part of `make check` or CI for most models, but the [conformance](#conformance) replays are.
+The reload model is the exception.
+`make check` runs `check-spec-full` and `verify-spec` on `spec/core/reload`, and the pull request workflow runs `make check-reload`.
 `check-spec` is the fast gate: about a minute on a 30-core machine, CPU-bound, so slower on fewer cores. It simulates with quint's Rust backend (bundled with the nixpkgs quint, so nothing is downloaded), 10000 traces per `holds` group (2000 for `fix<issue>` instances and for proof models, whose `holds` rows `verify-spec` proves), and treats a `violated` row whose invariant a witness refutes as confirmed by that witness.
 Run `check-spec-full` and `verify-spec` before merging a change to a model, a core primitive, or a proof model.
 
@@ -84,16 +87,17 @@ Each test generates its traces when it runs, with `quint run` (seed `0x5eed`) th
 | [wire lifecycle](wire/lifecycle_test.fnl) | Model traces through the real rpc child (wire_session, cooperative loop, mock provider): every lifecycle event in order (acks, drop notices, result, exit), spill files, `rpc.run`'s exit code, and the result's final text. | `unfixed` traces |
 | [wire refs](wire/proofs/refs/conform_test.fnl) | `refs` traces from `initReady` through the real rpc child, `fen.core.tasks`, and `fen.core.turn.submit`, with line texts that repeat: each line control's terminal notices, its ack status, and whether the child exited and with which status, after every step. | an agent that never drains its queues |
 | [network ingest](network/replay_test.fnl) | Traces of the `current` model, each event sequence fed through the real TUI ingest; the transcript must equal the model's. | `unfixed` traces |
+| [reload](core/reload/conform_test.fnl) | One `replay` trace per action (success, failure in either or both modules, compile error) through the real `reload-core!` over two temporary modules, comparing module versions, committed fingerprints, the failure record and the holder at every step, then a retry without edits. Cancellation and the extension pass are not replayed. | the first module's expected version corrupted |
 | [network producer](network/producer_test.fnl) | The same traces as scripted HTTP under the real turn_submit, agent, provider, and retry chain: the emitted events must equal the model's, and the TUI rows (with info-row text), open-row count, hosted flag, running label, and retrying flag must match the model's `views` after every emitted event. | `unfixed` traces |
 
-A domain's `conform.sh`, which `check-spec` runs, only sets environment variables and runs the domain's tests with more traces.
+A domain's `conform.sh`, which `check-spec` runs, only sets environment variables and runs the domain's tests, with more traces where the harness samples them.
 `check-spec` also runs `conform.sh --negative`, which replays against the wrong model above and must fail, so a harness that cannot see a mismatch fails `check-spec`; for wire, both the table and the lifecycle comparison must fail.
 
 The tests read these environment variables:
 
 - `SPEC_REPLAY_TRACES` overrides the trace count (`SPEC_REPLAY_TRACES_NOCANCEL` the network's extra `stepNoCancel` batch), `SPEC_SEED` the seed, and `QUINT` the quint executable.
 - `SPEC_NETWORK_MAIN` and `SPEC_WIRE_MAIN` select the replayed model instance (default `current`).
-- `FEN_SPEC_CONFORM_CORRUPT=1` applies the deliberate corruption of the tasks, wire table, and refs harnesses.
+- `FEN_SPEC_CONFORM_CORRUPT=1` applies the deliberate corruption of the tasks, wire table, refs, and reload harnesses.
 - `FEN_SPEC_ITF_INDEX` names a file listing existing ITF traces, one path per line, to replay instead of running quint.
 
 Conformance pins the model to today's code, bugs included.
