@@ -94,6 +94,8 @@
         :fen.testing.tui_latency true
         ;; Compiled with macros at build time, not shipped as a module.
         :fen.testing.macros true
+        ;; Runs only inside the compiler; installed as Fennel source.
+        :fen.util.machine.macros true
         ;; Generated at build time from bundled SKILL.md files; no .fnl source.
         :fen.extensions.skills.bundled_data true})
 

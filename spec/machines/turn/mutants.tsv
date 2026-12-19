@@ -1,0 +1,10 @@
+# from<TAB>to<TAB>expect<TAB>description
+# Literal edits to machine.fnl. expect names the generated invariant that must
+# catch the mutant in simulation, or `survives`: no generated invariant can,
+# and an independent reference must (see conform_test.fnl).
+(and (= state.phase :refuse) (<= state.refusals 1) (> state.remaining 0))	(and (= state.phase :refuse) (> state.remaining 0))	deterministic	refuse-continue ignores the refusal bound and overlaps refuse-repeated
+(and (= state.phase :poll) input.injected? (= state.remaining 0))	(and (= state.phase :poll) input.injected? (>= state.remaining 0))	deterministic	poll-cap overlaps poll-continue
+(and (= state.phase :execute) (> state.remaining 0))	(= state.phase :execute)	inv_request_has_budget	execute-continue starts a request with no budget left
+{:phase :failed :error (default input.error "unknown")}	{:phase :failed}	inv_failure_has_reason	a provider error fails the turn without a reason
+:refusals (+ (carried input.steered? state.refusals) 1)})	:refusals (carried input.steered? state.refusals)})	inv_refusal_needs_disabled_tools	a refused reply is not counted
+(defn carried [steered? bool refusals int] (if steered? 0 refusals))	(defn carried [steered? bool refusals int] refusals)	survives	steering keeps earlier refusals: every invariant still holds, so only the handwritten references catch it
