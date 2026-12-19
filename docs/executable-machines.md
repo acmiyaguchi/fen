@@ -28,6 +28,99 @@ Use the results of the formal-core release checks and the duplicate-decision aud
 The following examples describe possible extensions.
 Require a concrete use case before adding another solver, a process scheduler or a userspace pilot.
 
+## Turn-policy pilot results
+
+The pilot works end to end on the turn policy.
+Production still runs the handwritten machine, and both handwritten references are unchanged.
+
+| Piece | Where |
+| --- | --- |
+| Elaborator: closed-fragment validation, types, lowering to the IR | `packages/util/src/fen/util/machine/ir.fnl` |
+| Fennel emitter and the `defmachine` / `machine-ir` macros | `packages/util/src/fen/util/machine/fennel.fnl`, `macros.fnl` |
+| Quint adapter: model, `checks.tsv`, `verify.tsv`, observation literals | `packages/util/src/fen/util/machine/quint.fnl` |
+| The policy, written once, with its check domain and source mutants | `spec/machines/turn/machine.fnl`, `domain.fnl`, `mutants.tsv` |
+| Generate, simulate, prove and run mutants | `make check-machines` (`scripts/machines/check.fnl`) |
+| Runtime cost | `fennel scripts/machines/bench.fnl` |
+
+### Writing a machine
+
+A machine declares typed state and inputs, an initializer and guarded actions.
+An update names only the fields it changes, and every right-hand side reads the pre-state.
+Invariants are specification only: they reach the model, never the compiled step.
+
+```fennel
+(import-macros {: defmachine} :fen.util.machine.macros)
+
+(defmachine counter
+  (state {:n int :done? bool})
+  (input :tick {:by int})
+  (init [] {:n 0 :done? false})
+  (action tick :tick (and (not state.done?) (> input.by 0))
+    {:n (+ state.n input.by)})
+  (action stop :tick (= input.by 0) {:done? true})
+  (invariant nonnegative (>= state.n 0)))
+```
+
+The module evaluates to `{: name : initial : step : enabled : actions}`.
+`step` returns a fresh table or raises when no action accepts the input, and `enabled` lists the accepting actions.
+The compiled module requires nothing at run time.
+Expressions are limited to literals, `state.f`, `input.f`, parameters, `and`, `or`, `not`, `=`, `not=`, integer comparison, `+`, `-`, `if` with a final else, `default` and `some?` on options, and calls to `defn` helpers.
+Types are `int`, `bool`, `str`, `(enum ...)` and `(option T)`.
+Anything else is rejected with its file and line before expansion, so a nested macro never runs.
+A check domain (`domain.fnl`) bounds parameters, integer fields and free strings for the generated model.
+
+### Evidence
+
+Each row says what kind of evidence it is.
+Model results hold for the generated Quint model within the stated domain, Fennel observations hold for the compiled code on the inputs run, and neither proves the generators correct.
+
+| Check | Kind | Result |
+| --- | --- | --- |
+| Macro and standalone parser produce the same IR | Fennel observation | identical normalized IR |
+| Generated step against `fen.core.turn.machine` | Fennel observation, exhaustive over reachable states | same outcome for every input of every kind, in every state reachable at budgets 1, 2, 3, 7 and 1000 and four tool choices; disabled inputs rejected by both; never mutates its argument; at most one action enabled |
+| Generated step against `spec/core/turn/policy.qnt` | Fennel observation checked by Quint | accepted at the production limit, with the handwritten counts (8997 states, 68977 transitions) |
+| Compiled Fennel against the generated Quint model | Fennel observation checked by Quint | over 1000 claims agree: initial states, successors, action names and rejections at budgets up to 3 |
+| Seven invariants plus determinism | Simulation of the generated model | hold |
+| The same, as one inductive invariant over every typed state in the domain | Apalache proof | inductive in 11 s |
+| The same, from every initial choice | Apalache bounded check | safe to 12 steps in 8 s |
+| Five source mutants | Simulation | each violates the invariant it names |
+| Steering no longer resets refusals | Simulation, then Fennel observation | every generated invariant still holds and the two backends agree; the handwritten machine and `policy.qnt` both reject it, first at a steered poll reply |
+| Edited machine source through `/reload` | Fennel observation through the real core reload pass | applied in place to the same module table |
+| Failed expansion through `/reload` | same | reported with its location; the last working machine keeps running; the next clean reload applies |
+
+### Findings
+
+- **Independent references stay necessary.**
+  The steering mutant satisfies every invariant the machine states, and both generated backends agree on it.
+  Only the separately written machine and `policy.qnt` catch it.
+  Generating the model removes the drift between code and model, not the need for a separately written statement of intent.
+- **A macro-only edit is invisible to `/reload`.**
+  Reload fingerprints each loaded module's own source, and macro modules are not loaded modules.
+  Fennel also caches macro modules in `fennel.macro-loaded`, so a forced in-process reload keeps the old expansion.
+  `spec/machines/turn/reload_test.fnl` records this.
+  Until reload tracks macro dependencies, a change to the machine library needs a restart.
+  The test runner's compile cache already scans `import-macros` dependencies and could be the model for the fix.
+- **The test compile cache can store a stale expansion.**
+  `scripts/test/fennel_compile_cache.lua` keys generated Lua on macro sources but compiles a miss with whatever `fennel.macro-loaded` holds.
+  It only matters when a macro module changes inside one test process.
+- **Shipping `defmachine` in production needs build support.**
+  The build and `fennel-check` now skip `machine/macros.fnl` like the testing macros, and the rock installs it as source.
+  A production module using the macro would also need the macro path in the Nix build and in the reload compiler worker.
+- **Runtime cost is small.**
+  On the development Mac (Lua 5.4, 300 turns of 1000 steps, three runs) the generated step takes about 330 ns and 320 bytes per step, against about 290 ns and 312 bytes for the handwritten one.
+  It keeps every field on every state.
+  ARMv7 is not measured.
+- **Authoring cost is higher for this machine.**
+  The policy is 85 lines of machine source with 12 actions and 7 invariants, against 55 lines for the handwritten machine and Quint policy together.
+  The library is about 1200 lines and the scripts about 240.
+  For one 43-line machine that already had an exhaustive Fennel–Quint cross-check, the gain is new evidence (inductive invariants and determinism on the executable definition itself, and source-level mutants), not less code.
+
+### Recommendation
+
+Revise before adopting for the turn policy.
+The approach works technically, and nothing in the pilot argues against it, but the production turn machine should stay handwritten until reload tracks macro dependencies and the build carries macro modules.
+The next useful measurement is a machine with more duplication, such as [web transcript rows](../spec/presenters/proofs/web-rows/model.qnt), to see whether the library cost pays off across machines.
+
 ## One question, three interpretations
 
 Suppose a worker releases a resource, acquires it again, then receives a delayed release from its first acquisition.

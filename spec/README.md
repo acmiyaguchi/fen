@@ -19,7 +19,10 @@ make check-spec SPECS=spec/network
 make check-spec SPECS=spec/core/turn
 make verify-spec     # Apalache proof obligations (verify.tsv); minutes
 make verify-spec-deep # also the expensive ones (verify-deep.tsv)
+make check-machines  # spec/machines: generate Quint from defmachine, simulate, prove, mutants
 ```
+
+Machines under `spec/machines/` are written once with `defmachine`; their Quint models are generated, never checked in (see [executable machines](../docs/executable-machines.md#turn-policy-pilot-results)).
 
 `check-spec` and `verify-spec` are not part of `make check` or CI; the [conformance](#conformance) replays are.
 `check-spec` is the fast gate: about a minute on a 30-core machine, CPU-bound, so slower on fewer cores. It simulates with quint's Rust backend (bundled with the nixpkgs quint, so nothing is downloaded), 10000 traces per `holds` group (2000 for `fix<issue>` instances and for proof models, whose `holds` rows `verify-spec` proves), and treats a `violated` row whose invariant a witness refutes as confirmed by that witness.
