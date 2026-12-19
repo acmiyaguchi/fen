@@ -8,12 +8,16 @@
 //
 //   fingerprints   reload.fnl `module:<name>` keys: the source version a
 //                  module last committed, NONE once recovery cleared it, or
-//                  SENT, the loader's rollback sentinel (never a version).
+//                  SENT, the loader's retry sentinel (never a version).
+//   observation    a pass observes each module's source version before it
+//                  runs anything; a reloaded module commits that observation
+//                  only if its source is still the observed version, and
+//                  SENT otherwise, so an edit during the reload is retried.
 //   core pass      reload-core!: reload every core module when forced, when
 //                  a failure record exists or when any fingerprint changed;
 //                  a failed compiler batch runs nothing and records every
 //                  module; a module that raises keeps its old table and is
-//                  recorded; a reloaded module commits its fingerprint.
+//                  recorded.
 //   owner pass     load-module-spec!: contrib.begin! hides the owner's old
 //                  registrations behind an empty staged set; the module pass
 //                  reloads from the first changed module onward (every
@@ -27,7 +31,10 @@
 //                  owner failed, skipping the rebuild.
 //   cancel         a Ctrl-C is honored only at the :reload-start yield.
 //
-// Source edits happen while no reload runs (`edit`); a version is 0 or 1.
+// A source edit (`edit`) may happen at any time, also while a reload runs; a
+// version is 0 or 1. A module body is a function of its source version: it
+// sets its table's fields and keeps other state in persistent modules, as the
+// hot reload rules require.
 // Owner enable/disable, reload-exclude, path-shaped extensions, a dropped
 // entry and the order owners fold in are outside this model: the loader and
 // registration tests cover them.
@@ -37,7 +44,6 @@ module loader {
   const NC: int          // core modules 0 .. NC-1, in reload order
   const NO: int          // owners 0 .. NO-1, in discovery order
   const NM: int          // modules per owner, manifest order, entry last
-  const FIRST: Set[int]  // first-party owners
 
   pure val NONE = -1
   pure val SENT = 2
@@ -76,6 +82,8 @@ module loader {
   var regs: int -> int       // per owner module: version it was registered against, NONE if unregistered
   var ostat: int -> str      // state.extensions status
   var reloadAll: bool        // the core pass's decision
+  var obs: int -> int        // source version a pass observed before running
+  var first: Set[int]        // first-party owners, fixed at startup
   // load-module-spec!'s snapshot of the owner in progress (whole maps; only
   // the owner's modules are read back) and contrib.begin!'s token.old.
   var snapTaken: bool
@@ -126,26 +134,34 @@ module loader {
     recover: recover,
     cancelReq: cancelReq,
     c1: if (fresh(0)) 1 else 0,
-    c2: if (CORE.forall(m => m == 0 or fresh(m))) 1 else 0,
+    // Core modules 1 .. NC-1 play the phase model's second module: its
+    // CORE2 step is the last of them, the others stutter.
+    c2: if (pc == CORE1 and ci > 0) 0
+        else if (CORE.forall(m => m == 0 or fresh(m))) 1 else 0,
     ext: if (pc != EXT and OWNERS.forall(o => ownerFresh(o))) 1 else 0,
     regv: if (pc != EXT and OWNERS.forall(o => ownerFresh(o))) 1 else 0,
     registries:
       if (pc == EXT) (if (recover) "cleared" else "live")
       else if (OMODS.exists(m => regs.get(m) == NONE)) "cleared"
       else "live",
-    dirty: if (pc == EXT) failedCore else (failedCore or failedExt),
+    dirty: if (pc == EXT) failedCore
+           else if (pc == CORE1 and ci > 0) coreFail.get(0)
+           else (failedCore or failedExt),
     outcome: outcome,
   }
 
   // ---- actions ----
 
-  action init = all {
+  action init = all { nondet f = OWNERS.powerset().oneOf() initWith(f) }
+
+  action initWith(f: Set[int]): bool = all {
+    first' = f,
     pc' = IDLE, ci' = 0, oi' = 0, mi' = 0, osub' = PLAN,
     holder' = false, recover' = false, force' = false, cancelReq' = false,
     outcome' = "",
     nondet d = ALL.setOfMaps(VERS).oneOf()
     all {
-      disk' = d, loaded' = d, fp' = d,
+      disk' = d, loaded' = d, fp' = d, obs' = d,
       regs' = OMODS.mapBy(m => d.get(m)),
       snapLoaded' = d, snapFp' = d, loaded0' = d, fp0' = d,
       snapRegs' = OMODS.mapBy(m => d.get(m)),
@@ -187,10 +203,9 @@ module loader {
     ostat0' = ostat0, refOK' = refOK,
   }
 
-  // A source edit between reloads.
+  // A source edit, between reloads or during one.
   action edit(m: int, v: int): bool = all {
-    pc == IDLE,
-    disk' = disk.set(m, v),
+    disk' = disk.set(m, v), obs' = obs, first' = first,
     loaded' = loaded, fp' = fp, coreFail' = coreFail, regs' = regs, ostat' = ostat,
     pc' = pc, keepControl, keepSnap, keepRun,
     clean' = clean, edited' = true,
@@ -205,7 +220,7 @@ module loader {
     pc == IDLE,
     pc' = PRE, ci' = 0, oi' = 0, mi' = 0, osub' = PLAN,
     holder' = true, recover' = rec, force' = all_, cancelReq' = false,
-    outcome' = "", reloadAll' = false,
+    outcome' = "", reloadAll' = false, obs' = obs, first' = first,
     keepData, keepSnap,
     ownerFailed' = OWNERS.mapBy(_ => false),
     failedCore' = false, failedExt' = false,
@@ -223,7 +238,7 @@ module loader {
     pc' = pc, ci' = ci, oi' = oi, mi' = mi, osub' = osub, holder' = holder,
     recover' = recover, force' = force, outcome' = outcome, reloadAll' = reloadAll,
     keepData, keepSnap, keepRun, keepGhost,
-    clean' = clean, edited' = edited,
+    clean' = clean, edited' = edited, obs' = obs, first' = first,
     prevAbs' = alpha,
   }
 
@@ -264,12 +279,19 @@ module loader {
   // The reload job's steps, one action per branch so the solver checks each
   // transition on its own. Each is enabled in exactly one control state (the
   // guards are disjoint); `inj` marks the steps that inject a failure.
-  action job(inj: bool): bool = all {
+  action observe(inj: bool): bool = all {
+    first' = first,
     clean' = (clean and not(inj)), edited' = edited,
     loaded0' = loaded0, fp0' = fp0, regs0' = regs0, coreFail0' = coreFail0,
     ostat0' = ostat0, refOK' = refOK,
     prevAbs' = alpha,
   }
+
+  action job(inj: bool): bool = all { observe(inj), obs' = obs }
+
+  // What a module commits after it reloaded: the observation, if the source
+  // still is the version observed, and the retry sentinel otherwise.
+  def committed(m: int): int = if (disk.get(m) == obs.get(m)) obs.get(m) else SENT
 
   action keepPos = all { ci' = ci, oi' = oi, mi' = mi, osub' = osub, reloadAll' = reloadAll }
 
@@ -295,8 +317,10 @@ module loader {
     keepSnap, keepRun,
   }
 
+  // reload-core! observes every core module before the compiler batch.
   action stepStart = all {
-    pc == START, job(false),
+    pc == START, observe(false),
+    obs' = ALL.mapBy(m => if (CORE.contains(m)) disk.get(m) else obs.get(m)),
     moveTo(CORE1), ci' = 0, oi' = oi, mi' = mi, osub' = osub,
     reloadAll' = (force or recover or CORE.exists(m => coreFail.get(m))
                   or CORE.exists(m => changed(m))),
@@ -307,7 +331,7 @@ module loader {
   action stepCoreSkip = all {
     pc == CORE1, not(reloadAll), job(false),
     moveTo(AFTERCORE), keepPos,
-    fp' = ALL.mapBy(m => if (CORE.contains(m)) disk.get(m) else fp.get(m)),
+    fp' = ALL.mapBy(m => if (CORE.contains(m)) obs.get(m) else fp.get(m)),
     disk' = disk, loaded' = loaded, coreFail' = coreFail, regs' = regs, ostat' = ostat,
     keepSnap, keepRun,
   }
@@ -330,7 +354,7 @@ module loader {
     ci' = if (ci == NC - 1) 0 else ci + 1,
     oi' = oi, mi' = mi, osub' = osub, reloadAll' = reloadAll,
     loaded' = if (bad) loaded else loaded.set(ci, disk.get(ci)),
-    fp' = if (bad) fp else fp.set(ci, disk.get(ci)),
+    fp' = if (bad) fp else fp.set(ci, committed(ci)),
     coreFail' = coreFail.set(ci, bad),
     disk' = disk, regs' = regs, ostat' = ostat,
     keepSnap,
@@ -348,7 +372,7 @@ module loader {
   // After the last owner: raise when a first-party owner failed.
   action stepPassEnd = all {
     pc == EXT, oi == NO, job(false),
-    if (FIRST.exists(o => ownerFailed.get(o))) endJob("raised")
+    if (first.exists(o => ownerFailed.get(o))) endJob("raised")
     else all { moveTo(AFTEREXT), keepPos },
     keepData, keepSnap, keepRun,
   }
@@ -356,7 +380,7 @@ module loader {
   // contrib.begin! plus the module pass's plan: snapshot when anything will
   // reload, otherwise commit the probe; commit the unchanged prefix.
   action stepPlan = all {
-    pc == EXT, oi < NO, osub == PLAN, job(false),
+    pc == EXT, oi < NO, osub == PLAN, observe(false),
     val o = oi
     val mine = ownerMods(o)
     val start = if (recover) 0 else firstChanged(o)
@@ -365,6 +389,7 @@ module loader {
       reloadAll' = reloadAll,
       snapTaken' = (recover or start < NM), snapLoaded' = loaded, snapFp' = fp,
       snapRegs' = regs, hadOld' = ownerRegistered(o),
+      obs' = ALL.mapBy(m => if (mine.contains(m)) disk.get(m) else obs.get(m)),
       fp' = ALL.mapBy(m =>
         if (IDX.exists(i => i < start and m == omod(o, i))) disk.get(m) else fp.get(m)),
       regs' = OMODS.mapBy(m => if (mine.contains(m)) NONE else regs.get(m)),
@@ -389,7 +414,7 @@ module loader {
       all {
         oi' = oi, mi' = mi + 1, osub' = MODS,
         loaded' = loaded.set(m, disk.get(m)),
-        fp' = fp.set(m, disk.get(m)),
+        fp' = fp.set(m, committed(m)),
         disk' = disk, coreFail' = coreFail, regs' = regs, ostat' = ostat,
         keepRun,
       }
@@ -487,20 +512,26 @@ module loader {
   val regMatchesModule = (pc == IDLE) implies OWNERS.forall(o =>
     ownerConsistent(o) or (ownerUnregistered(o) and ostat.get(o) == "error"))
 
-  // Between reloads no edit can go unseen: a fingerprint is missing only for
-  // a core module with a failure record, which forces the next core pass.
+  // Between reloads a fingerprint is missing only for a core module with a
+  // failure record, which forces the next core pass.
   val fingerprintsBaselined = (pc == IDLE) implies ALL.forall(m =>
     fp.get(m) == NONE implies (CORE.contains(m) and coreFail.get(m)))
 
-  // Every step of a reload the phase model describes is a phase-model step.
-  // The phase model has two core modules, so the mapping is stated for
-  // instances with NC = 2; wider instances check the laws above.
+  // Between reloads no edit goes unseen: every module whose table does not
+  // run its source shows a changed fingerprint, or is a core module with a
+  // failure record, so the next reload re-runs it.
+  val staleDetected = (pc == IDLE) implies ALL.forall(m =>
+    not(fresh(m)) implies (changed(m) or (CORE.contains(m) and coreFail.get(m))))
+
+  // Every step of a reload the phase model describes (every module stale and
+  // every owner registered at the request, no edit since) is a phase-model
+  // step or a stutter.
   val refinesPhaseModel =
-    (NC == 2 and refOK) implies absNext(Set("early", "atomic"), prevAbs, alpha)
+    (NC >= 2 and refOK) implies absNext(Set("early", "atomic"), prevAbs, alpha)
 
   val laws = and {
     holderReleased, cancelLeavesOld, okFresh, cleanReloadConverges,
-    regMatchesModule, fingerprintsBaselined, refinesPhaseModel,
+    regMatchesModule, fingerprintsBaselined, staleDetected, refinesPhaseModel,
   }
 
   // ---- inductive strengthening ----
@@ -537,7 +568,8 @@ module loader {
     holder.in(Bool), recover.in(Bool), force.in(Bool), cancelReq.in(Bool),
     OUTCOMES.contains(outcome), reloadAll.in(Bool), snapTaken.in(Bool),
     hadOld.in(Bool), failedCore.in(Bool), failedExt.in(Bool), clean.in(Bool),
-    edited.in(Bool), refOK.in(Bool),
+    edited.in(Bool), refOK.in(Bool), first.in(OWNERS.powerset()),
+    obs.in(ALL.setOfMaps(VERS)),
     disk.in(ALL.setOfMaps(VERS)), loaded.in(ALL.setOfMaps(VERS)),
     fp.in(ALL.setOfMaps(FPS)), coreFail.in(CORE.setOfMaps(Bool)),
     regs.in(OMODS.setOfMaps(REGV)), ostat.in(OWNERS.setOfMaps(STATS)),
@@ -552,11 +584,13 @@ module loader {
   val control = and {
     holderReleased,
     pc == IDLE implies (ci == 0 and oi == 0 and mi == 0 and osub == PLAN and not(cancelReq)),
-    pc != IDLE implies (outcome == "" and not(edited)),
+    pc != IDLE implies outcome == "",
+    refOK implies not(edited),
     (pc == CORE1 and (force or recover)) implies reloadAll,
     (pc == CORE1 and not(reloadAll)) implies and {
       ci == 0, not(force), not(recover),
-      CORE.forall(m => not(coreFail.get(m)) and not(changed(m))),
+      CORE.forall(m => not(coreFail.get(m))
+                       and (fp.get(m) == NONE or fp.get(m) == obs.get(m))),
     },
     (pc == EXT and osub == REG) implies mi == NM,
     (pc == EXT and oi == NO) implies osub == PLAN,
@@ -572,6 +606,7 @@ module loader {
     CORE.forall(m => or {
       coreFail.get(m),
       fp.get(m) == loaded.get(m),
+      fp.get(m) == SENT,
       fp.get(m) == NONE and recovered and unprocessedCore(m),
     }),
     OWNERS.forall(o => IDX.forall(i => val m = omod(o, i) or {
@@ -581,7 +616,6 @@ module loader {
         and (unprocessedOwner(o) or (activeOwner(o) and i >= mi)),
     })),
     not(recovered) implies fingerprintsBaselined,
-    CORE.forall(m => fp.get(m) != SENT),
     not(recovered) implies OMODS.forall(m => fp.get(m) != NONE),
   }
 
@@ -605,8 +639,16 @@ module loader {
       ostat.get(o) == ostat0.get(o),
       not(ownerFailed.get(o)),
     }),
-    pc != IDLE implies ALL.forall(m =>
+    (pc != IDLE and not(edited)) implies ALL.forall(m =>
       loaded.get(m) == loaded0.get(m) or loaded.get(m) == disk.get(m)),
+  }
+
+  // With no edit since the request, what a pass observed is the source.
+  val observations = not(edited) implies and {
+    (pc == CORE1 or AFTER_CORE.contains(pc)) implies
+      CORE.forall(m => obs.get(m) == disk.get(m)),
+    OWNERS.forall(o => (activeOwner(o) or processedOwner(o)) implies
+      ownerMods(o).forall(m => obs.get(m) == disk.get(m))),
   }
 
   // During a reload, the state the request saw met the between-reloads laws.
@@ -615,19 +657,20 @@ module loader {
       ownerMods(o).forall(m => regs0.get(m) == loaded0.get(m))
         or (ownerMods(o).forall(m => regs0.get(m) == NONE) and ostat0.get(o) == "error")),
     ALL.forall(m => fp0.get(m) == NONE implies (CORE.contains(m) and coreFail0.get(m))),
-    CORE.forall(m => coreFail0.get(m) or fp0.get(m) == loaded0.get(m)),
-    CORE.forall(m => fp0.get(m) != SENT),
+    CORE.forall(m => coreFail0.get(m) or fp0.get(m) == loaded0.get(m) or fp0.get(m) == SENT),
     OMODS.forall(m => fp0.get(m) == loaded0.get(m) or fp0.get(m) == SENT),
   }
 
   val corePass = and {
     CORE.forall(m => (pc == CORE1 and m < ci) implies or {
-      fresh(m) and not(coreFail.get(m)) and fp.get(m) == disk.get(m),
+      not(coreFail.get(m)) and (not(edited) implies (fresh(m) and fp.get(m) == disk.get(m))),
       coreFail.get(m) and failedCore and loaded.get(m) == loaded0.get(m),
     }),
-    (AFTER_CORE.contains(pc) and not(failedCore)) implies
-      CORE.forall(m => fresh(m) and not(coreFail.get(m)) and fp.get(m) == disk.get(m)),
+    (AFTER_CORE.contains(pc) and not(failedCore)) implies CORE.forall(m =>
+      not(coreFail.get(m)) and (not(edited) implies (fresh(m) and fp.get(m) == disk.get(m)))),
     BEFORE_EXT.contains(pc) implies not(failedExt),
+    pc == CORE1 implies (failedCore == CORE.exists(m => m < ci and coreFail.get(m))),
+    AFTER_CORE.contains(pc) implies (failedCore == CORE.exists(m => coreFail.get(m))),
   }
 
   // The owner in progress: its snapshot, staged registrations and the
@@ -639,7 +682,8 @@ module loader {
     not(snapTaken) implies and {
       not(recover),
       ownerMods(o).forall(m => loaded.get(m) == snapLoaded.get(m)),
-      ownerMods(o).forall(m => snapFp.get(m) == disk.get(m)),
+      ownerMods(o).forall(m => snapFp.get(m) == obs.get(m)),
+      ownerMods(o).forall(m => fp.get(m) == obs.get(m)),
     },
     hadOld == ownerMods(o).forall(m => snapRegs.get(m) != NONE),
     ownerMods(o).forall(m => snapRegs.get(m) == snapLoaded.get(m))
@@ -650,7 +694,8 @@ module loader {
     ownerMods(o).forall(m => snapRegs.get(m) == (if (recovered) NONE else regs0.get(m))),
     not(recovered) implies settledAt(o, snapRegs, snapLoaded),
     IDX.forall(i => val m = omod(o, i)
-      if (i < mi) fresh(m) and fp.get(m) == disk.get(m)
+      if (i < mi) (fp.get(m) == loaded.get(m) or fp.get(m) == SENT)
+                  and (not(edited) implies (fresh(m) and fp.get(m) == disk.get(m)))
       else loaded.get(m) == snapLoaded.get(m) and fp.get(m) == snapFp.get(m)),
   })
 
@@ -662,8 +707,8 @@ module loader {
     OWNERS.forall(o => processedOwner(o) implies and {
       settled(o),
       not(ownerFailed.get(o)) implies and {
-        ownerFresh(o), ostat.get(o) == "loaded",
-        ownerMods(o).forall(m => fp.get(m) == disk.get(m)),
+        ownerConsistent(o), ostat.get(o) == "loaded",
+        not(edited) implies (ownerFresh(o) and ownerMods(o).forall(m => fp.get(m) == disk.get(m))),
       },
       ownerFailed.get(o) implies and {
         failedExt,
@@ -683,14 +728,14 @@ module loader {
   val outcomes = and {
     (pc != IDLE and clean) implies (not(failedCore) and not(failedExt)),
     (pc == IDLE and clean) implies Set("", "ok", "cancelled").contains(outcome),
-    (AFTER_EXT.contains(pc) and not(failedCore) and not(failedExt)) implies allFresh,
+    (AFTER_EXT.contains(pc) and not(failedCore) and not(failedExt) and not(edited)) implies allFresh,
     cancelLeavesOld, okFresh,
   }
 
   // A reload the phase model describes saw every module stale and every
   // owner registered.
   val refinement = and {
-    (NC == 2 and refOK) implies and {
+    (NC >= 2 and refOK) implies and {
       ALL.forall(m => loaded0.get(m) != disk.get(m)),
       OMODS.forall(m => regs0.get(m) != NONE),
     },
@@ -698,11 +743,11 @@ module loader {
   }
 
   val inductive = and {
-    typeOK, control, fingerprints, untouched, requestSaw, corePass, activeOwnerState,
-    ownerPass, outcomes, refinement,
+    typeOK, control, fingerprints, untouched, observations, requestSaw, corePass,
+    activeOwnerState, ownerPass, outcomes, staleDetected, refinement,
   }
 }
 
-module small { import loader(NC = 2, NO = 1, NM = 2, FIRST = Set(0)).* }
-module main { import loader(NC = 2, NO = 2, NM = 2, FIRST = Set(0)).* }
-module wide { import loader(NC = 3, NO = 3, NM = 3, FIRST = Set(0, 2)).* }
+module small { import loader(NC = 2, NO = 1, NM = 2).* }
+module main { import loader(NC = 2, NO = 2, NM = 2).* }
+module wide { import loader(NC = 3, NO = 3, NM = 3).* }

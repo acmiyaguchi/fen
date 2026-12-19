@@ -3,15 +3,15 @@
 // The initial versions are chosen nondeterministically; `flip` edits a
 // module to the other version, whatever it was.
 module witnesses {
-  import loader(NC = 2, NO = 1, NM = 2, FIRST = Set(0)) as S from "./model"
-  import loader(NC = 2, NO = 2, NM = 2, FIRST = Set(0)) as M from "./model"
+  import loader(NC = 2, NO = 1, NM = 2) as S from "./model"
+  import loader(NC = 2, NO = 2, NM = 2) as M from "./model"
 
   action flip(m: int): bool = S::edit(m, 1 - S::loaded.get(m))
 
   // Every module edited, then a clean reload: the phase model describes it,
   // every step refines it, and it ends on a fresh start.
   run reachRefinedCleanReloadTest =
-    S::init.then(flip(0)).then(flip(1)).then(flip(2)).then(flip(3))
+    S::initWith(Set(0)).then(flip(0)).then(flip(1)).then(flip(2)).then(flip(3))
       .then(S::request(false, false)).then(S::stepPre).then(S::stepRecover)
       .then(S::stepStart).then(S::stepCoreOk).then(S::stepCoreOk)
       .then(S::stepAfterCore).then(S::stepPlan).then(S::stepModOk)
@@ -25,7 +25,7 @@ module witnesses {
   // unregistered with an error, its fingerprints hold the rollback sentinel,
   // and the first-party failure raises after the pass.
   run reachRecoverRegisterFailureTest =
-    S::init.then(flip(2)).then(S::request(true, false)).then(S::stepPre)
+    S::initWith(Set(0)).then(flip(2)).then(S::request(true, false)).then(S::stepPre)
       .then(S::stepRecover).then(S::stepStart).then(S::stepCoreOk)
       .then(S::stepCoreOk).then(S::stepAfterCore).then(S::stepPlan)
       .then(S::stepModOk).then(S::stepModOk).then(S::stepModsDone)
@@ -37,7 +37,7 @@ module witnesses {
   // The next reload without failures re-runs the restored owner because of
   // the sentinel and ends on a fresh start.
   run reachSentinelRetryConvergesTest =
-    S::init.then(flip(2)).then(S::request(true, false)).then(S::stepPre)
+    S::initWith(Set(0)).then(flip(2)).then(S::request(true, false)).then(S::stepPre)
       .then(S::stepRecover).then(S::stepStart).then(S::stepCoreOk)
       .then(S::stepCoreOk).then(S::stepAfterCore).then(S::stepPlan)
       .then(S::stepModOk).then(S::stepModOk).then(S::stepModsDone)
@@ -54,7 +54,7 @@ module witnesses {
   // cleared but every core module recorded, so the next clean reload still
   // re-runs the core.
   run reachCompileFailureAfterRecoveryConvergesTest =
-    S::init.then(flip(0)).then(S::request(true, false)).then(S::stepPre)
+    S::initWith(Set(0)).then(flip(0)).then(S::request(true, false)).then(S::stepPre)
       .then(S::stepRecover).then(S::stepStart).then(S::stepCompileFail)
       .then(S::stepAfterCore).then(S::stepPlan).then(S::stepModOk)
       .then(S::stepModOk).then(S::stepModsDone).then(S::stepRegisterOk)
@@ -67,9 +67,25 @@ module witnesses {
       .then(S::stepRebuildOk).then(S::stepDone)
       .expect(S::outcome == "ok" and S::allFresh and S::inductive)
 
+  action toggle(m: int): bool = S::edit(m, 1 - S::disk.get(m))
+
+  // A source edited back while its module runs: the module runs the second
+  // version, commits the retry sentinel instead of the observed version,
+  // and a later edit back to the observed version is still seen.
+  run reachEditDuringReloadRetriedTest =
+    S::initWith(Set(0)).then(toggle(0)).then(S::request(false, false))
+      .then(S::stepPre).then(S::stepRecover).then(S::stepStart).then(toggle(0))
+      .then(S::stepCoreOk).then(S::stepCoreOk).then(S::stepAfterCore)
+      .then(S::stepPlan).then(S::stepModsDone).then(S::stepRegisterOk)
+      .then(S::stepPassEnd).then(S::stepAfterExt).then(S::stepRebuildOk)
+      .then(S::stepDone).then(toggle(0))
+      .expect(S::outcome == "ok" and S::fp.get(0) == S::SENT
+              and not(S::fresh(0)) and S::changed(0) and S::staleDetected
+              and S::inductive)
+
   // A Ctrl-C at :reload-start: nothing changed.
   run reachCancelAtStartTest =
-    S::init.then(flip(0)).then(S::request(true, true)).then(S::cancel)
+    S::initWith(Set(0)).then(flip(0)).then(S::request(true, true)).then(S::cancel)
       .then(S::stepCancelled)
       .expect(S::outcome == "cancelled" and S::loaded == S::loaded0
               and S::regs == S::regs0 and S::fp == S::fp0 and S::inductive)
@@ -78,7 +94,7 @@ module witnesses {
   // back to stale, the first owner's reload stands, and the reload reports
   // a failure instead of raising.
   run reachThirdPartyFailureTest =
-    M::init.then(M::edit(4, 1 - M::loaded.get(4)))
+    M::initWith(Set(0)).then(M::edit(4, 1 - M::loaded.get(4)))
       .then(M::request(false, false)).then(M::stepPre).then(M::stepRecover)
       .then(M::stepStart).then(M::stepCoreSkip)
       .then(M::stepAfterCore).then(M::stepPlan).then(M::stepModsDone)
