@@ -353,7 +353,7 @@ Commands, from cheapest to most thorough:
 
 ```sh
 make test TESTS=spec/machines/<name>       # compiled-Lua tests only
-make check-machine-fixtures                # the handwritten semantic fixtures
+make check-machine-fixtures                # the fixtures on both backends and the differential replay
 make test                                  # the fast suite, which includes spec/
 nix develop -c make check-machines         # library and machine tests, then the model workflow
 nix develop -c make check-machines MACHINES=spec/machines/<name>
@@ -416,7 +416,11 @@ nix develop -c make check-machine-fixtures
 ```
 
 `fennel scripts/machines/fixtures.fnl [case-file ...]` runs selected files only, without the negative controls.
+`--backend compiled` or `--backend interpreter` selects one backend; the default runs both.
 A failure prints the case id, the first differing path (such as `post.refusals` or `enabled[2]`), the expected and actual values, the pre-state and the input.
+The interpreter backend adds the deciding action's `<file>:<line>`, and a `step: disabled` line when no action was enabled.
+A failure caused by the fixture itself, such as an unreadable machine, a source that does not compile or data outside the declared types, adds `kind: malformed fixture`.
+A disabled step is a valid rejection, so a case that expected a successor there is an ordinary mismatch.
 If the reference turns out to be wrong for a case, keep the case, add `:pending "<reason>"` and record the gap; a pending case that starts passing fails the run.
 
 The full command also runs two negative controls, which must fail.
@@ -425,7 +429,58 @@ The steering mutant from [`spec/machines/turn/mutants.tsv`](../spec/machines/tur
 
 The runner calls a backend through `prepare`, `initial` and `transition`, described at the top of [`runner.fnl`](../spec/machines/fixtures/runner.fnl).
 `runner.backends.compiled` compiles each machine through the `defmachine` macro.
-A reference interpreter ([#731](https://github.com/acmiyaguchi/fen/issues/731)) can be added as a second backend without changing the fixtures.
+`runner.backends.interpreter` evaluates the elaborated IR with the [reference interpreter](#reference-interpreter).
+
+## Reference interpreter
+
+[`spec/machines/interpreter.fnl`](../spec/machines/interpreter.fnl) evaluates the IR the elaborator produces, directly ([#731](https://github.com/acmiyaguchi/fen/issues/731)).
+It covers initialization with `requires`, guards, every expression form, helper calls, enabled actions and snapshot updates.
+It never calls the Fennel emitter, compiles a generated expression or runs Quint.
+It is development tooling under `spec/`, and production code never requires it.
+
+Values follow the compiled code's Lua semantics, so the two can be compared on any input.
+`and` and `or` return an operand, guards test truthiness, arithmetic wraps and a missing input field raises where Lua raises.
+The init requirement message is identical.
+The no-match message has the same text without Lua's position prefix, which the fixtures' suffix match and the differential both ignore.
+Lua's own errors, such as comparing a missing field, may differ in wording; the differential only requires both backends to raise.
+
+`interp.analyse` returns every enabled action, the first-match selection, an overlap flag and whether the input was disabled, so an overlap is reported apart from the action the runtime takes.
+`interp.shape-problem` says why a state or input lies outside the declared types; an input whose `type` names no declared kind is a valid, disabled input.
+Every case it flags must be outside the Quint domain, which `fixtures.fnl` checks.
+
+### Differential replay
+
+[`spec/machines/differential.fnl`](../spec/machines/differential.fnl) runs the interpreter and the compiled Fennel side by side and compares enabled lists, successors and rejections.
+It replays every pre-state of a machine's cases with every input of that machine's cases, and every init case's arguments.
+It also explores the turn machine breadth-first from limits 1, 2, 3 and 7 with every tool choice, offering every input of [`spec/machines/turn/space.fnl`](../spec/machines/turn/space.fnl) in every reachable state.
+The first mismatch prints the path, both values, the interpreter's deciding action as `<file>:<line>`, the pre-state and the input.
+
+One command runs the corpus on both backends, the differential and every negative control, with no solver:
+
+```sh
+make check-machine-fixtures      # or: fennel scripts/machines/fixtures.fnl
+```
+
+Two controls show what each check can see:
+
+- An emitter-only mutation: `differential.emitted-backend` evaluates the emitter's forms with `<=` emitted as `<`.
+  The source, the IR and the interpreter are unchanged, and the differential reports the first mismatch at `refuse-cap` on `spec/machines/turn/machine.fnl:73`.
+- A shared source defect: the steering mutant from `mutants.tsv` changes the turn source.
+  Both backends agree on it, so the differential stays silent, and only the handwritten steering fixtures fail.
+
+To reproduce one failure without a solver, run one case file on one backend, for example the deliberately corrupted expectation:
+
+```sh
+fennel scripts/machines/fixtures.fnl --backend interpreter spec/machines/fixtures/negative/corrupted.fnl
+```
+
+It prints `first difference at post.a`, the deciding action `registers.fnl:14 (action swap)` and the pre-state.
+A differential mismatch is reproduced the same way, by calling `interp.analyse` on the printed pre-state and input.
+
+Both backends share the parser and the elaborator, [`ir.fnl`](../packages/util/src/fen/util/machine/ir.fnl).
+An elaboration mistake, such as a wrong type or a misread form, reaches both identically and is invisible to the differential.
+The differential checks the emitter, the macro path and the interpreter's evaluation against each other; only the handwritten fixtures check the meaning of the source.
+The existing Quint and Apalache evidence from `check-machines` is retained and unchanged.
 
 ## Reload limitations
 

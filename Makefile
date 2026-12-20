@@ -288,7 +288,8 @@ check-machines: check-machine-fixtures
 	fennel scripts/machines/check.fnl $(MACHINES)
 
 # check-machine-fixtures: the handwritten fixtures of docs/machine-language.md
-# against the compiled Fennel backend, plus their negative controls. No solver.
+# against the compiled Fennel backend and the reference interpreter, the
+# interpreter/compiled differential replay, and their negative controls. No solver.
 check-machine-fixtures:
 	fennel scripts/machines/fixtures.fnl
 

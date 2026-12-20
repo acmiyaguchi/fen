@@ -14,11 +14,20 @@
 ;;    :transition (fn [handle state input] result)
 ;;       result = {:enabled names} or {:enabled-raised message}, plus
 ;;                {:successor table} or {:raised message}}
+;; A backend may add to an :initial or :transition result:
+;;   :at "<file>:<line>"  the source of the action (or init) that decided it;
+;;   :action name         the action step selected;
+;;   :disabled? true      no action was enabled: step rejected the input;
+;;   :malformed why       the arguments lie outside the declared types.
+;; A failure's :kind is :mismatch, or :malformed when the fixture itself is
+;; at fault: a malformed case, an unreadable machine, a source that does not
+;; compile, or data the backend reports outside the declared types. A disabled
+;; step (no action enabled) is a valid rejection, not a malformed fixture.
 ;; The runner owns the caller's tables: it passes fresh copies of the
 ;; fixture's pre-state and input, then checks they are unchanged.
 ;; M.backends.compiled compiles each module through the defmachine macro, as
-;; require does. A reference interpreter (#731) adds a second backend with the
-;; same four fields; fixtures do not change.
+;; require does; M.backends.interpreter evaluates the elaborated IR directly
+;; (spec/machines/interpreter.fnl, #731). Fixtures do not change.
 
 (local fennel (require :fennel))
 
@@ -108,14 +117,14 @@
     (p:close)
     out))
 
-(fn kind-of [c]
+(fn M.kind-of [c]
   (if (not= nil c.diagnostic) :invalid
       (not= nil c.init) :init
       :transition))
 
 (fn malformed [c]
   "A description of what is wrong with the shape of case `c`, or nil."
-  (let [k (kind-of c)
+  (let [k (M.kind-of c)
         outcomes (+ (if (not= nil c.post) 1 0) (if (not= nil c.raises) 1 0))]
     (if (not= :string (type c.id)) "missing :id"
         (not= :string (type c.category)) "missing :category"
@@ -139,11 +148,14 @@
 
 ;; ----- Running one case -----------------------------------------------------
 
-(fn source-of [c read]
+(fn M.source-of [c read]
+  "The {: text : filename} a backend prepares for case `c`, or
+   {: unreadable} when its :machine cannot be read."
   (if c.source
       {:text (.. MACRO-IMPORT c.source)
        :filename (or c.filename (.. c.id :.fnl))}
-      {:text (read c.machine) :filename c.machine}))
+      (let [(ok text) (pcall read c.machine)]
+        (if ok {:text text :filename c.machine} {:unreadable (tostring text)}))))
 
 (fn ends-with? [s suffix]
   (= suffix (string.sub s (- (length s) (length suffix) -1))))
@@ -174,59 +186,87 @@
   (let [pre (copy c.pre)
         input (copy c.input)
         r (backend.transition handle pre input)]
-    (or (if (= :raises c.enabled)
-            (check-raised :enabled true r.enabled-raised)
-            r.enabled-raised
-            [:enabled c.enabled (.. "raised " r.enabled-raised)]
-            (let [(p e a) (M.first-difference :enabled c.enabled r.enabled)]
-              (when p [p e a]))) (check-outcome c r.successor r.raised)
-        (when (and r.successor
-                   (or (rawequal r.successor pre) (rawequal r.successor input)))
-          [:post "a fresh table" "a caller-owned table"])
-        ;; Caller-owned data: the tables the runner passed in are unchanged.
-        (let [(p e a) (M.first-difference :pre c.pre pre)]
-          (when p [p e a]))
-        (let [(p e a) (M.first-difference :input c.input input)]
-          (when p [p e a])))))
+    (values (or (if (= :raises c.enabled)
+                    (check-raised :enabled true r.enabled-raised)
+                    r.enabled-raised
+                    [:enabled c.enabled (.. "raised " r.enabled-raised)]
+                    (let [(p e a) (M.first-difference :enabled c.enabled
+                                                      r.enabled)]
+                      (when p [p e a])))
+                (check-outcome c r.successor r.raised)
+                (when (and r.successor
+                           (or (rawequal r.successor pre)
+                               (rawequal r.successor input)))
+                  [:post "a fresh table" "a caller-owned table"])
+                ;; Caller-owned data: the tables the runner passed in are unchanged.
+                (let [(p e a) (M.first-difference :pre c.pre pre)]
+                  (when p [p e a]))
+                (let [(p e a) (M.first-difference :input c.input input)]
+                  (when p [p e a]))) r)))
 
 (fn run-case [backend c read cache]
-  "nil when case `c` holds for `backend`, or [path expected actual]."
+  "nil when case `c` holds for `backend`, or [path expected actual], then the
+   backend's result (for :at, :action and :malformed) and a failure kind."
   (case (malformed c)
-    why [:case "a well-formed case" why]
-    _ (let [src (source-of c read)
-            key (.. src.filename "\0" src.text)
-            prepared (or (. cache key) (backend.prepare src))]
-        (tset cache key prepared)
-        (case (kind-of c)
-          :invalid (when (not= c.diagnostic prepared.diagnostic)
-                     [:diagnostic
-                      c.diagnostic
-                      (or prepared.diagnostic "the source compiled")])
-          _ (if prepared.diagnostic
-                [:source "the source compiles" prepared.diagnostic]
-                (= :init (kind-of c))
-                (let [r (backend.initial prepared.machine c.init)]
-                  (check-outcome c r.state r.raised))
-                (run-transition backend prepared.machine c))))))
+    why (values [:case "a well-formed case" why] nil :malformed)
+    _ (let [src (M.source-of c read)]
+        (if src.unreadable
+            (values [:machine "a readable machine" src.unreadable] nil
+                    :malformed)
+            (let [key (.. src.filename "\0" src.text)
+                  prepared (or (. cache key) (backend.prepare src))]
+              (tset cache key prepared)
+              (case (M.kind-of c)
+                :invalid (when (not= c.diagnostic prepared.diagnostic)
+                           [:diagnostic
+                            c.diagnostic
+                            (or prepared.diagnostic "the source compiled")])
+                _ (if prepared.diagnostic
+                      (values [:source
+                               "the source compiles"
+                               prepared.diagnostic]
+                              nil :malformed)
+                      (= :init (M.kind-of c))
+                      (let [r (backend.initial prepared.machine c.init)]
+                        (values (check-outcome c r.state r.raised) r))
+                      (run-transition backend prepared.machine c))))))))
 
 (fn M.report [f]
-  "A first-difference report for failure `f` from M.run."
-  (table.concat [(string.format "FAIL %s [%s] %s" f.id f.backend f.file)
-                 (.. "  first difference at " f.path)
-                 (.. "  expected: "
-                     (if (= :string (type f.expected)) f.expected
-                         (M.view f.expected)))
-                 (.. "  actual:   "
-                     (if (= :string (type f.actual)) f.actual (M.view f.actual)))
-                 (.. "  pre:      " (M.view f.pre))
-                 (.. "  input:    " (M.view f.input))] "\n"))
+  "A first-difference report for failure `f` from M.run. The kind line
+   appears for a malformed fixture, the source line when the backend located
+   the deciding action."
+  (let [lines [(string.format "FAIL %s [%s] %s" f.id f.backend f.file)]]
+    (when (= f.kind :malformed)
+      (table.insert lines
+                    (.. "  kind:     malformed fixture"
+                        (if f.malformed (.. " (" f.malformed ")") ""))))
+    (table.insert lines (.. "  first difference at " f.path))
+    (table.insert lines (.. "  expected: "
+                            (if (= :string (type f.expected))
+                                f.expected
+                                (M.view f.expected))))
+    (table.insert lines (.. "  actual:   "
+                            (if (= :string (type f.actual)) f.actual
+                                (M.view f.actual))))
+    (when f.disabled?
+      (table.insert lines "  step:     disabled (no action enabled)"))
+    (when f.at
+      (table.insert lines
+                    (.. "  source:   " f.at
+                        (if f.action (.. " (action " f.action ")") ""))))
+    (table.insert lines (.. "  pre:      " (M.view f.pre)))
+    (table.insert lines (.. "  input:    " (M.view f.input)))
+    (table.concat lines "\n")))
 
 (fn M.run [backend files ?opts]
   "Run every case of `files` (default: the corpus) against `backend`.
    opts.read overrides how a :machine path is read, for source mutants.
-   Returns {: total : passed : failed : pending : fixed : categories : quint}
-   where failed holds failures {: id : file : backend : path : expected
-   : actual : pre : input : report}."
+   Returns {: total : passed : failed : pending : fixed : categories : quint
+   : malformed} where failed holds failures {: id : file : backend : kind
+   : path : expected : actual : at : action : disabled? : pre : input
+   : report} and
+   malformed lists {: id : why} for cases whose data the backend reports
+   outside the declared types, failing or not."
   (let [read (or (?. ?opts :read) M.read-file)
         cache {}
         ids {}
@@ -236,25 +276,38 @@
                 :pending []
                 :fixed []
                 :categories {}
-                :quint 0}]
+                :quint 0
+                :malformed []}]
     (each [_ file (ipairs (or files (M.corpus)))]
       (each [_ c (ipairs (M.load file))]
         (set result.total (+ result.total 1))
         (tset result.categories c.category
               (+ 1 (or (. result.categories c.category) 0)))
         (when c.quint-domain? (set result.quint (+ result.quint 1)))
-        (let [diff (if (. ids c.id) [:id "a unique case id" c.id]
-                       (let [(ok d) (pcall run-case backend c read cache)]
-                         (if ok d [:runner "no runner error" (tostring d)])))]
+        (let [(diff r kind) (if (. ids c.id)
+                                (values [:id "a unique case id" c.id] nil
+                                        :malformed)
+                                (let [(ok d r kind) (pcall run-case backend c
+                                                           read cache)]
+                                  (if ok (values d r kind)
+                                      [:runner "no runner error" (tostring d)])))
+              bad-data (?. r :malformed)]
           (tset ids c.id true)
+          (when bad-data
+            (table.insert result.malformed {:id c.id :why bad-data}))
           (if diff
               (let [[path expected actual] diff
                     f {:id c.id
                        :file c.file
                        :backend backend.name
+                       :kind (or kind (if bad-data :malformed :mismatch))
+                       :malformed bad-data
                        : path
                        : expected
                        : actual
+                       :at (?. r :at)
+                       :action (?. r :action)
+                       :disabled? (?. r :disabled?)
                        :pre (or c.pre (and c.init {:init c.init}))
                        :input c.input}]
                 (set f.report (M.report f))
@@ -304,25 +357,24 @@
   (let [(ok value) (pcall f ...)]
     (if ok {good value} {bad (tostring value)})))
 
-(set M.backends {:compiled {:name :compiled
-                            :prepare (fn [{: text : filename}]
-                                       (let [(ok m) (pcall fennel.eval text
-                                                           {: filename})]
-                                         (if ok {:machine m}
-                                             {:diagnostic (compile-diagnostic m)})))
-                            :initial (fn [m args]
-                                       (outcome :state :raised m.initial
-                                                (table.unpack args 1
-                                                              (or args.n
-                                                                  (length args)))))
-                            :transition (fn [m state input]
-                                          (let [r (outcome :enabled
-                                                           :enabled-raised
-                                                           m.enabled state input)
-                                                s (outcome :successor :raised
-                                                           m.step state input)]
-                                            (set r.successor s.successor)
-                                            (set r.raised s.raised)
-                                            r))}})
+(set M.backends
+     {:compiled {:name :compiled
+                 :prepare (fn [{: text : filename}]
+                            (let [(ok m) (pcall fennel.eval text {: filename})]
+                              (if ok {:machine m}
+                                  {:diagnostic (compile-diagnostic m)})))
+                 :initial (fn [m args]
+                            (outcome :state :raised m.initial
+                                     (table.unpack args 1
+                                                   (or args.n (length args)))))
+                 :transition (fn [m state input]
+                               (let [r (outcome :enabled :enabled-raised
+                                                m.enabled state input)
+                                     s (outcome :successor :raised m.step state
+                                                input)]
+                                 (set r.successor s.successor)
+                                 (set r.raised s.raised)
+                                 r))}
+      :interpreter (. (require :spec.machines.interpreter) :backend)})
 
 M
