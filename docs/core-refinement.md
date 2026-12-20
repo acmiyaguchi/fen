@@ -63,6 +63,7 @@ The first command checks the composition and exit models and their implementatio
 The second runs static checks, the full repository suite and the reload model checks.
 The JSON comparison tests also fail on local main at `0a9d9366` for corpus entry 41 and generated case 15 at seed 24301.
 Compare the failing inputs before attributing a future regression to this baseline.
+The [discrepancy register](formal-core-v1.md#baseline-failures) classifies these failures and records their resolution in `d7e987c3`.
 
 The finite search bounds apply to the projected mailbox state.
 The joint walks and batch schedules exercise concrete examples and do not establish a universal simulation theorem for Lua.

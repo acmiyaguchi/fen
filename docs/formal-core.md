@@ -1,6 +1,7 @@
 # The formal core of fen
 
 See the [mailbox execution refinement plan](core-refinement.md) for open obligations and evidence.
+See the [formal-core-v1 scope](#formal-core-v1-scope) and its [discrepancy register](formal-core-v1.md) for the milestone boundary.
 
 A cancelled turn leaves an empty assistant marker in the session.
 The next provider request must omit it, and the token ledger must charge it zero.
@@ -192,6 +193,39 @@ make check-reload
 The [context mutants](../spec/core/context/mutants.tsv) exercise a leaked failed reply, a duplicated projection suffix and lost singleton segments.
 The negative conformance run deliberately reports an empty abort as visible.
 Both checks guard against a test that accepts every result.
+
+## formal-core-v1 scope
+
+The formal-core-v1 milestone claims the contracts below and no others.
+Each row names the one contract that is authoritative for the claim and the Fennel modules that own the behavior.
+The [discrepancy register](formal-core-v1.md) records every known disagreement with these contracts and its disposition.
+
+| Contract | Authoritative spec | Fennel owner | Boundary notes |
+| --- | --- | --- | --- |
+| Mailbox ownership | [Holder model](../spec/core/tasks/proofs/holder/model.qnt), refining the [lease](../spec/core/tasks/proofs/lease/model.qnt) and exposed as `holderAbstract` inside `requestsAbstract` in the [tasks contract](../spec/core/tasks/abstract.qnt). | [`fen.core.tasks`](../packages/core/src/fen/core/tasks.fnl) with [`tasks.plan`](../packages/core/src/fen/core/tasks/plan.fnl), [`tasks.machine`](../packages/core/src/fen/core/tasks/machine.fnl), [`tasks.runtime`](../packages/core/src/fen/core/tasks/runtime.fnl) and the persistent [`tasks.state`](../packages/core/src/fen/core/tasks/state.fnl). | Admission, holder acquisition and release, cancel fencing and reacquisition. The joint behavior with turns and batches is the [composition model](../spec/core/composition/model.qnt). Holders outside the session lease use [`tasks.fence`](../packages/core/src/fen/core/tasks/fence.fnl) and the [fence model](../spec/core/tasks/proofs/fence/model.qnt). |
+| Turns | [Abstract turn contract](../spec/core/turn/abstract.qnt). | [`fen.core.turn.machine`](../packages/core/src/fen/core/turn/machine.fnl) for decisions and `close-turn!` in [`fen.core.agent`](../packages/core/src/fen/core/agent.fnl) for the transcript. | A closed turn has no unanswered calls, however the step ends. The [agent-loop model](../spec/agent-loop/model.qnt) is proposed as integration evidence only, not the authority (register D5). |
+| Batch settlement | [Batch machine](../spec/core/batch/machine.qnt) with laws in the [batch model](../spec/core/batch/model.qnt), and the [planner](../spec/core/batch/plan.qnt). | [`fen.core.batch.machine`](../packages/core/src/fen/core/batch/machine.fnl) and [`fen.core.batch.plan`](../packages/core/src/fen/core/batch/plan.fnl), interpreted by [`fen.core.agent`](../packages/core/src/fen/core/agent.fnl). | Results commit in call order for one parallel run. Calls after the committed prefix stay open for the close-turn boundary. |
+| Steering | Queue, take and release in the [holder model](../spec/core/tasks/proofs/holder/model.qnt). The [wire model](../spec/wire/model.qnt) is the contract for wire observations. Which contract fixes event order and delivery around an aborted turn is undecided (register D1, D2 and D4). | [`tasks.machine`](../packages/core/src/fen/core/tasks/machine.fnl) for the queues and release, [`tasks.runtime`](../packages/core/src/fen/core/tasks/runtime.fnl) for `:steering-returned`, `inject-user-lines!` in [`fen.core.agent`](../packages/core/src/fen/core/agent.fnl) for injection, and the [rpc child](../extensions/adapters/presenters/rpc/init.fnl) with [`fen.util.wire.session`](../packages/util/src/fen/util/wire/session.fnl) for acknowledgements and drop notices. | The composition model omits steering, and the wire lifecycle replay skips steering injection (register D3). |
+| Conditional release and progress | The release rank of the [composition model](../spec/core/composition/model.qnt) and the [exit model](../spec/core/composition/proofs/progress/model.qnt). The temporal [lease liveness model](../spec/core/tasks/proofs/liveness/model.qnt) is checked by `make check-liveness`. | `release!` and `resume-current!` in [`fen.core.tasks`](../packages/core/src/fen/core/tasks.fnl) and [`tasks.runtime`](../packages/core/src/fen/core/tasks/runtime.fnl), driven by the idle tick in [`fen.interactive`](../packages/fen/src/fen/interactive/init.fnl). | Release is conditional: the driver keeps advancing the body and the provider eventually stops issuing calls. #707 maps these assumptions to production mechanisms or environmental obligations. No wall-clock deadline is claimed. |
+| Reload | [Phase model](../spec/core/reload/model.qnt), refined by the [loader model](../spec/core/reload/proofs/loader/model.qnt). | `start-reload!` in the [sessions command](../extensions/behaviors/actions/sessions/commands/session.fnl), [`fen.core.reload_request`](../packages/core/src/fen/core/reload_request.fnl), [`fen.core.runtime_recovery`](../packages/core/src/fen/core/runtime_recovery.fnl), the [extension loader](../packages/core/src/fen/core/extensions/loader/init.fnl) and [`fen.core.extensions.contrib`](../packages/core/src/fen/core/extensions/contrib.fnl). | Old code, new code or a recorded mix, with the holder released. Owner rollback is shallow and no reload is atomic across owners. Active computations other than the holder and idle pickers are excluded (register D6). See the [reload refinement](reload-refinement.md#boundaries). |
+
+**Exclusions.** The v1 claims say nothing about the following.
+
+- The Lua VM and coroutine implementation.
+- Host I/O, including files, processes, sockets and terminal input.
+- Provider implementations, retries and provider errors.
+- Tool implementations and the external effects of an abandoned body.
+- Arbitrary extension code, including the internal behavior of exclusive jobs other than `/reload`.
+- Side sessions and the parent side of the subagent wire.
+- The observation harness: monitors, probe yields, scripted providers and replay drivers.
+
+**Trusted dependencies.** The evidence assumes the following are correct.
+
+- The Lua 5.4 VM, coroutine scheduling and `xpcall`.
+- The Fennel compiler, Lua `require` semantics and file-system reads of the source tree during reload.
+- Quint 0.32, Apalache and TLC as proof and exploration tools, with versions to be recorded in #708.
+- Busted and the observation harness, whose monitors must read state before cleanup as the [mailbox observation contract](core-refinement.md#observation-contract) requires.
+- The driver resuming runnable work, and provider calls and child resumes that return or yield.
 
 ## Adding a primitive
 
