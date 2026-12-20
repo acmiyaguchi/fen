@@ -1222,6 +1222,8 @@
                     (let [co (coroutine.create (fn []
                                                  (agent-mod.step agent "hi"
                                                                  cancel-fn)))]
+                      (assert.is_true (coroutine.resume co))
+                      (assert.are.same [:llm-start] (event-types log))
                       (let [(ok? final) (coroutine.resume co)]
                         (assert.is_true ok?)
                         (assert.are.equal :dead (coroutine.status co))

@@ -180,10 +180,12 @@ Contract (one decision for #699 groups 1-2 and #681):
 Why this side: groups 1 and 3 are the model's error, group 2 the code's.
 The returned notice and its order follow the holder model, the one place both the TUI and the wire consume, and the documented `info` representation in [docs/wire.md](../../docs/wire.md); moving it after `turn-complete` would need a second, deferred path for the same event.
 The no-take-after-cancel rule is what the wire model already said (`childInject` required `not(interrupt)`) and what the `:steering-returned` hand-back exists for: steering the turn never read is handed back to be resent, not reported applied.
-It is fixed in the one caller of `take!` that runs turns, `fen.core.agent` (`take-lines`), so no queue or cleanup path is added; `holderAbstract` still allows a take while cancel is armed, which the agent never uses.
+It is fixed in the one caller of `take!` that runs turns, `fen.core.agent` (`request-reply!` and `take-lines`), so no queue or cleanup path is added; `holderAbstract` still allows a take while cancel is armed, which the agent never uses.
 
 Fixes: the model gains `childRequest`, `childContinue`, `reqOpen`, `releaseTurn` (a `returned` event), and the invariants `steerOnlyInTurn` (nothing queued outlives its turn) and `returnedBeforeTurnComplete`; `queuedSteersAccounted` and `ackBeforeEffect` count `returned`.
-The code change is `take-lines` in `packages/core/src/fen/core/agent.fnl`.
+In `packages/core/src/fen/core/agent.fnl`, a pre-cancelled request skips the steering drain but still emits `llm-start` and yields, preserving the [network replay](../network/) event order.
+The request remembers a one-shot cancellation across that yield and unwinds before calling the provider.
+At a natural stop, `take-lines` unwinds immediately on cancellation because there may be no further yield.
 After both, the replay diverges on 0 of 196 replayed traces (300 sampled), of which 86 inject and 6 return steering.
 
 Regression cases kept: witnesses `reachSteerReturnedOnDeadlineTest` (group 2), `reachInjectedThenReturnedTest` (group 1), `reachToolCallBeforeSteerTest` (group 3), and `reachSteerContinuesTurnTest`; the rpc test "returns a steer queued for a cancelled turn inside its bracket, never injecting it (#699)" (`extensions/adapters/presenters/rpc/tests/init_test.fnl`); and the #681 holder cases in `packages/core/tests/tasks_test.fnl` (a late steer after the final poll on success, cancellation with a queued steer, a stale release after reacquisition), each checking that every line is disposed once, to its own turn, with follow-ups retained.

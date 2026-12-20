@@ -614,16 +614,18 @@
                   ?on-event ?yield-fn)))
 
 (fn request-reply! [agent ?yield! ?tool-choice ?cancelled?]
-  ;; The boundary before each provider request: one drain, then the request.
-  (let [steered? (> (inject-user-lines! agent
-                                        (take-lines agent :get-steering
-                                                    ?cancelled?)
-                                        :steering-injected)
-                    0)]
+  ;; Even a pre-cancelled request emits llm-start and yields (#699).
+  ;; Remember a one-shot cancellation without taking unread steering.
+  (let [armed? (and ?cancelled? (?cancelled?))
+        steered? (and (not armed?) (> (inject-user-lines! agent
+                                                          (agent.get-steering)
+                                                          :steering-injected)
+                                      0))]
     (emit agent {:type :llm-start
                  :provider agent.provider-name
                  :model agent.model})
     (when ?yield! (?yield!))
+    (when armed? (error CANCEL-MARKER))
     (let [context (build-context agent)
           opts (build-options agent ?tool-choice)
           t0 (clock.monotonic-ms)
