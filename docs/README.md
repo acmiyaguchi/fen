@@ -37,6 +37,7 @@ onboarding.
 - [Executable machines](executable-machines.md) — turn-policy pilot, reproduction and adoption decision.
 - [Machine roadmap](machine-roadmap.md) — v2 investigations and criteria for the next investment.
 - [Machine theory](machine-theory.md) — sequential semantics, independent checks and proposed composition.
+- [Web rows scoping](machine-web-rows-scoping.md) — second-pilot study of web transcript row ownership (defer).
 - [Extensions](extensions.md) — extension discovery, manifests, API surface, reload, packaging, skills, examples.
 - [Providers](providers.md) — provider interface, auth/wire differences, `models.json` custom providers.
 - [Tools](tools.md) — built-in tool contracts and deliberate omissions.
