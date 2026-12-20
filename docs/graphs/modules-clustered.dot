@@ -448,6 +448,9 @@ digraph fen_modules_clustered {
     "script:scripts/docs/record-hero-cast.fnl" [fillcolor="lightcyan", label="script\nscripts/docs/record-hero-cast.fnl", shape="component", style="filled", tooltip="scripts/docs/record-hero-cast.fnl"];
     "script:scripts/docs/scanner.fnl" [fillcolor="lightcyan", label="script\nscripts/docs/scanner.fnl", shape="component", style="filled", tooltip="scripts/docs/scanner.fnl"];
     "script:scripts/lint/lint.fnl" [fillcolor="lightcyan", label="script\nscripts/lint/lint.fnl", shape="component", style="filled", tooltip="scripts/lint/lint.fnl"];
+    "script:scripts/machines/bench.fnl" [fillcolor="lightcyan", label="script\nscripts/machines/bench.fnl", shape="component", style="filled", tooltip="scripts/machines/bench.fnl"];
+    "script:scripts/machines/check.fnl" [fillcolor="lightcyan", label="script\nscripts/machines/check.fnl", shape="component", style="filled", tooltip="scripts/machines/check.fnl"];
+    "script:scripts/machines/gen.fnl" [fillcolor="lightcyan", label="script\nscripts/machines/gen.fnl", shape="component", style="filled", tooltip="scripts/machines/gen.fnl"];
     "script:scripts/test/busted-helper.lua" [fillcolor="lightcyan", label="script\nscripts/test/busted-helper.lua", shape="component", style="filled", tooltip="scripts/test/busted-helper.lua"];
     "script:scripts/test/tui-bench.fnl" [fillcolor="lightcyan", label="script\nscripts/test/tui-bench.fnl", shape="component", style="filled", tooltip="scripts/test/tui-bench.fnl"];
     "script:scripts/test/tui-latency-bench.fnl" [fillcolor="lightcyan", label="script\nscripts/test/tui-latency-bench.fnl", shape="component", style="filled", tooltip="scripts/test/tui-latency-bench.fnl"];
@@ -496,6 +499,11 @@ digraph fen_modules_clustered {
     "fen.util.json.state" [fillcolor="lightyellow", label="fen.util.json.state", style="filled", tooltip="packages/util/src/fen/util/json/state.fnl outside core reload"];
     "fen.util.log" [fillcolor="palegreen", label="fen.util.log", style="filled", tooltip="packages/util/src/fen/util/log/init.fnl reloadable"];
     "fen.util.log.sink" [fillcolor="lightyellow", label="fen.util.log.sink", style="filled", tooltip="packages/util/src/fen/util/log/sink.fnl outside core reload"];
+    "fen.util.machine.fennel" [fillcolor="palegreen", label="fen.util.machine.fennel", style="filled", tooltip="packages/util/src/fen/util/machine/fennel.fnl reloadable"];
+    "fen.util.machine.ir" [fillcolor="palegreen", label="fen.util.machine.ir", style="filled", tooltip="packages/util/src/fen/util/machine/ir.fnl reloadable"];
+    "fen.util.machine.macros" [fillcolor="palegreen", label="fen.util.machine.macros", style="filled", tooltip="packages/util/src/fen/util/machine/macros.fnl reloadable"];
+    "fen.util.machine.quint" [fillcolor="palegreen", label="fen.util.machine.quint", style="filled", tooltip="packages/util/src/fen/util/machine/quint.fnl reloadable"];
+    "fen.util.macro_deps" [fillcolor="palegreen", label="fen.util.macro_deps", style="filled", tooltip="packages/util/src/fen/util/macro_deps.fnl reloadable"];
     "fen.util.panel" [fillcolor="palegreen", label="fen.util.panel", style="filled", tooltip="packages/util/src/fen/util/panel/init.fnl reloadable"];
     "fen.util.panel.toggle" [fillcolor="palegreen", label="fen.util.panel.toggle", style="filled", tooltip="packages/util/src/fen/util/panel/toggle.fnl reloadable"];
     "fen.util.path" [fillcolor="palegreen", label="fen.util.path", style="filled", tooltip="packages/util/src/fen/util/path/init.fnl reloadable"];
@@ -627,6 +635,7 @@ digraph fen_modules_clustered {
   "fen.core.extensions.loader.reload" -> "fen.core.llm.models";
   "fen.core.extensions.loader.reload" -> "fen.util.checksum";
   "fen.core.extensions.loader.reload" -> "fen.util.clock";
+  "fen.core.extensions.loader.reload" -> "fen.util.macro_deps";
   "fen.core.extensions.loader.reload" -> "fen.util.path";
   "fen.core.extensions.logs" -> "fen.core.extensions.state";
   "fen.core.extensions.logs" -> "fen.util.json";
@@ -1376,6 +1385,9 @@ digraph fen_modules_clustered {
   "fen.util.log" -> "fen.util.log.sink";
   "fen.util.log" -> "fen.util.path";
   "fen.util.log" -> "fen.util.time";
+  "fen.util.machine.macros" -> "fen.util.machine.fennel";
+  "fen.util.machine.macros" -> "fen.util.machine.ir";
+  "fen.util.machine.quint" -> "fen.util.machine.ir";
   "fen.util.panel.toggle" -> "fen.util.command.subcommands";
   "fen.util.path" -> "fen.util.path.backend";
   "fen.util.path.backend" -> "fen.util.path.backends.posix";
@@ -1405,6 +1417,11 @@ digraph fen_modules_clustered {
   "script:scripts/docs/scanner.fnl" -> "fen.core.extensions.loader.flat";
   "script:scripts/docs/scanner.fnl" -> "fen.extensions.docs.contracts";
   "script:scripts/lint/lint.fnl" -> "fen.core.extensions.loader.reloadable";
+  "script:scripts/machines/bench.fnl" -> "fen.core.turn.machine";
+  "script:scripts/machines/check.fnl" -> "fen.util.machine.ir";
+  "script:scripts/machines/check.fnl" -> "fen.util.machine.quint";
+  "script:scripts/machines/gen.fnl" -> "fen.util.machine.ir";
+  "script:scripts/machines/gen.fnl" -> "fen.util.machine.quint";
   "script:scripts/test/busted-helper.lua" -> "fen.core.extensions.loader.flat";
   "script:scripts/test/tui-bench.fnl" -> "fen.core.extensions.loader.flat";
   "script:scripts/test/tui-bench.fnl" -> "fen.extensions.tui.ingest";
