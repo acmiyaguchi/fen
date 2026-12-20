@@ -182,4 +182,3 @@ module loopProof {
 
 // Today's loop: #606-#610 are fixed in the code (the close-turn boundary, #668).
 module current { import loopProof(FIXES = Set("606", "607", "608", "609", "610")).* }
-module fixed { import loopProof(FIXES = Set("606", "607", "608", "609", "610")).* }

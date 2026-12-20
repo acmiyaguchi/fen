@@ -1,5 +1,3 @@
 # main	invariant	expect (holds|violated)	issues (violated rows)
 current	refinesTurn	holds
 current	inheritsTurnInvariants	holds
-fixed	refinesTurn	holds
-fixed	inheritsTurnInvariants	holds

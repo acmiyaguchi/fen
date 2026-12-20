@@ -196,7 +196,10 @@ Fixes are named by issue (`FIXES`): `fix606` dispatches on content, `fix607` clo
 The loop is checked against the abstract close-turn spec (`spec/core/turn/abstract.qnt`, proved inductively there):
 
 - `currentRefines` / `fixedRefines` (integration model): a ghost previous abstract state and `refinesTurn`, checked on every concrete step. `fixedRefines` holds (sampled); `currentRefines` now holds too (the code is the fixed design); the `w6xx` counterexamples became `reach6xx` regression witnesses.
-- `proofs/loop` (proof model, no transcript): the same monitor over the loop's control decisions. `fixed` is **bounded-safe to 12 steps** with Apalache (19 s); `current` is the same design and is proved to the same depth; the old counterexamples are `reach6xx` witnesses.
+- `proofs/loop` (proof model, no transcript): the same monitor over the loop's control decisions. `current` is **bounded-safe to 12 steps** with Apalache. The old counterexamples are `reach6xx` witnesses.
+  At `f6ff56f0`, the proof-only `fixed` and `current` instances imported the same `loopProof` with identical fixes #606–610, invariant lists, seeds, step bounds and time budgets.
+  #755 keeps one run under `current`, including all three mutants.
+  This removes one 12-step Apalache job and one two-invariant simulation group. The integration model still has its own instances and transcript checks.
 
 | Issue | Witnesses | Regression test (real code) |
 | --- | --- | --- |
