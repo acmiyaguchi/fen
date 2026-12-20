@@ -1,32 +1,28 @@
 # Executable machines for Fennel
 
-This is a design proposal for [executable-machines-v1](https://github.com/acmiyaguchi/fen/milestone/15).
-The examples describe proposed semantics.
+This page records the turn-policy pilot for [executable-machines-v1](https://github.com/acmiyaguchi/fen/milestone/15).
+The concurrent process layer and additional verification backends remain proposals.
 The [formal core](formal-core.md) and [specification guide](../spec/README.md) describe the evidence available today.
 
 ## First experiment — the turn policy
 
 Does one restricted Fennel definition beat maintaining the [turn machine](../packages/core/src/fen/core/turn/machine.fnl) and [Quint policy](../spec/core/turn/policy.qnt) separately?
-Start with this sequential decision and keep both handwritten references unchanged.
 
-1. Validate the unexpanded machine forms and lower them to a small, backend-independent transition representation.
-2. Have the macro return ordinary Fennel forms for the initializer and step function.
-   The existing Fennel compiler emits Lua, so the experiment needs no separate Lua code generator.
-3. Translate the same transitions into Quint for the existing exploration, mutant and Apalache workflows.
-   Compare enabled inputs, successor states and ordered outputs with the independent handwritten references over a declared finite domain.
-   Require a known policy mutation to fail.
-4. Compare authoring effort, diagnostics, generated runtime cost and maintenance surface.
-   Exercise a machine-source edit and a macro-only edit through /reload.
-   Check that dependents recompile or report a restart requirement, and that failed expansion preserves the last working behavior.
-   Document library placement and dependency rules before introducing a runtime import.
+**Decision: revise before production adoption.**
+Keep the handwritten turn machine and independent Quint policy.
+The pilot adds useful verification evidence, but adds more code to maintain for this small policy and still needs production build support.
 
-The Fennel definitions own the transition semantics.
-Quint is the first verification adapter, so a future checker can replace it without changing machine authors' code.
-Keep independently written properties and negative controls even if generated specifications eventually replace handwritten transitions.
+Reproduce from a clean checkout of `3b9b4f75` with the pinned Nix environment.
 
-Use the results of the formal-core release checks and the duplicate-decision audit to select a stable baseline before adopting the pilot.
-The following examples describe possible extensions.
-Require a concrete use case before adding another solver, a process scheduler or a userspace pilot.
+```sh
+nix develop -c make check-machines
+nix develop -c make check-architecture
+nix develop -c fennel scripts/machines/bench.fnl 200
+```
+
+Treat missing tools, timeouts, skipped obligations and incomplete runs as gaps.
+The machine check covers this experiment only.
+It does not replace the repository test suite or the formal-core release checks.
 
 ## Turn-policy pilot results
 
@@ -97,7 +93,9 @@ Model results hold for the generated Quint model within the stated domain, Fenne
   Generating the model removes the drift between code and model, not the need for a separately written statement of intent.
 - **`/reload` now sees macro-only edits.**
   Reload fingerprints each loaded module's own source, and macro modules are not loaded modules, so an edit to the machine library used to go unseen; Fennel's `fennel.macro-loaded` cache also kept the old expansion on a forced reload.
-  [`fen.util.macro_deps`](../packages/util/src/fen/util/macro_deps.fnl) now folds every imported macro module, and every module it requires at compile time, into the importer's fingerprint, and reload drops those macro modules from the cache before recompiling.
+  [`fen.util.macro_deps`](../packages/util/src/fen/util/macro_deps.fnl) tracks resolved Fennel sources for literal macro imports and their transitive literal compile-time requires.
+  Reload drops those macro modules from the cache before recompiling.
+  Dynamic module names, unresolved sources and Lua macro modules are outside this fingerprint guarantee.
   `spec/machines/turn/reload_test.fnl` checks both an edit to the macro module and one to a module it requires.
 - **The test compile cache can store a stale expansion.**
   `scripts/test/fennel_compile_cache.lua` keys generated Lua on macro sources but compiles a miss with whatever `fennel.macro-loaded` holds.
@@ -114,13 +112,59 @@ Model results hold for the generated Quint model within the stated domain, Fenne
   The library is about 1200 lines and the scripts about 240.
   For one 43-line machine that already had an exhaustive Fennel–Quint cross-check, the gain is new evidence (inductive invariants and determinism on the executable definition itself, and source-level mutants), not less code.
 
-### Recommendation
+### Decision record and reproduction
 
-Revise before adopting for the turn policy.
-The approach works technically, and nothing in the pilot argues against it, but the production turn machine should stay handwritten until the build carries macro modules into the Nix package and the reload compiler worker.
-The next useful measurement is a machine with more duplication, such as [web transcript rows](../spec/presenters/proofs/web-rows/model.qnt), to see whether the library cost pays off across machines.
+The baseline is `d6a6fe6e`, before [the pilot](https://github.com/acmiyaguchi/fen/pull/727).
+Neither handwritten reference changed between that revision and `3b9b4f75`.
+The [duplicate-decision audit](https://github.com/acmiyaguchi/fen/issues/712) remains open, so revisit the comparison if decision ownership changes.
+The [release checks](https://github.com/acmiyaguchi/fen/issues/708) and [assurance report](https://github.com/acmiyaguchi/fen/issues/709) are separate open work.
+This decision authorizes no production migration.
 
-## One question, three interpretations
+The reproduction environment used Fennel 1.6.0, Lua 5.4, Quint 0.32.0 and Apalache 0.56.1 on arm64 macOS.
+The [generated model domain](../spec/machines/turn/domain.fnl) uses limits 1–3, tool choices `none` and `auto`, remaining budget 0–3, refusals 0–2 and one concrete error string.
+Its induction concerns this domain.
+The production-limit comparison above concerns projected Fennel observations.
+
+#### Review one policy change
+
+Consider changing the rule so that steering preserves the previous refusal count.
+The pilot makes that change in the shared `carried` helper.
+Reviewers must check all three reply paths using it, even though the diff is one line.
+In the handwritten pair, the runtime and the separate Quint expectation must each be reviewed.
+The [source mutant](../spec/machines/turn/mutants.tsv) deliberately leaves the independent expectation unchanged.
+
+| Starting point | Input | Expected observation |
+| --- | --- | --- |
+| Request with tools disabled and three requests left | Tool call without steering | Refuse, two requests left, one refusal |
+| That refusal | Settled | Request, two left, one refusal |
+| That request | Steered stop reply without calls or error | Poll, one left, zero refusals |
+| Poll with no requests left | Injected input | Fail at the cap without another request |
+
+The third row is the first mismatch in the [negative control](../spec/machines/turn/conform_test.fnl).
+Both generated outputs keep one refusal instead of zero.
+Run `nix develop -c make check-machines` to replay it.
+This is a shared source defect, distinct from a bug in lowering.
+A rejected form gets a source location, but a legal policy mistake needs an independent behavioral expectation.
+The macro makes editing one rule convenient while adding a validator, two emitters and reload dependencies to review.
+
+The benchmark with the argument `200` ran 400,800 committed steps per subject per run.
+Across three runs, median CPU time was 310 ns per handwritten step and 338 ns per generated step, with 312 and 320 allocated bytes respectively.
+These are local observations with garbage collection stopped during measurement.
+They establish no ARMv7 budget or end-to-end latency guarantee.
+
+#### What a replacement checker must preserve
+
+The macro produces Fennel forms and the existing compiler produces Lua.
+Execution, enumeration against the handwritten step and reload tests can run independently of the Quint backend.
+Quint currently checks projected claims and generated models, and Apalache supplies the inductive and bounded checks.
+A replacement must preserve the declared domain, enabled actions and rejections, projected outcomes, replayable counterexamples and independent mutation controls.
+Report any lost proof coverage explicitly if the replacement provides only finite exploration.
+
+Before adopting in production, validate macro discovery in the Nix package and isolated worker, including changes during compilation and retry after failure ([#726](https://github.com/acmiyaguchi/fen/issues/726)).
+The next candidate is [web transcript rows](https://github.com/acmiyaguchi/fen/issues/721).
+First measure how much duplicated policy it would remove and whether the existing fragment can express it.
+
+## Future example — one question, three interpretations
 
 Suppose a worker releases a resource, acquires it again, then receives a delayed release from its first acquisition.
 Checking the worker's name would allow the stale release to free a live resource.
@@ -252,13 +296,3 @@ Record the Lua version, hardware, workload and variation across runs.
   Two backends can agree on the same front-end error.
   Test the frontend with deliberately wrong examples and corrupt one backend at a time to test the comparison harness.
   Report finite exploration, model proofs and observed Lua behavior separately.
-
-## Adoption criteria
-
-Adopt, revise or defer the turn experiment on its own evidence.
-Record the domain checked, remaining trusted assumptions and the cost of keeping the generated and handwritten versions in agreement during evaluation.
-A passing generated model alone cannot establish correctness of either generator.
-
-If the approach works, try [web transcript rows](../spec/presenters/proofs/web-rows/model.qnt) to test portability beyond the kernel.
-Use a real scheduler or reload workflow to justify concurrency features.
-Add TLC or Alloy only for a specific question the existing workflow handles poorly, such as counterexample presentation or relational fixture generation.
