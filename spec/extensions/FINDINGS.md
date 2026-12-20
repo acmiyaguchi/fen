@@ -74,7 +74,7 @@ At a fresh start the winner of a shared name is the extension loaded last.
 - When the winner's reload fails, the name disappears entirely, even though the other owner still claims it.
 
 Array kinds append, so a reloaded owner moves to the end of the bucket. That changes:
-- which duplicate-named tool `find-tool-record` picks (first match),
+- which duplicate-named tool `fen.core.tools` picks (first match),
 - the order of prompt fragments that share the default `:order 90` (by `seq`), which also changes the system-prompt bytes and therefore the prompt-cache prefix,
 - before-tool hook order and bus handler order.
 

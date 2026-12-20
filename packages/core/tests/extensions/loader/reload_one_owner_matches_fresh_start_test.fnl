@@ -45,7 +45,7 @@
   (?. ext-state.commands-extra :dup :__owner))
 
 (fn first-dup-tool-owner []
-  ;; Same first-match rule as agent.fnl's find-tool-record.
+  ;; Same first-match rule as tools.fnl's find-tool.
   (var found nil)
   (each [_ t (ipairs (tool-registry.merged []))]
     (when (and (= found nil) (= (tostring t.name) :dup_tool))

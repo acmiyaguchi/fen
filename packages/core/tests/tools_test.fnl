@@ -22,10 +22,22 @@
                 (fn []
                   (assert.is_function tools.descriptors)
                   (assert.is_function tools.execute-call)
+                  (assert.is_function tools.plan-call)
                   (assert.is_nil tools.execute)
                   (assert.is_nil tools.execute-coop)
                   (assert.is_nil tools.execute-call-coop)
                   (assert.is_nil tools.find-tool)))
+            (it "plans missing tools as serial and preserves conflicts"
+                (fn []
+                  (assert.are.same {:conflict? false}
+                                   (tools.plan-call [] :unknown false))
+                  (assert.are.same {:parallel-safe? true
+                                    :cap 2
+                                    :conflict? true}
+                                   (tools.plan-call [{:name :edit
+                                                      :parallel-safe? true
+                                                      :parallel-cap 2}]
+                                                    :edit true))))
             (it "wraps an AgentToolResult as a canonical ToolResultMessage"
                 (fn []
                   (let [reg [{:name :probe

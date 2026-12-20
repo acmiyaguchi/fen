@@ -348,6 +348,47 @@
                                         "-5"
                                         "-6"]
                                        trace)))))
+            (it "plans and executes the first matching tool after registry replacement (#750)"
+                (fn []
+                  (let [trace []
+                        agent (agent-mod.make-agent {:model :mock
+                                                     :api-key :test})]
+                    (fn tool [tag parallel?]
+                      {:name "7"
+                       :description tag
+                       :parameters {:type :object :properties {}}
+                       :parallel-safe? parallel?
+                       :execute (fn [_args _ctx yield!]
+                                  (table.insert trace tag)
+                                  (yield!)
+                                  (table.insert trace :end)
+                                  {:content [(types.text-block tag)]})})
+
+                    (fn run [first second]
+                      (set agent.tools [first second])
+                      (table.insert fake.responses
+                                    (tool-use-response [(types.tool-call-block "a"
+                                                                               7
+                                                                               {})
+                                                        (types.tool-call-block "b"
+                                                                               "7"
+                                                                               {})]))
+                      (table.insert fake.responses (text-response "done"))
+                      (assert.are.equal "done" (drain-coop agent "go")))
+
+                    (let [wide (tool :wide true)
+                          serial (tool :serial false)]
+                      (run wide serial)
+                      (run serial wide)
+                      (assert.are.same [:wide
+                                        :wide
+                                        :end
+                                        :end
+                                        :serial
+                                        :end
+                                        :serial
+                                        :end]
+                                       trace)))))
             (it "runs a parallel-safe tool with a fractional cap one call at a time"
                 (fn []
                   (let [trace []

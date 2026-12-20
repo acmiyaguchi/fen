@@ -15,10 +15,17 @@
 
 (fn find-tool [reg name]
   (var found nil)
-  (each [_ t (ipairs (or reg []))]
-    (when (and (= found nil) (= (tostring t.name) (tostring name)))
+  (each [_ t (ipairs (or reg [])) &until found]
+    (when (= (tostring t.name) (tostring name))
       (set found t)))
   found)
+
+(fn plan-call [reg name conflict?]
+  "Project the first matching tool onto the batch planner's input."
+  (let [tool (find-tool reg name)]
+    {:parallel-safe? (?. tool :parallel-safe?)
+     : conflict?
+     :cap (?. tool :parallel-cap)}))
 
 (fn descriptors [reg]
   "Strip execute/label → canonical Tool[] (the shape providers wrap)."
@@ -157,4 +164,4 @@
      :duration-seconds duration-seconds
      :tool-call tool-call}))
 
-{: descriptors : execute-call}
+{: descriptors : execute-call : plan-call}

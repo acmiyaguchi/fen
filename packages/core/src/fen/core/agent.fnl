@@ -370,21 +370,6 @@
       (tset base k v))
     base))
 
-(fn find-tool-record [reg name]
-  (var found nil)
-  (each [_ t (ipairs (or reg []))]
-    (when (and (= found nil) (= (tostring t.name) (tostring name)))
-      (set found t)))
-  found)
-
-(fn plan-call [agent tc edit-conflict]
-  "The planner's view of one call. A tool opts in to concurrency with internal
-   metadata that provider descriptors strip."
-  (let [tool (find-tool-record agent.tools tc.name)]
-    {:parallel-safe? (?. tool :parallel-safe?)
-     :conflict? (not= nil edit-conflict)
-     :cap (?. tool :parallel-cap)}))
-
 (fn append-tool-output! [agent tc out]
   (append-message! agent out.message)
   (emit agent {:type :tool-result
@@ -535,8 +520,9 @@
 
     (each [i tc (ipairs tool-calls)]
       (let [edit-conflict (. edit-conflicts i)
-            extended (batch-plan.extend run cooperative?
-                                        (plan-call agent tc edit-conflict))]
+            call (tools-mod.plan-call agent.tools tc.name
+                                      (not= nil edit-conflict))
+            extended (batch-plan.extend run cooperative? call)]
         (if extended
             (do
               (set run extended)
