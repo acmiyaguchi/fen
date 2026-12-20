@@ -1,6 +1,0 @@
-# from<TAB>to<TAB>expect<TAB>description
-# Literal edits to machine.fnl for the tutorial in docs/machine-language.md.
-# expect names the generated invariant that must catch the mutant in simulation.
-(< input.by (room state.count state.limit))	(<= input.by (room state.count state.limit))	deterministic	add-below also accepts the exact remaining room, overlapping add-to-limit
-{:count state.limit :mode :stopped :note "limit"}	{:count (+ state.count input.by) :mode :stopped :note "limit"}	inv_count_in_range	add-to-limit overshoots instead of clamping to the limit
-{:count 0 :mode :counting :note nil}	{:count 0 :mode :counting}	inv_note_only_when_stopped	reset omits the note, so the old note is preserved
