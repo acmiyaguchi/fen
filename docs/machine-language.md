@@ -212,6 +212,7 @@ An option is absent (`nil` in Lua, `None` in the model) or present.
 `false` is a present value of `(option bool)`: `(some? x)` is true for it and `(default x true)` returns `false`.
 A non-option value is coerced into an option where one is expected, so `{:note "limit"}` stores a present string and `(= state.note "limit")` compares with a present value.
 `nil` is the only way to write absent, and it is accepted only where an option is expected.
+Comparing a non-option field with `nil`, such as `(= state.count nil)`, still elaborates because the comparison widens to an option, but it is always false.
 Ordering comparisons and arithmetic reject options; unwrap them with `default` first.
 `if` branches of an option type and a payload type join to the option type.
 
@@ -331,6 +332,7 @@ These are not part of the language today:
 - explicit outputs, effects, nondeterministic choice or composition of machines;
 - run-time checks of input types, state types or invariants;
 - model checking a machine whose `init` has no parameters (see [initialization](#initialization));
+- model checking a machine with a single state field: the generated `STATES` set maps a one-element tuple pattern that Quint does not parse (`QNT000`), so add a second field;
 - names that do not translate to Quint (after `-` becomes `_`, `?` becomes `_p` and `!` becomes `_x`, a name must be a letter followed by letters, digits and `_`), two names that translate to the same Quint name, and strings containing `"`, `\` or a newline in the model.
 
 The [theory note](machine-theory.md#proposed-extensions) sketches possible extensions; none of them ship.
