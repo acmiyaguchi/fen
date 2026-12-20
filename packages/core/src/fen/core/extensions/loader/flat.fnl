@@ -128,7 +128,12 @@
   (let [map {}]
     (each [_ root (ipairs (or roots []))]
       (each [_ child (ipairs (list-manifest-dirs root))]
-        (let [rel (or (string.match child (.. "^" root "/(.+)$")) child)]
+        (let [prefix (.. root "/")
+              ;; Plain prefix compare: a root is a path, not a Lua pattern
+              ;; (`-`, `.` or `%` in it would break string.match).
+              rel (if (= (string.sub child 1 (length prefix)) prefix)
+                      (string.sub child (+ (length prefix) 1))
+                      child)]
           (when (not (M.ignored-component? rel))
             (let [snake (manifest-snake-of child)]
               (when (and snake (= nil (. map snake)))

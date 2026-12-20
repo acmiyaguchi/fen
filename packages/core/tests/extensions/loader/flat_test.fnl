@@ -54,6 +54,25 @@
                     (assert.are.equal (.. root "/alpha") map.alpha)
                     (assert.are.equal (.. root "/group/beta") map.beta))))))
 
+(describe "fen.core.extensions.loader.flat.build-map"
+          (fn []
+            (it "treats a root with pattern characters and an ignored-looking ancestor as a plain path"
+                (fn []
+                  ;; CI temp dirs look like /home/runner/work/_temp/nix-shell.X/tmp.Y:
+                  ;; `-` and `.` are Lua pattern characters and `_temp` would be
+                  ;; ignored if the root were not stripped from the manifest path.
+                  (let [flat (require :fen.core.extensions.loader.flat)
+                        tmp (h.make-tmpdir)
+                        root (.. tmp "/_temp/nix-shell.a%b/tmp.c")]
+                    (h.write-file (.. root "/alpha/manifest.fnl")
+                                  "{:name :alpha}\n")
+                    (h.write-file (.. root "/_hidden/beta/manifest.fnl")
+                                  "{:name :beta}\n")
+                    (let [map (flat.build-map [root])]
+                      (h.rmtree tmp)
+                      (assert.are.equal (.. root "/alpha") map.alpha)
+                      (assert.is_nil map.beta)))))))
+
 (describe "fen.core.extensions.loader.flat.source-path"
           (fn []
             (after_each (fn []
