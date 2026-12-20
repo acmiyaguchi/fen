@@ -78,6 +78,29 @@
                     (assert.are.equal "ok" result)
                     (assert.are.equal :ok outcome.status)
                     (assert.is_true (pairing-ok? agent.messages)))))
+            (it "keeps call order across a missing types export during unwind (#752)"
+                (fn []
+                  (set fake.calls [])
+                  (set fake.responses
+                       [(reply [(types.tool-call-block :k2 :noop {})
+                                (types.text-block "between calls")
+                                (types.tool-call-block :k1 :noop {})]
+                               :tool-use)])
+                  (let [agent (make-agent {:tool-context (fn [_]
+                                                           (error "context boom"))})
+                        saved types.assistant-tool-calls]
+                    ;; Model the same table after a partial reload and recovery.
+                    (set types.assistant-tool-calls nil)
+                    (let [(ok? err) (pcall agent-mod.step agent "go")]
+                      (set types.assistant-tool-calls saved)
+                      (assert.is_false ok?)
+                      (assert.truthy (string.find (tostring err) "context boom"
+                                                  1 true))
+                      (assert.is_true (pairing-ok? agent.messages))
+                      (assert.are.same [:k2 :k1]
+                                       (icollect [_ m (ipairs agent.messages)]
+                                         (when (= m.role :tool-result)
+                                           m.tool-call-id)))))))
             (it "pairs every open call when the loop crashes before any result"
                 (fn []
                   (set fake.calls [])

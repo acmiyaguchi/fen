@@ -222,14 +222,10 @@
   (not= last-visible nil))
 
 (fn assistant-tool-calls [msg]
-  "Return tool-call content blocks without depending on a reloadable accessor.
-   This keeps the agent loop robust when fen.core.types has been hot-reloaded
-   across versions with slightly different helper exports."
-  (let [out []]
-    (each [_ block (ipairs (or msg.content []))]
-      (when (= block.type :tool-call)
-        (table.insert out block)))
-    out))
+  ;; Both dispatch and unwind must work if a partial reload leaves types
+  ;; without its accessor (#752).
+  (icollect [_ block (ipairs (or msg.content []))]
+    (when (= block.type :tool-call) block)))
 
 (fn safe-tool-text [s]
   (. (text-util.scrub-tool-text (tostring (or s ""))) :text))
