@@ -1434,18 +1434,24 @@
                            (fake:reset)
                            (session-backend.set-info! nil)))
             (after_each (fn [] (session-backend.set-info! nil)))
-            (it "threads the active session id through as prompt-cache-key"
+            (it "resolves the active prompt cache key again after rotation and reload (#710)"
                 (fn []
                   (let [agent (agent-mod.make-agent {:model "mock"
-                                                     :api-key :test
-                                                     :tools (stub-registry "")
-                                                     :on-event (fn [_])})]
-                    (session-backend.set-info! {:backend :jsonl
-                                                :id "sess-abc123"})
+                                                     :api-key :test})
+                        original session-backend.info]
+                    (finally (fn [] (set session-backend.info original)))
                     (set fake.default-response (text-response "ok"))
+                    (each [i id (ipairs ["initial" "new" "continued"])]
+                      (session-backend.set-info! {:backend :jsonl : id})
+                      (agent-mod.step agent "hi")
+                      (assert.are.equal id
+                                        (. fake.calls i :options
+                                           :prompt-cache-key)))
+                    ;; A reload replaces behavior on the existing module table.
+                    (set session-backend.info (fn [] {:id "reloaded"}))
                     (agent-mod.step agent "hi")
-                    (assert.are.equal "sess-abc123"
-                                      (. fake.calls 1 :options
+                    (assert.are.equal "reloaded"
+                                      (. fake.calls 4 :options
                                          :prompt-cache-key)))))
             (it "omits prompt-cache-key when no session is active"
                 (fn []
