@@ -481,7 +481,10 @@ static void prepend_dev_paths(lua_State *L, const str_list *paths) {
  * the compile-time requires of a macro module) resolves them from the
  * checkout. Every fen process gets this, including the one-shot `fen eval`
  * compiler worker that /reload spawns with the inherited FEN_DEV_PATH.
- * Runs after install_searchers so `require "fennel"` resolves. */
+ * Macro patterns follow Fennel 1.6's default macro-path order
+ * (.fnlm, init.fnlm, .fnl, init-macros.fnl, init.fnl); keep them in step
+ * with fen.core.extensions.dev_overlay. Runs after install_searchers so
+ * `require "fennel"` resolves. */
 static int prepend_dev_fennel_paths(lua_State *L, const str_list *paths) {
   if (paths->count == 0) return 0;
   static const char *code =
@@ -489,7 +492,8 @@ static int prepend_dev_fennel_paths(lua_State *L, const str_list *paths) {
     "local mods, macros = {}, {}\n"
     "for _, r in ipairs({...}) do\n"
     "  mods[#mods + 1] = r .. '/?.fnl;' .. r .. '/?/init.fnl'\n"
-    "  macros[#macros + 1] = r .. '/?.fnl;' .. r .. '/?/init-macros.fnl;' .. r .. '/?/init.fnl'\n"
+    "  macros[#macros + 1] = r .. '/?.fnlm;' .. r .. '/?/init.fnlm;' .. r .. '/?.fnl;'\n"
+    "    .. r .. '/?/init-macros.fnl;' .. r .. '/?/init.fnl'\n"
     "end\n"
     "fennel.path = table.concat(mods, ';') .. ';' .. fennel.path\n"
     "fennel['macro-path'] = table.concat(macros, ';') .. ';' .. fennel['macro-path']\n";
