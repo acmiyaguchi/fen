@@ -297,6 +297,7 @@ digraph fen_modules {
   "native:fennel" [color="gray", fontcolor="gray", label="fennel", shape="ellipse", style="dashed"];
   "native:lfs" [color="gray", fontcolor="gray", label="lfs", shape="ellipse", style="dashed"];
   "native:termbox2" [color="gray", fontcolor="gray", label="termbox2", shape="ellipse", style="dashed"];
+  "script:scripts/architecture/headless.lua" [fillcolor="lightcyan", label="script\nscripts/architecture/headless.lua", shape="component", style="filled", tooltip="scripts/architecture/headless.lua"];
   "script:scripts/docs/gen-graphs.fnl" [fillcolor="lightcyan", label="script\nscripts/docs/gen-graphs.fnl", shape="component", style="filled", tooltip="scripts/docs/gen-graphs.fnl"];
   "script:scripts/docs/record-hero-cast.fnl" [fillcolor="lightcyan", label="script\nscripts/docs/record-hero-cast.fnl", shape="component", style="filled", tooltip="scripts/docs/record-hero-cast.fnl"];
   "script:scripts/docs/scanner.fnl" [fillcolor="lightcyan", label="script\nscripts/docs/scanner.fnl", shape="component", style="filled", tooltip="scripts/docs/scanner.fnl"];
@@ -1172,6 +1173,7 @@ digraph fen_modules {
   "fen.util.wire" -> "fen.util.text" [label="require"];
   "fen.util.wire" -> "fen.util.time" [label="require"];
   "fen.version" -> "fen.util.text" [label="require"];
+  "script:scripts/architecture/headless.lua" -> "fen.testing.minimal_host" [label="script"];
   "script:scripts/docs/gen-graphs.fnl" -> "fen.core.extensions.loader.reloadable" [label="script"];
   "script:scripts/docs/record-hero-cast.fnl" -> "fen.testing.pty" [label="script"];
   "script:scripts/docs/scanner.fnl" -> "fen.core.extensions.loader.flat" [label="script"];
