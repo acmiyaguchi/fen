@@ -781,6 +781,9 @@
                            (on-stream {:type :text-delta
                                        :content-index 2
                                        :delta "op"})
+                           (on-stream {:type :text-delta
+                                       :content-index 2
+                                       :delta ""})
                            (let [asst (types.assistant-message {:api api
                                                                 :provider :test
                                                                 :model model
@@ -796,6 +799,7 @@
                       (assert.are.equal "coop" final)
                       (assert.are.equal 3 yields)
                       (assert.are.equal "plan" (. (ui-events log) 2 :delta))
+                      (assert.are.equal 1 (. (ui-events log) 2 :content-index))
                       (assert.are.equal 2 (. (ui-events log) 3 :content-index))
                       (assert.are.same [:llm-start
                                         :assistant-thinking-delta
