@@ -135,6 +135,15 @@
   (each [modname _ (pairs (or (?. summary :observations) {}))]
     (commit-observation! summary modname)))
 
+;; @doc fen.core.extensions.loader.reload.forget-macros!
+;; kind: function
+;; signature: (forget-macros! summary) -> nil
+;; summary: Drop from fennel.macro-loaded the macro closure of every module a change-summary observed; call before recompiling them in process outside the module pass.
+;; tags: extensions loader reload fennel macros
+(fn M.forget-macros! [summary]
+  (each [_ observation (pairs (or (?. summary :observations) {}))]
+    (macro-deps.forget! (?. observation :fingerprint :macros))))
+
 (fn install-in-place! [modname old new]
   (let [installed (if (and (= (type old) :table) (= (type new) :table))
                       (do
