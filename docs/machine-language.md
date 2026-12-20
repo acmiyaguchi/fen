@@ -371,18 +371,19 @@ Keep an independent expectation, such as handwritten tests of the behavior you i
 ## Reload limitations
 
 A `defmachine` module reloads like any Fennel module under the development overlay.
-What is checked today concerns the in-process reload path:
+What is checked today, on both the isolated compiler worker and the in-process fallback:
 
 - `/reload` folds each module's literal `import-macros` targets, and the modules those macro modules literally `require` at compile time, into its fingerprint ([`fen.util.macro_deps`](../packages/util/src/fen/util/macro_deps.fnl)).
-  An edit to `macros.fnl`, `ir.fnl` or `fennel.fnl` therefore recompiles every machine that imports the macro, and reload drops those macro modules from `fennel.macro-loaded` first.
-- A failed expansion is reported with its location, the last working machine keeps running, and the next clean reload applies.
-- [`spec/machines/turn/reload_test.fnl`](../spec/machines/turn/reload_test.fnl) checks these through the real core reload pass on its in-process require path, with a private copy of the library.
+  An edit to `macros.fnl`, `ir.fnl` or `fennel.fnl` therefore recompiles every machine that imports the macro.
+- The in-process path drops the importer's macro modules from `fennel.macro-loaded` before every recompile, and the worker reports the macro texts it read so an edit during compilation commits a retry fingerprint instead of a stale expansion.
+- A failed expansion is reported with its location, the last working machine keeps running, and the next reload retries without touching the consumer.
+- The packaged launcher puts `--dev-path` roots on Fennel's macro path, so overlay machines resolve the machine macros in the Nix build and in the worker.
+- [`spec/machines/turn/reload_test.fnl`](../spec/machines/turn/reload_test.fnl) and the loader's macro reload tests check these paths; [#726](https://github.com/acmiyaguchi/fen/issues/726) records the evidence.
 
-Outside that guarantee:
+Outside that guarantee, as [development](development.md#fennel-macros) details:
 
-- dynamic macro module names, macro modules whose source cannot be resolved on `fennel.macro-path`, and Lua macro modules are not fingerprinted;
+- dynamic macro module names, macro modules whose source cannot be resolved on `fennel.macro-path`, and Lua macro modules are not fingerprinted, so an edit to one needs an edit to the importer on the worker path or a restart on the in-process path;
 - the test compile cache can store a stale expansion when a macro module changes inside one test process (see the [pilot findings](executable-machines.md#findings));
-- a production module using `defmachine` would also need the machine macros on the macro path of the Nix build and of the isolated reload compiler worker, which the pilot did not set up.
+- an interactive TUI `/reload` of a machine was not exercised directly.
 
-Freshness in the packaged build and the isolated worker, edits during compilation and retry after a failed expansion there are unverified and tracked in [#726](https://github.com/acmiyaguchi/fen/issues/726).
 A fresh start compiles every module from current sources.
