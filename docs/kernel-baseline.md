@@ -135,6 +135,7 @@ These are manual classifications of the edges that cross a layer or reach outsid
 | `fen.interactive` | `fen.session.control` | Accidental | The session CLI needs agent construction but imports the whole interactive host. |
 
 The accidental edges are deletion candidates for #503.
+The required and optional edges are retained, and #503 records that decision.
 Changing them belongs to the owners of embedding and host capabilities (#175, #703).
 Compare the sorted inventories and observed loads again for any proposed deletion, especially after changing the provider registry or tool context.
 
@@ -148,7 +149,7 @@ Review binary and other files manually for shifts into native or generated code.
 
 Against `f6ff56f0`, commit `34d64b2b` adds 61 and deletes 94 lines in both core and production, net −33.
 Tests add 153 and delete 14, specs add 11 and delete 12.
-That is a real deletion because no other production group grows.
+That is a real deletion because production outside core does not grow.
 
 A pure move looks different.
 In a disposable clone of `a536f742`, `git mv packages/core/src/fen/core/tokens.fnl extensions/demo/tokens.fnl` reports core 0/286, net −286, and production 286/286, net zero.

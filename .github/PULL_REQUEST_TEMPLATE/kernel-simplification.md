@@ -10,7 +10,7 @@ See [the measurement guide](../../docs/kernel-baseline.md) for commands and coun
 
 ### Line report
 
-Paste `lua scripts/architecture/kernel-diff.lua origin/main`.
+Paste `lua scripts/architecture/kernel-diff.lua origin/main`, which compares against the merge base.
 
 | Group | Added | Deleted | Net |
 | --- | ---: | ---: | ---: |
@@ -37,4 +37,4 @@ Diff the sorted `scripts/architecture/inventory.lua` output at the merge base an
 ### Growth
 
 Explain every added interface, owner, edge or closure module, even when lines fell.
-For example, moving a core module unchanged into an extension and adding a small adapter gives core a large negative net while production grows and a new boundary edge and decision owner appear.
+For example, moving a core module unchanged into an extension and adding a small adapter gives core a large negative net while production grows and a new boundary edge or decision owner can appear.
