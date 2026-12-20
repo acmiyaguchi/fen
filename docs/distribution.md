@@ -20,6 +20,7 @@ the same line.
 | `.#fen-linux-aarch64-musl-static` | aarch64 Linux musl | fully static | `linux-aarch64-musl-static` | QEMU smoke, no-store-ref, no-dynamic-dependency |
 | `.#fen-linux-armv7-musleabihf-static` | ARMv7 hard-float musl | fully static | `linux-armv7-musleabihf-static` | QEMU smoke, no-store-ref, no-dynamic-dependency |
 | `.#fen-linux-armv7-n900-musleabihf-static` | ARMv7 N900 (Cortex-A8 NEON/Thumb-2) musl | fully static | `linux-armv7-n900-musleabihf-static` | QEMU smoke, no-store-ref, no-dynamic-dependency |
+| `.#fen` on `aarch64-darwin` / `x86_64-darwin` | macOS | libSystem and system frameworks dynamic, everything else static | none (not yet released) | `fenSmoke`, `fenMockProviderSmoke`, `fenOverlaySmoke`, `fenExtBuildSmoke`, `downstream` |
 
 Every artifact embeds Fen's Lua module tree and Fen-owned native modules and
 statically links the bundled liblua, libzip, libcurl, OpenSSL, cjson, LuaSocket,
@@ -43,9 +44,15 @@ Supply pure-Lua dependencies through the extension rocks tree (`LUA_PATH` /
 
 Cross artifacts are exposed only from x86_64 Linux.
 
+On macOS, `nix build .#fen` builds a native binary from the same derivations.
+macOS has no static libSystem, so the binary links `libSystem` and the CoreFoundation, CoreServices and SystemConfiguration frameworks dynamically and bundles the rest statically.
+Its Nix closure still includes the OpenSSL store path, whose compiled-in `OPENSSLDIR` points there; the no-store-ref and no-dynamic-dependency checks are Linux-only.
+HTTPS uses curl's default CA lookup, which finds `/etc/ssl/cert.pem` on macOS.
+The appended ZIP payload makes `codesign --verify --strict` report a failed strict validation; the kernel still runs the ad-hoc-signed binary, but a distributed build would need a different payload layout before it could be notarized.
+
 ## Consuming the flake
 
-The flake supports `x86_64-linux`, `aarch64-linux`, and `armv7l-linux`; it does not currently provide a Darwin package.
+The flake supports `x86_64-linux`, `aarch64-linux`, `armv7l-linux`, `aarch64-darwin`, and `x86_64-darwin`; the Darwin package is a native, partly dynamic build (see above).
 Pin a released tag (the examples use `v0.20.0`), or a commit for unreleased changes.
 The overlay and reusable package interface described below are available after v0.20.0; until the next release, pin a commit containing them.
 
@@ -325,8 +332,8 @@ Environment overrides: `FEN_VERSION=vX.Y.Z` pins a tag, `FEN_BIN_DIR` changes th
 install directory, and `FEN_ARCH=<asset-slug>` forces an asset (e.g.
 `linux-armv7-n900-musleabihf-static` for the N900-tuned build).
 
-Caveats: the prebuilt binaries are **Linux-only** — the flake also supports only Linux.
-Other platforms require a supported source-build toolchain; `nix build .#fen` is not a macOS installation path. HTTPS at runtime still needs host
+Caveats: the prebuilt binaries are **Linux-only**.
+On macOS, build from source with `nix build .#fen`; other platforms require a supported source-build toolchain. HTTPS at runtime still needs host
 CA certificates or `SSL_CERT_FILE`/`CURL_CA_BUNDLE` as noted above.
 
 Audit-conscious users can skip the script and download directly:

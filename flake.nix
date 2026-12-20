@@ -314,9 +314,47 @@
 
         devShells.default = devShell;
       }))
-    # macOS: a dev shell only, so `nix develop` runs the checks and the Busted
-    # suite on a Mac. Packages, artifacts and flake checks stay Linux-only.
-    (flake-utils.lib.eachSystem [ "aarch64-darwin" "x86_64-darwin" ] (system: {
-      devShells.default = mkDevShell (mkPkgs system);
-    }));
+    # macOS: a dev shell plus a native fen binary. libSystem cannot be linked
+    # statically, so the binary links it dynamically and bundles the other
+    # runtime dependencies as static archives (see nix/artifacts.nix).
+    (flake-utils.lib.eachSystem [ "aarch64-darwin" "x86_64-darwin" ] (system:
+      let
+        pkgs = mkPkgs system;
+        lib = pkgs.lib;
+        baseVersion = lib.fileContents ./VERSION;
+        envVersion = builtins.getEnv "FEN_VERSION";
+        version =
+          if envVersion != "" then envVersion
+          else "v${baseVersion}" + (if (self ? dirtyRev) || (self ? dirtyShortRev) then "-dirty" else "");
+        versionInfo = {
+          inherit version;
+          gitRev = self.rev or self.dirtyRev or "";
+          gitShortRev = self.shortRev or self.dirtyShortRev or "";
+          dirty = (self ? dirtyRev) || (self ? dirtyShortRev);
+          source = "nix";
+          lastModified = self.lastModifiedDate or "";
+          buildSystem = system;
+        };
+        native = import ./nix/artifacts.nix ({
+          inherit pkgs version versionInfo;
+          targetPkgs = pkgs;
+          targetSystem = system;
+        } // import ./nix/lib.nix { inherit lib; });
+      in {
+        packages = {
+          default = native.fenBinary;
+          fen = native.fenBinary;
+        };
+        checks = {
+          inherit (native.checks) fenSmoke fenMockProviderSmoke fenOverlaySmoke fenExtBuildSmoke;
+          downstream = import ./nix/downstream-check.nix {
+            inherit pkgs nixpkgs system;
+            overlay = self.overlays.default;
+          };
+        };
+        apps.default = (flake-utils.lib.mkApp { drv = native.fenBinary; }) // {
+          meta.description = "Run fen";
+        };
+        devShells.default = mkDevShell pkgs;
+      }));
 }

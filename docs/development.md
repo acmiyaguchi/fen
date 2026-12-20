@@ -49,7 +49,8 @@ make check                          # static checks, documentation and the full 
 ```
 
 Run these inside `nix develop` (direnv's `use flake` enters it automatically).
-The dev shell exists for Linux and macOS; packages, artifacts, and `nix flake check` are Linux-only.
+The dev shell and `nix build .#fen` work on Linux and macOS, so `make dev-nix` runs on a Mac.
+Cross artifacts, the Docker image and the static-linking checks are Linux-only; `nix flake check` on macOS runs the native smoke checks.
 On macOS (arm64), `util.json.pure`'s lua-cjson differential tests fail on a key above `INT_MAX`, where lua-cjson's float-to-int cast differs by architecture, and the subagent orphan-process test is pending because it scans `/proc`.
 
 `make test` is an alias for `make test-fast`, the normal edit-loop suite that excludes Busted tests tagged `#slow` when no files are selected.

@@ -14,6 +14,9 @@
 
 let
   lib = pkgs.lib;
+  # macOS has no static libSystem: link it dynamically and bundle the rest
+  # (Lua, curl, OpenSSL, kubazip) as static archives.
+  isDarwin = targetPkgs.stdenv.hostPlatform.isDarwin;
   buildPkgs = targetPkgs.buildPackages;
   lua = targetPkgs.lua5_4;
   buildLuaPkgs = buildPkgs.lua54Packages;
@@ -116,7 +119,10 @@ let
       "--without-gssapi"
     ];
   } // tunedDependencyAttrs old);
-  luaMyCFlags = "-DLUA_USE_POSIX";
+  # Lua's own `macosx` target also builds the readline REPL, which fen does
+  # not need; `posix` plus LUA_USE_MACOSX (POSIX + dlopen) builds only the core.
+  luaMakeTarget = if isDarwin then "posix" else "linux";
+  luaMyCFlags = if isDarwin then "-DLUA_USE_MACOSX" else "-DLUA_USE_POSIX";
   luaMyLibs = "-lm";
   runtimeFennel = runtimeLuaPkgs.fennel;
   pkgConfig = "${buildPkgs.pkg-config}/bin/${targetPkgs.stdenv.cc.targetPrefix}pkg-config";
@@ -139,7 +145,7 @@ let
     buildPhase = ''
       runHook preBuild
       ${dependencyCcSetup}
-      make linux CC="$CC" AR="$AR rcu" RANLIB="$RANLIB" \
+      make ${luaMakeTarget} CC="$CC" AR="$AR rcu" RANLIB="$RANLIB" \
         MYCFLAGS='${luaMyCFlags}' \
         MYLIBS='${luaMyLibs}'
       runHook postBuild
@@ -299,13 +305,13 @@ let
         cp ${../packages/fen/fen.c} build/fen.c
         export PKG_CONFIG_PATH=${fenCurlStatic.dev}/lib/pkgconfig:${fenCurlStatic.out}/lib/pkgconfig:${fenOpenSSLStatic.dev}/lib/pkgconfig:''${PKG_CONFIG_PATH:-}
         curl_static_libs="$(${pkgConfig} --static --libs libcurl | sed 's/ -ldl//g')"
-        $CC -O2 -Wall -static \
+        $CC -O2 -Wall ${lib.optionalString (!isDarwin) "-static"} \
           -I${fenBinaryLua}/include \
           -I${kubazipStatic.dev}/include \
           build/fen.c \
           ${fenBinaryObjects}/*.o \
           -L${fenBinaryLua}/lib -L${kubazipStatic}/lib \
-          -Wl,-Bstatic -lzip -llua $curl_static_libs \
+          ${lib.optionalString (!isDarwin) "-Wl,-Bstatic"} -lzip -llua $curl_static_libs \
           -lm \
           -o build/fen
         cat build/fen-lua.zip >> build/fen
@@ -318,12 +324,14 @@ let
         runHook preInstall
         install -Dm755 build/fen "$out/bin/fen"
         cp "$out/bin/fen" "$out/bin/fen-${version}-${artifactSystem}"
+      '' + lib.optionalString (!isDarwin) ''
         remove-references-to -t ${fenBinaryLua} "$out/bin/fen" "$out/bin/fen-${version}-${artifactSystem}"
         # Nix's link wrapper can leave dead store-path strings in the ELF string
         # table. Rewrite them in place, keeping the byte length stable so the
         # appended ZIP offsets remain valid.
         perl -0pi -e 's#/nix/store#/no-/store#g' \
           "$out/bin/fen" "$out/bin/fen-${version}-${artifactSystem}"
+      '' + ''
         runHook postInstall
       '';
 
@@ -331,7 +339,7 @@ let
         description = "Single-file Lua/Fennel coding agent CLI";
         homepage = "https://github.com/acmiyaguchi/fen";
         license = lib.licenses.mit;
-        platforms = [ "x86_64-linux" "aarch64-linux" "armv7l-linux" ];
+        platforms = [ "x86_64-linux" "aarch64-linux" "armv7l-linux" "aarch64-darwin" "x86_64-darwin" ];
         mainProgram = "fen";
       };
     };
