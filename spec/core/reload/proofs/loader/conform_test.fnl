@@ -18,8 +18,13 @@
 ;; the next pause, with the trace's later injections, and an edit the trace
 ;; makes in between lands with the same effect.
 ;; Traces come from the model's `step` and from conform.qnt's `quietStep`,
-;; whose reloads mostly finish. --negative (FEN_SPEC_CONFORM_CORRUPT=1)
-;; replays traces of a model whose failed owner keeps its swapped modules.
+;; whose reloads mostly finish. conform.qnt's `scenarios` add one trace per
+;; named scenario (helper edit, failed owner beside a committed one, clean
+;; retry, edit during a reload) with checks of shallow rollback and the
+;; recorded mix, and two seeded loader faults (a stale fingerprint, a lost
+;; registration) must fail at the step they corrupt; FEN_SPEC_LOADER_SEED
+;; replays one unguarded. --negative (FEN_SPEC_CONFORM_CORRUPT=1) replays
+;; traces of a model whose failed owner keeps its swapped modules.
 (local fennel (require :fennel))
 (local testing (require :fen.testing))
 (local test-api (require :fen.testing.api))
@@ -88,9 +93,13 @@
                                   (itf v))
       (collect [k v (pairs x)] k (itf v))))
 
+;; conform.qnt's scenarios wrap edit and request.
+(local ACTION-ALIASES {:flip :edit :req :request})
+
 (fn decode-state [raw]
   "The model's variables by name, the action taken and its nondet picks."
-  (let [st {:action (. raw "mbt::actionTaken") :picks {}}]
+  (let [action (. raw "mbt::actionTaken")
+        st {:action (or (. ACTION-ALIASES action) action) :picks {}}]
     (each [k v (pairs raw)]
       (let [name (string.match k "::([^:]+)$")]
         (when (and name (not (string.find k "^mbt::")))
@@ -103,8 +112,11 @@
 ;; ---- temporary modules ----
 
 (fn plain-source [m v]
-  (.. "(when (. _G.FEN_SPEC_LOADERCONF_FAIL " m ")\n"
-      "  (error \"injected failure " m "\"))\n" "{:version " v "}\n"))
+  ;; Each run of the body counts itself outside its table, a side effect a
+  ;; shallow rollback does not undo.
+  (.. "(local runs _G.FEN_SPEC_LOADERCONF_RUNS)\n" "(tset runs " m
+      " (+ 1 (or (. runs " m ") 0)))\n" "(when (. _G.FEN_SPEC_LOADERCONF_FAIL "
+      m ")\n" "  (error \"injected failure " m "\"))\n" "{:version " v "}\n"))
 
 (fn entry-source [o v]
   ;; The register fn resolves its helper at call time and registers one
@@ -176,7 +188,7 @@
                :change-summary reload.change-summary
                :fps state.reload-fingerprints
                :failures state.reload-core-failures}
-        env {: dir : files : by-name :fail {} :first {} :via {}}]
+        env {: dir : files : by-name :fail {} :first {} :via {} :runs {}}]
     (finally (fn []
                (set fennel.path saved.fennel-path)
                (set lifecycle.core-reloadable? saved.reloadable)
@@ -189,6 +201,7 @@
                (set state.reload-fingerprints saved.fps)
                (set state.reload-core-failures saved.failures)
                (set _G.FEN_SPEC_LOADERCONF_FAIL nil)
+               (set _G.FEN_SPEC_LOADERCONF_RUNS nil)
                (set _G.FEN_SPEC_LOADERCONF_API nil)
                (each [_ m (ipairs ALL)]
                  (tset package.loaded (module-name m) nil))
@@ -198,6 +211,7 @@
                (testing.rmtree dir)))
     (set fennel.path (.. dir "/?.fnl;" fennel.path))
     (set _G.FEN_SPEC_LOADERCONF_FAIL env.fail)
+    (set _G.FEN_SPEC_LOADERCONF_RUNS env.runs)
     (set _G.FEN_SPEC_LOADERCONF_API
          (fn [real]
            (setmetatable {:emit (fn [ev]
@@ -278,6 +292,26 @@
                                    summary)))
     env))
 
+(fn seed! [env p]
+  "A seeded loader fault for the negative controls, applied once at the
+   extension pass's yield right after the faulty commit: a stale fingerprint
+   puts back the module's fingerprint from before the request; a lost
+   registration drops the owner's helper command."
+  (let [seed env.seed]
+    (when (and seed (not seed.applied?))
+      (case seed.kind
+        :stale-fingerprint (when (and (= p.phase :extension-module)
+                                      (= p.module (module-name seed.module)))
+                             (let [key (.. "module:" (module-name seed.module))]
+                               (tset state.reload-fingerprints key
+                                     (. env.fps-before key))
+                               (set seed.applied? true)))
+        :lost-registration
+        (when (and (= p.phase :extension) (= p.name (owner-name seed.owner)))
+          (tset state.commands-extra (command-name seed.owner 0) nil)
+          (set seed.applied? true))
+        _ (error (.. "unknown seed " (tostring seed.kind)))))))
+
 (fn run-state [env]
   {:busy? false
    :agent {:messages [{:role :user}]}
@@ -307,6 +341,7 @@
                             (probe! env :ext-enter)
                             (set m.yield
                                  (fn [p]
+                                   (seed! env p)
                                    (set env.pos
                                         (.. "ext:" (tostring p.phase) ":"
                                             (tostring (or p.module p.name))))
@@ -348,10 +383,16 @@
     (write-version! env m (. st.disk m))
     (tset package.loaded (module-name m) nil))
   (tset package.loaded SESSIONS-MOD nil)
+  (each [k (pairs env.runs)] (tset env.runs k nil))
+  (set env.seed nil)
   (set env.events [])
   (set env.tables (fcollect [m 0 (- NC 1)] (require (module-name m))))
   (reload.snapshot-core!)
   (loader.load! {} {:interactive? true})
+  (set env.otables
+       (collect [_ m (ipairs ALL)]
+         (when (>= m NC)
+           (values m (. package.loaded (module-name m))))))
   (assert (. state.commands-extra :reload) "/reload not registered")
   (set env.state (run-state env))
   (set env.co nil)
@@ -422,6 +463,9 @@
                               (. state.reload-core-failures (module-name m)))
                         (.. where " coreFail " m)))
     (each [_ m (ipairs ALL)]
+      (when (>= m NC)
+        (assert.are.equal (. env.otables m) (. package.loaded (module-name m))
+                          (.. where " identity " m)))
       (assert.are.equal (. st.loaded m) (module-version m)
                         (.. where " loaded " m))
       (assert.are.equal (. st.fp m) (fp-version m) (.. where " fp " m))
@@ -559,6 +603,9 @@
                              env.state)
   (assert.is_true env.state.busy? (.. where " busy"))
   (set env.co env.state.turn)
+  (set env.fps-before (collect [k v (pairs (or state.reload-fingerprints {}))]
+                        k
+                        v))
   (assert.are.equal :suspended (coroutine.status env.co) where)
   (set env.hid (. (tasks.holder) :hid))
   (set env.pos :dispatched))
@@ -642,13 +689,19 @@
       (add :retry-sentinel-committed))
     out))
 
-(fn replay [env path seen]
-  (let [states (icollect [_ raw (ipairs (. (json.decode (testing.read-file! path))
-                                           :states))]
-                 (decode-state raw))
+(fn read-states [path]
+  (icollect [_ raw (ipairs (. (json.decode (testing.read-file! path)) :states))]
+    (decode-state raw)))
+
+(fn replay [env path seen ?opts]
+  "Replay one trace. ?opts: :tag names it in failures, :seed seeds a loader
+   fault, :finish (fn [env states]) runs before the clean convergence."
+  (let [opts (or ?opts {})
+        states (read-states path)
         expected (expected-positions states)
-        tag (string.match path "[^/]*$")]
+        tag (or opts.tag (string.match path "[^/]*$"))]
     (reset! env (. states 1))
+    (set env.seed opts.seed)
     (check! env (. states 1) (.. tag " step 0"))
     ;; The index of the state the code has run ahead to, if any.
     (var ahead nil)
@@ -683,6 +736,7 @@
               (clear-injections! env)))
         (when (and (. expected i) (not (and ahead (< i ahead))))
           (check! env st where))))
+    (when opts.finish (opts.finish env states))
     (converges! env (.. tag " end"))))
 
 (fn model-dir [finally]
@@ -706,25 +760,207 @@
                             (read-file "spec/core/reload/proofs/loader/conform.qnt"))
         loader-dir)))
 
+;; ---- named scenarios and seeded faults ----
+
+(local H0 (omod 0 0))
+(local H1 (omod 1 0))
+
+(fn first-reload-end [states]
+  "The model state after the first reload's last step."
+  (var found nil)
+  (each [i st (ipairs states) &until found]
+    (when (and (> i 1) (= st.pc IDLE) (not= st.outcome ""))
+      (set found st)))
+  found)
+
+(fn all-fresh? [st]
+  (accumulate [ok true _ m (ipairs ALL)]
+    (and ok (= (. st.loaded m) (. st.disk m)))))
+
+;; Each scenario of conform.qnt's `scenarios` module, with what its trace
+;; must show beyond the step-by-step comparison: the model side keeps the
+;; scenario from going vacuous, the code side checks what the model cannot
+;; express (a module body's side effects outside its table).
+(local SCENARIOS
+       [{:name :helperEdit
+         :finish (fn [env states]
+                   (let [s0 (. states 1)
+                         st (. states (length states))]
+                     (assert.are.equal :ok st.outcome)
+                     (assert (not= (. s0.regs H0) (. st.regs H0))
+                             "owner 0 re-registered against its new helper")
+                     (assert.are.equal 2 (. env.runs H0)
+                                       "owner 0's helper re-ran")
+                     (assert.are.equal 1 (. env.runs H1)
+                                       "owner 1 took the fast path")))}
+        {:name :mixedOwners
+         :finish (fn [env states]
+                   (let [s0 (. states 1)
+                         st (. states (length states))]
+                     ;; A recorded mix, not a global rollback.
+                     (assert.are.equal :failed st.outcome)
+                     (assert.are.equal :stale (. st.ostat 0))
+                     (assert.are.equal :loaded (. st.ostat 1))
+                     (assert (not= (. st.disk H0) (. st.loaded H0))
+                             "owner 0's helper rolled back")
+                     (assert.are.equal (. s0.loaded H0) (. st.loaded H0))
+                     (assert.are.equal (. s0.regs H0) (. st.regs H0))
+                     (assert.are.equal (. st.disk H1) (. st.loaded H1))
+                     (assert (not= (. s0.loaded H1) (. st.loaded H1))
+                             "owner 1 committed its new helper")
+                     (assert.are.equal (. st.disk H1) (. st.regs H1))
+                     ;; Shallow: the table and its fields are back, the
+                     ;; failed attempt's body ran and its side effect stays.
+                     (assert.are.equal (. env.otables H0)
+                                       (. package.loaded (module-name H0)))
+                     (assert.are.equal (. s0.loaded H0) (module-version H0))
+                     (assert.are.equal 2 (. env.runs H0)
+                                       "the failed attempt ran owner 0's helper")))}
+        {:name :cleanRetry
+         :finish (fn [env states]
+                   (let [mid (first-reload-end states)
+                         st (. states (length states))]
+                     (assert.are.equal :failed mid.outcome)
+                     (assert.are.equal :ok st.outcome)
+                     (assert (all-fresh? st) "retry left a fresh start")
+                     (assert.are.equal :loaded (. st.ostat 0))
+                     (assert.are.equal 3 (. env.runs H0)
+                                       "the retry re-ran owner 0's helper")))}
+        {:name :editDuringReload
+         :finish (fn [_env states]
+                   (let [mid (first-reload-end states)
+                         st (. states (length states))]
+                     (assert.are.equal :ok mid.outcome)
+                     (assert.are.equal SENT (. mid.fp H1)
+                                       "the edited helper kept the sentinel")
+                     (assert.are.equal (. mid.disk H1) (. mid.loaded H1))
+                     (assert.are.equal :ok st.outcome)
+                     (assert.are.equal (. st.disk H1) (. st.fp H1)
+                                       "the retry committed its fingerprint")))}])
+
+;; Seeded loader faults on the helperEdit trace. Each must fail the replay at
+;; the step it corrupts, named by the model step and the record compared.
+(local SEEDS {:stale-fingerprint {:seed {:kind :stale-fingerprint :module H0}
+                                  :field (.. " fp " H0)
+                                  :at (fn [prev st]
+                                        (and (= st.action :stepMod)
+                                             (= prev.oi 0) (= prev.mi 0)))}
+              :lost-registration {:seed {:kind :lost-registration :owner 0}
+                                  :field (.. " regs " H0)
+                                  :at (fn [prev st]
+                                        (and (= st.action :stepRegister)
+                                             (= prev.oi 0)))}})
+
+(local SEED-NAMES [:stale-fingerprint :lost-registration])
+
+(local seed-env (os.getenv :FEN_SPEC_LOADER_SEED))
+
+(fn scenario-traces [finally names]
+  "One trace per named scenario, by name."
+  (let [paths (testing.quint-traces {:cwd (model-dir finally)
+                                     :model "conform.qnt"
+                                     :main :scenarios
+                                     :init :start
+                                     :mbt true
+                                     :samples 1
+                                     :samples-env false
+                                     :max-steps 80
+                                     :runs (icollect [_ n (ipairs names)]
+                                             {:step n})}
+                                    finally)
+        by-name {}]
+    (each [_ path (ipairs paths)]
+      (let [i (tonumber (string.match path "run(%d+)_[^/]*$"))]
+        (assert (and i (. names i)) (.. "unexpected trace " path))
+        (tset by-name (. names i) path)))
+    (each [_ n (ipairs names)]
+      (assert (. by-name n) (.. "no trace for " n)))
+    by-name))
+
+(fn first-divergent-where [path at]
+  "The replay's name for the first step `at` matches."
+  (let [states (read-states path)]
+    (var found nil)
+    (for [i 2 (length states) &until found]
+      (let [st (. states i)]
+        (when (at (. states (- i 1)) st)
+          (set found (string.format "helperEdit step %d %s" (- i 1) st.action)))))
+    (assert found "the seeded step is not in the trace")
+    found))
+
+(fn seed-of [name]
+  (let [s (. SEEDS name)]
+    (assert s (.. "unknown FEN_SPEC_LOADER_SEED " name))
+    (collect [k v (pairs s.seed)] k v)))
+
+(fn replay-random [finally]
+  (let [env (install! finally)
+        seen {}
+        paths (testing.quint-traces {:cwd (model-dir finally)
+                                     :init :init
+                                     :mbt true
+                                     :samples 40
+                                     :max-steps 80
+                                     :runs [{:model "model.qnt"
+                                             :main :main
+                                             :step :step}
+                                            {:model "conform.qnt"
+                                             :main :conform
+                                             :step :quietStep}]}
+                                    finally)]
+    (each [_ path (ipairs paths)]
+      (replay env path seen))
+    (each [_ c (ipairs CASES)]
+      (assert (. seen c) (.. "no trace exercised " c)))))
+
+(fn replay-scenarios [finally]
+  (let [env (install! finally)
+        names (icollect [_ sc (ipairs SCENARIOS)] sc.name)
+        paths (scenario-traces finally names)]
+    (each [_ sc (ipairs SCENARIOS)]
+      (replay env (. paths sc.name) {} {:tag sc.name :finish sc.finish}))))
+
+(fn reject-seeds [finally]
+  (let [env (install! finally)
+        path (. (scenario-traces finally [:helperEdit]) :helperEdit)]
+    (each [_ name (ipairs SEED-NAMES)]
+      (let [where (first-divergent-where path (. SEEDS name :at))
+            seed (seed-of name)
+            (ok? err) (pcall replay env path {} {:tag :helperEdit : seed})
+            err (tostring err)]
+        (assert seed.applied? (.. name ": the seed never applied"))
+        (assert (not ok?) (.. name ": the seeded replay passed"))
+        (assert (string.find err (.. where (. SEEDS name :field)) 1 true)
+                (.. name ": expected a failure at " where (. SEEDS name :field)
+                    ", got: " err))))))
+
+(fn cleanups [f]
+  "Run (f finally*), where finally* stacks cleanups: busted keeps only the
+   last fn given to `finally`, and install!, model-dir and quint-traces each
+   register one. They run in reverse order."
+  (let [fns []]
+    (finally #(for [i (length fns) 1 -1] ((. fns i))))
+    (f #(table.insert fns $1))))
+
 (describe "/reload loader model conformance #slow #spec"
           (fn []
-            (it "replays random loader-model traces through the real /reload"
-                (fn []
-                  (let [env (install! finally)
-                        seen {}
-                        paths (testing.quint-traces {:cwd (model-dir finally)
-                                                     :init :init
-                                                     :mbt true
-                                                     :samples 40
-                                                     :max-steps 80
-                                                     :runs [{:model "model.qnt"
-                                                             :main :main
-                                                             :step :step}
-                                                            {:model "conform.qnt"
-                                                             :main :conform
-                                                             :step :quietStep}]}
-                                                    finally)]
-                    (each [_ path (ipairs paths)]
-                      (replay env path seen))
-                    (each [_ c (ipairs CASES)]
-                      (assert (. seen c) (.. "no trace exercised " c))))))))
+            (if seed-env
+                ;; FEN_SPEC_LOADER_SEED=<seed> reproduces a negative control
+                ;; unguarded: the replay must fail at the seeded step.
+                (it (.. "replays helperEdit with the seeded " seed-env)
+                    (fn []
+                      (cleanups (fn [finally]
+                                  (let [env (install! finally)
+                                        path (. (scenario-traces finally
+                                                                 [:helperEdit])
+                                                :helperEdit)]
+                                    (replay env path {}
+                                            {:tag :helperEdit
+                                             :seed (seed-of seed-env)}))))))
+                (do
+                  (it "replays random loader-model traces through the real /reload"
+                      #(cleanups replay-random))
+                  (it "replays the named loader scenarios through the real /reload"
+                      #(cleanups replay-scenarios))
+                  (it "rejects a seeded stale fingerprint and a lost registration at the step they corrupt"
+                      #(cleanups reject-seeds))))))

@@ -163,6 +163,58 @@ A closed item records its check and the exact domain that check covers.
   [conform.sh](../spec/core/reload/proofs/loader/conform.sh) replays 100 traces of each kind, and `--negative` replays traces of a model whose failed owner keeps its swapped modules, which must fail.
   The domain is the sampled traces of one instance, with the unmodeled `sessions` fixture owner, stand-in providers and agent factory, and fingerprints narrowed to the temporary files.
 
+- [x] **12. Replay named loader scenarios and reject seeded loader faults.** The prerequisite loader model and its proof target landed on main in 8600a62a ("spec(core): prove the loader model with edits during a reload and the general phase mapping").
+  The same [conform_test.fnl](../spec/core/reload/proofs/loader/conform_test.fnl) replays one trace for each named scenario of the `scenarios` module in [conform.qnt](../spec/core/reload/proofs/loader/conform.qnt).
+  A scenario flips sources to their other version, requests `/reload` and otherwise takes the one enabled reload step without an injected failure, so every scenario step is a step of the model's `step`.
+  The scenarios are `helperEdit`, an edit to owner 0's helper, and `mixedOwners`, where owner 0's entry raises after its edited helper reloaded while owner 1's edited helper commits.
+  `cleanRetry` runs `mixedOwners` and then a `/reload` without edits or failures, and `editDuringReload` edits owner 1's helper back after owner 1's pass observed it and then retries.
+  Beyond the comparison at every pause, each scenario checks what it is for, so it cannot go vacuous if the model changes.
+  `mixedOwners` must end `failed` with owner 0 `stale` on its old helper, fingerprints and registrations and owner 1 `loaded` on its new helper, a recorded mix rather than a global rollback.
+  Its rollback must be shallow: owner 0's helper keeps its table identity and its old top-level fields, while a counter that the module body bumps outside its table shows the failed attempt ran.
+  `cleanRetry` must end `ok` with a fresh start, and `editDuringReload` must commit the retry sentinel for the edited helper and its fingerprint on the retry.
+  Every check now also compares the table identity of each owner module with the one loaded at the start of the trace.
+  Two seeded loader faults must each fail the `helperEdit` replay at the step they corrupt, and the test computes that step from the trace.
+  A stale fingerprint puts back owner 0's helper fingerprint from before the request right after the loader commits it, and must fail at `helperEdit step 9 stepMod fp 2`.
+  A lost registration drops owner 0's helper command after its register fn, and must fail at `helperEdit step 12 stepRegister regs 2`.
+  The seeds act at the extension pass's yield right after the faulty commit, so no earlier comparison can see them.
+  `FEN_SPEC_LOADER_SEED=stale-fingerprint` or `FEN_SPEC_LOADER_SEED=lost-registration` with `fennel scripts/test/run-tests.fnl spec/core/reload/proofs/loader/conform_test.fnl` reproduces either failure unguarded; the trace is deterministic for the default seed `0x5eed`.
+  Under `conform.sh --negative` the `mixedOwners` replay also fails, at `mixedOwners step 11 stepMod loaded 2`, its first divergent step.
+  `make check-spec SPECS=spec/core/reload/proofs/loader` runs the test through [conform.sh](../spec/core/reload/proofs/loader/conform.sh) in both modes, and `make test-all` and `make check` run it with 40 random traces of each kind.
+  Busted keeps only the last `finally` of a test, so the test now stacks its cleanups, and the fixture no longer leaks across tests.
+
+  The replay maps the model onto the loader as follows.
+
+  | Model | Loader input or observation |
+  | --- | --- |
+  | `disk`, `edit(m, v)` | the temporary module's source file, written with version v |
+  | `loaded` | the `version` field of the module's `package.loaded` table, whose identity must not change |
+  | `fp` | `state.reload-fingerprints["module:<name>"]`: a version's source fingerprint, missing for `NONE`, `RETRY-FINGERPRINT` for `SENT` |
+  | `coreFail` | an entry in `state.reload-core-failures` |
+  | `regs` | the `version` of the owner module's command in `state.commands-extra`, `NONE` when absent |
+  | `ostat` | `state.extensions[<owner>].status` |
+  | `holder`, `cancelReq` | the scheduler's exclusive holder and `tasks.cancel-requested?` |
+  | `outcome` | the `/reload` summary text, a `cancelled` event or the error the job raised |
+  | `first` | discovery's `:first-party` source for the owner |
+  | `request`, `cancel` | dispatching `/reload [--all] [--recover registries]`, `tasks.cancel-current!` |
+  | `stepPre`, `stepCancelled` | the `:reload-start` yield |
+  | `stepRecover` | a probe before `recover!` |
+  | `stepStart`, `stepCoreSkip`, `stepAfterCore` | probes on entry to and exit from `reload-core!` |
+  | `stepCompile`, `stepCompileFail` | the compiler stub, which compiles in-process or fails |
+  | `stepCoreOk`, `stepCoreFail` | the core pass's yield after module `ci`, with `v` choosing the compiled overlay or `require` and a failure raised in the module body |
+  | `stepPlan` | a probe after `clear-reload-modules!` observes the owner's modules |
+  | `stepMod` | the `:extension-module` yield after a module reloads in place, with a failure raised in the module body |
+  | `stepRegister`, a failed owner | the loader's `:extension` yield after the owner, with a failure raised in the register fn after its registrations |
+  | `stepPassEnd`, `stepAfterExt`, `stepRebuild`, `stepDone` | the exit of the extension pass, the `only-names` pass, the agent factory stub and the job's end |
+
+  Some model state and steps are not observable.
+  The observation `obs`, the compiler batch's `src` and `srcRead`, the owner snapshot and `hadOld`, the failure flags and the ghosts are internal, and the replay sees them only through the fingerprints, versions, registrations and outcome they lead to.
+  The control variables `ci`, `oi`, `mi`, `osub` and `reloadAll` map to the position the code pauses at rather than to a record.
+  The code does not pause at `stepModsDone`, inside an owner's fast path, or between a successful register fn and the next owner, so the replay runs ahead over those steps as in item 11.
+  Recovery empties the owner records, and the model keeps the old status until the owner records again.
+  This is sampled Fennel observation of one instance, four named traces and two seeded faults, not a proof.
+  The loader induction in item 10 covers the model only, and nothing here extends it to the code.
+  The domain excludes the same features as item 11, plus first-party raises, cancels and recovery in the named scenarios, which only the random traces reach.
+
 ## Owner rollback and global recovery
 
 Owner rollback is the failure path of an extension pass.
@@ -192,9 +244,11 @@ The core pass drops failure records for modules no longer loaded, since only rel
 - The loader model is proved for three fixed instances, and larger module and owner sets rely on the per-module and per-owner symmetry of its steps, which is not mechanized.
   A finite-state checker cannot cover every size, and a parametric proof needs a proof assistant or a cutoff theorem for this model.
 - The loader model is a proof about a model of the loader.
-  The code's conformance to it is tested on sampled traces of one instance, not proved, and the replay's run-ahead segments rest on the argument that the steps they skip read no source.
+  The code's conformance to it is tested on sampled traces and four named scenarios of one instance, not proved, and the replay's run-ahead segments rest on the argument that the steps they skip read no source.
 - Owner rollback is shallow, so state that a re-run module body mutates below its table's top level, or outside its own table, is not restored.
-  The loader model treats a module as its version and so cannot express such state, and no check covers such a module.
+  The loader model represents a module by its version and cannot express such state.
+  The mixed-owner replay in item 12 checks one external counter.
+  Mutations of nested tables remain outside that check.
 - No reload is globally atomic across the core pass and extension owners, and the phase model admits that only as a recorded mix.
 - The command replay covers cancel points, `recover!` and the extension pass only for its named scenarios, one trace each.
   It has no helper module and no second owner, and its cancels during recovery, the compiler batch, pass starts, the rebuild and the agent factory arrive at probe yields.

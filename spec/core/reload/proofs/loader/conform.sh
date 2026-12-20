@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs this domain's conformance test for check-spec; see spec/README.md#conformance.
-# conform_test.fnl replays random loader-model traces through the real /reload.
+# conform_test.fnl replays random loader-model traces and conform.qnt's named
+# scenarios through the real /reload, and rejects two seeded loader faults.
 # --negative replays traces of a model whose failed owner keeps its swapped
 # modules, and the replay must then fail.
 set -eu
