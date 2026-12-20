@@ -33,6 +33,7 @@ onboarding.
 - [Development workflow](development.md) — dev workflow, hot reload, checks, TUI stall diagnostics, statistical profiling, and Nix result symlinks.
 - [TUI design guide](tui.md) — terminal UI spatial model, affordances, extension surfaces, recovery, and testing direction.
 - [Architecture notes](architecture.md) — module map, canonical types, reloadable microkernel, design principles.
+- [Kernel simplification](kernel-simplification.md) — decisions, measurements and regression checks for the current review.
 - [Formal core](formal-core.md) — transitions, projections, refinement, evidence and a template for new contracts.
 - [formal-core-v1 boundary](formal-core-v1.md) — discrepancy register for the formal-core-v1 milestone scope.
 - [Formal-core verification](verification.md) — release procedure, tool versions, bounds, seeds and negative controls.
