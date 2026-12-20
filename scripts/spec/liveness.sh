@@ -8,7 +8,9 @@
 #              model must violate the property (the check is not vacuous).
 #
 # Needs quint and TLC + a JDK. If `tlc` is not on PATH, runs quint inside
-# `nix shell nixpkgs#tlaplus nixpkgs#jdk`. Env: QUINT (default quint).
+# `nix shell --inputs-from . nixpkgs#tlaplus nixpkgs#jdk`, so TLC and the JDK
+# come from the nixpkgs pinned in flake.lock, not the user's flake registry.
+# Fails if no property or mutant was checked. Env: QUINT (default quint).
 set -u
 DIR=${1:-spec/core/tasks/proofs/liveness}
 QUINT=${QUINT:-quint}
@@ -18,7 +20,7 @@ trap 'rm -rf "$TMP"' EXIT
 if command -v tlc >/dev/null 2>&1 && command -v java >/dev/null 2>&1; then
   run() { yes | "$QUINT" verify --backend tlc --main liveness --temporal "$2" "$1"; }
 else
-  run() { yes | nix shell nixpkgs#tlaplus nixpkgs#jdk --command "$QUINT" verify --backend tlc --main liveness --temporal "$2" "$1"; }
+  run() { yes | nix shell --inputs-from . nixpkgs#tlaplus nixpkgs#jdk --command "$QUINT" verify --backend tlc --main liveness --temporal "$2" "$1"; }
 fi
 
 fail=0
@@ -47,4 +49,7 @@ done >"$TMP/mut.log"
 cat "$TMP/mut.log"
 
 grep -q '^FAIL' "$TMP/props.log" "$TMP/mut.log" && fail=1
+# An empty or missing table must not pass as zero checks.
+grep -q '^ok' "$TMP/props.log" || { echo "FAIL  no temporal property checked"; fail=1; }
+grep -q '^ok' "$TMP/mut.log" || { echo "FAIL  no temporal mutant checked"; fail=1; }
 exit $fail

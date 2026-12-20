@@ -57,16 +57,27 @@
 (local proc (require :lib.proc))
 (local {: env : q} proc)
 
+(fn number-env [name default]
+  "A numeric setting; a value that is not a number is an error, never a
+   silent fallback to the default."
+  (let [v (env name default)]
+    (or (tonumber v) (do
+                       (io.stderr:write (.. "error: " name "=" v
+                                            " is not a number\n"))
+                       (os.exit 2)))))
+
 (local QUINT (env :QUINT :quint))
-(local SAMPLES (tonumber (env :SPEC_SAMPLES :10000)))
+(local SAMPLES (number-env :SPEC_SAMPLES :10000))
 (local STEPS (env :SPEC_STEPS :20))
 (local SEED (env :SPEC_SEED :0x5eed))
-(local JOBS (tonumber (env :SPEC_JOBS (tostring (proc.cpu-count 4)))))
-(local SHARDS (tonumber (env :SPEC_SHARDS :1)))
-(local FIXED-SHARDS (tonumber (env :SPEC_FIXED_SHARDS :2)))
+(local JOBS (number-env :SPEC_JOBS (tostring (proc.cpu-count 4))))
+(local SHARDS (number-env :SPEC_SHARDS :1))
+(local FIXED-SHARDS (number-env :SPEC_FIXED_SHARDS :2))
 (local BACKEND (env :SPEC_BACKEND :rust))
-(local PROOF-SAMPLES (tonumber (env :SPEC_PROOF_SAMPLES :2000)))
-(local FIX-SAMPLES (tonumber (env :SPEC_FIX_SAMPLES :2000)))
+(local PROOF-SAMPLES (number-env :SPEC_PROOF_SAMPLES :2000))
+(local FIX-SAMPLES (number-env :SPEC_FIX_SAMPLES :2000))
+(number-env :SPEC_STEPS :20)
+(number-env :SPEC_SEED :0x5eed)
 (local MUTANTS? (= (env :SPEC_MUTANTS :0) :1))
 ;; A violated row whose invariant a witness in the same dir refutes
 ;; (`not(X::<invariant>)`) is already a deterministic counterexample, so the
@@ -78,6 +89,11 @@
 
 (fn violation? [log]
   (not= nil (string.find (.. "\n" log) "\n%[violation%]")))
+
+(fn seed-label [shards]
+  (if (= shards 1)
+      (.. "seed " SEED)
+      (.. "seeds " SEED "+0.." (- shards 1))))
 
 (fn esc [s]
   (pick-values 1 (string.gsub s "[%^%$%(%)%%%.%[%]%*%+%-%?]" "%%%0")))
@@ -116,7 +132,8 @@
              (if (= got expect)
                  (table.insert slot
                                (.. "ok   " dir " " main "." inv " (" got tag
-                                   ")"))
+                                   ") [samples " (or ?samples SAMPLES) ", seed "
+                                   (or ?seed SEED) "]"))
                  (do
                    (table.insert slot
                                  (.. "FAIL " dir " " main "." inv ": expected "
@@ -156,7 +173,8 @@
                        (each [_ i (ipairs invs)]
                          (table.insert slot
                                        (.. "ok   " dir " " main "." i
-                                           " (holds)")))
+                                           " (holds) [samples " budget ", "
+                                           (seed-label shards) "]")))
                        nil)
                      (let [bad (tostring (+ seed0
                                             (math.min (table.unpack failed))))]
@@ -170,12 +188,16 @@
   {:cmd (.. (q QUINT) " test --backend=" (q BACKEND)
             " --main=witnesses --match='Test$' " (q (.. dir :/witnesses.qnt)))
    :done (fn [code log]
-           (if (= code 0)
+           (local passed
+                  (length (icollect [_ l (ipairs (proc.split-lines log))]
+                            (when (string.find l "^ *ok ") l))))
+           (if (and (= code 0) (< 0 passed))
                (table.insert slot
-                             (.. "ok   " dir " witnesses: "
-                                 (length (icollect [_ l (ipairs (proc.split-lines log))]
-                                           (when (string.find l "^ *ok ") l)))
-                                 " passed"))
+                             (.. "ok   " dir " witnesses: " passed " passed"))
+               (= code 0)
+               (table.insert slot
+                             (.. "FAIL " dir
+                                 " witnesses: no witness run matched 'Test$'"))
                (do
                  (table.insert slot (.. "FAIL " dir " witnesses"))
                  (table.insert slot
@@ -205,11 +227,13 @@
                  (violation? log)
                  (table.insert slot
                                (.. "ok   " dir " mutant caught by " main "."
-                                   inv ": " desc))
+                                   inv ": " desc " [samples " SAMPLES ", seed "
+                                   SEED "]"))
                  (do
                    (table.insert slot
                                  (.. "FAIL " dir " mutant survived (" main "."
-                                     inv "): " desc))
+                                     inv "): " desc " [samples " SAMPLES
+                                     ", seed " SEED "]"))
                    (table.insert slot (proc.tail log 5 not-debug))))
              nil)}))
 
@@ -274,19 +298,30 @@
 ;; ----- Driver -------------------------------------------------------------
 
 (fn spec-dirs [args]
-  (let [given (if (< 0 (length args)) args
-                  (proc.lines "for d in spec/core/*/ spec/core/*/proofs/*/ spec/*/ spec/*/proofs/*/; do echo \"$d\"; done"))]
-    (icollect [_ d (ipairs given)]
-      (let [dir (string.gsub d "/$" "")]
-        (when (and (proc.exists? (.. dir :/model.qnt))
-                   (proc.exists? (.. dir :/checks.tsv)))
-          dir)))))
+  "The spec dirs to check. Discovery skips dirs without model.qnt and
+   checks.tsv; a dir named explicitly must have both, so a typo cannot pass
+   as zero checks."
+  (let [explicit? (< 0 (length args))
+        given (if explicit? args
+                  (proc.lines "for d in spec/core/*/ spec/core/*/proofs/*/ spec/*/ spec/*/proofs/*/; do echo \"$d\"; done"))
+        bad []
+        dirs (icollect [_ d (ipairs given)]
+               (let [dir (string.gsub d "/$" "")]
+                 (if (and (proc.exists? (.. dir :/model.qnt))
+                          (proc.exists? (.. dir :/checks.tsv)))
+                     dir
+                     (do
+                       (when explicit? (table.insert bad dir))
+                       nil))))]
+    (values dirs bad)))
 
 (fn plan [dir slots front back]
   "Append `dir`'s result slots to `slots` and its jobs to `front` (holds-class
    work, queued first) or `back` (violated rows). Returns the check count."
   (let [rows (tsv-rows (.. dir :/checks.tsv))
-        witnesses (or (proc.read (.. dir :/witnesses.qnt)) "")
+        ;; Commented-out runs neither cover an issue nor confirm a row.
+        witnesses (string.gsub (or (proc.read (.. dir :/witnesses.qnt)) "")
+                               "//[^\n]*" "")
         add-slot #(let [s []]
                     (table.insert slots s)
                     s)]
@@ -333,9 +368,20 @@
   (when (not (proc.ok? (.. "command -v " (q QUINT) " >/dev/null 2>&1")))
     (io.stderr:write "error: quint not found (use nix develop, or QUINT=...)\n")
     (os.exit 127))
-  (var dirs (spec-dirs args))
+  (local (found bad) (spec-dirs args))
+  (var dirs found)
   (var fail 0)
   (var total 0)
+  ;; The effective settings, so a log shows what a run actually used.
+  (print (.. "spec settings: samples=" SAMPLES " steps=" STEPS " seed=" SEED
+             " proof-samples=" PROOF-SAMPLES " fix-samples=" FIX-SAMPLES
+             " shards=" SHARDS " fixed-shards=" FIXED-SHARDS " backend=" BACKEND
+             " mutants=" (if MUTANTS? 1 0) " simulate-violated="
+             (if SIMULATE-VIOLATED? 1 0) " replay-traces="
+             (env :SPEC_REPLAY_TRACES "per-harness default") " jobs=" JOBS))
+  (each [_ d (ipairs bad)]
+    (print (.. "FAIL " d ": not a spec dir (needs model.qnt and checks.tsv)"))
+    (set fail (+ fail 1)))
   ;; Optional typecheck pass, for a clean error; every run typechecks anyway.
   (when (= (env :SPEC_TYPECHECK :0) :1)
     (let [results (icollect [_ _ (ipairs dirs)] [])]

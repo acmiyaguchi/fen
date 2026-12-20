@@ -30,6 +30,7 @@ help:
 	@echo '  check-refinement    — check mailbox composition, negative examples and induction'
 	@echo '  check-reload        — strict lint, focused reload/recovery/tasks/session tests, spec/core/reload full check + proofs'
 	@echo '  check-reload-proof  — loader-level reload model: simulation, witnesses, mutants, per-transition induction (~45 min)'
+	@echo '  verify-formal-core  — formal-core release sequence in nix develop (-fast: quick subset); see docs/verification.md'
 	@echo '  check               — fennel-check, strict lint, generated graph freshness, doc + link validation, tests, reload spec'
 	@echo '  lint                — static lint report (layering + hot-reload invariants), waivers included'
 	@echo '  check-lint          — lint self-test + strict lint; fails on any unwaived finding (part of check)'
@@ -220,13 +221,14 @@ check-refinement: check-architecture
 	$(MAKE) verify-spec SPECS="spec/core/composition spec/core/composition/proofs/progress"
 
 # check-spec: simulation, witnesses, coverage, conformance (fast gate).
-# check-spec-full: also mutants, simulated violated rows, 20000 samples.
+# check-spec-full: also mutants, simulated violated rows, 20000 samples unless
+# SPEC_SAMPLES is set (e.g. `make check-spec-full SPEC_SAMPLES=50000`).
 # verify-spec: Apalache proof obligations declared in spec/**/verify.tsv.
 check-spec:
 	fennel scripts/spec/check.fnl $(SPECS)
 
 check-spec-full:
-	SPEC_MUTANTS=1 SPEC_SIMULATE_VIOLATED=1 SPEC_SAMPLES=20000 fennel scripts/spec/check.fnl $(SPECS)
+	SPEC_MUTANTS=1 SPEC_SIMULATE_VIOLATED=1 SPEC_SAMPLES=$${SPEC_SAMPLES:-20000} fennel scripts/spec/check.fnl $(SPECS)
 
 verify-spec:
 	fennel scripts/spec/verify.fnl $(SPECS)
@@ -275,6 +277,15 @@ check-reload-proof:
 # TLC liveness for the session lease (needs nix for TLC + JDK). Not part of `check`.
 check-liveness:
 	sh scripts/spec/liveness.sh
+
+# The formal-core release sequence from a clean checkout, inside nix develop
+# (docs/verification.md). -fast is the quick feedback subset, not a release run.
+.PHONY: verify-formal-core verify-formal-core-fast
+verify-formal-core:
+	nix develop --command fennel scripts/spec/release.fnl
+
+verify-formal-core-fast:
+	nix develop --command fennel scripts/spec/release.fnl --fast
 
 check-docs:
 	@fennel scripts/docs/check-docs.fnl

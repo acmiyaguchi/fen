@@ -25,7 +25,10 @@
 ;;
 ;; Each obligation reports one of: bounded-safe, inductive, counterexample,
 ;; unsupported (Apalache rejected the model), timeout, error. Only bounded-safe
-;; and inductive pass.
+;; and inductive pass. A row whose mode is neither bounded nor inductive, a
+;; named dir that is not a spec dir, or named dirs with no obligations at all
+;; fail. Time budgets need `timeout` (coreutils, in nix develop); without it
+;; the script refuses to run rather than run unbudgeted.
 ;;
 ;; Obligations run on SPEC_VERIFY_JOBS slots (default 4), each with its own
 ;; Apalache server (a JVM with a 4 GB heap, plus Z3); a slot takes the next
@@ -49,7 +52,15 @@
                  [:verify.tsv]))
 
 (fn obligations [args]
-  (let [dirs (if (< 0 (length args)) args
+  (let [dirs (if (< 0 (length args))
+                 (icollect [_ d (ipairs args)]
+                   (let [dir (string.gsub d "/$" "")]
+                     (if (proc.exists? (.. dir :/model.qnt))
+                         d
+                         (do
+                           (io.stderr:write (.. "error: " dir
+                                                " is not a spec dir (no model.qnt)\n"))
+                           (os.exit 2)))))
                  (proc.lines "for d in spec/core/*/ spec/core/*/proofs/*/ spec/*/ spec/*/proofs/*/; do echo \"$d\"; done"))
         out []]
     (each [_ d (ipairs dirs)]
@@ -100,6 +111,7 @@
 (fn obligation-job [results i ob timeout?]
   (let [(main step) (let [(m s) (string.match ob.main "^(.-)@(.+)$")]
                       (if m (values m s) (values ob.main :step)))
+        known-mode? (or (= ob.mode :inductive) (= ob.mode :bounded))
         flags (if (= ob.mode :inductive)
                   (.. "--inductive-invariant=" (q ob.invs) " --max-steps=1")
                   (.. "--invariants "
@@ -110,13 +122,17 @@
     (var started (os.time))
     {:cmd (fn [slot]
             (set started (os.time))
-            (.. (if timeout? (.. "timeout " (q ob.secs) " ") "") (q QUINT)
-                " verify --server-endpoint=localhost:" (+ PORT0 slot -1)
-                " --main=" (q main) " --step=" (q step) " " flags " "
-                (q (.. ob.dir :/model.qnt))))
+            (if (not known-mode?)
+                "echo FEN-VERIFY-BAD-MODE; exit 2"
+                (.. (if timeout? (.. "timeout " (q ob.secs) " ") "") (q QUINT)
+                    " verify --server-endpoint=localhost:" (+ PORT0 slot -1)
+                    " --main=" (q main) " --step=" (q step) " " flags " "
+                    (q (.. ob.dir :/model.qnt)))))
      :done (fn [code res]
              (let [took (- (os.time) started)
-                   got (if (= code 0)
+                   got (if (not known-mode?)
+                           (.. "bad mode " (q ob.mode))
+                           (= code 0)
                            (if (= ob.mode :inductive) :inductive
                                (.. "bounded-safe (" ob.steps " steps)"))
                            (= code 124)
@@ -129,8 +145,8 @@
                                  (string.find low :unsupported 1 true)))
                            :unsupported
                            :error)
-                   head (.. ob.dir " " main ": " ob.invs " -> " got " [" took
-                            "s]")]
+                   head (.. ob.dir " " main " [" ob.mode "]: " ob.invs " -> "
+                            got " [" took "s]")]
                (tset results i
                      (if (or (= got :inductive)
                              (string.find got "^bounded%-safe"))
@@ -146,14 +162,20 @@
       (io.stderr:write (.. "error: " tool
                            " not found (use nix develop, or QUINT=/APALACHE=...)\n"))
       (os.exit 127)))
+  (when (not (proc.ok? "command -v timeout >/dev/null 2>&1"))
+    (io.stderr:write "error: timeout not found; proof time budgets cannot be enforced (use nix develop)\n")
+    (os.exit 127))
   (let [obs (obligations args)]
+    (print (.. "verify settings: jobs=" SLOTS " deep="
+               (if (= (length FILES) 2) 1 0) " files=" (table.concat FILES ",")))
     (when (= 0 (length obs))
       (print "verify: no obligations (no verify.tsv in the given dirs)")
-      (os.exit 0))
+      ;; Named dirs that declare nothing are a mistake, not a pass.
+      (os.exit (if (< 0 (length args)) 1 0)))
     (let [work (proc.mktemp-dir :fen-spec-verify)
           servers (start-servers! work)
           results {}
-          timeout? (proc.ok? "command -v timeout >/dev/null 2>&1")]
+          timeout? true]
       (let [(ok? err) (if servers
                           (pcall proc.pool!
                                  (icollect [i ob (ipairs obs)]
