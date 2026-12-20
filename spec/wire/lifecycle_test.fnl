@@ -22,7 +22,7 @@
 (local json (require :fen.util.json))
 (local wire (require :fen.util.wire))
 (local mock (require :fen.extensions.provider_mock.mock_provider))
-(local steering (require :fen.extensions.steering.service))
+(local tasks (require :fen.core.tasks))
 (local rpc (require :fen.extensions.rpc))
 
 (local MAIN (or (os.getenv :SPEC_WIRE_MAIN) :current))
@@ -32,12 +32,12 @@
 (local STEP-TICKS 200)
 
 ;; Model actions the replay cannot reproduce deterministically in one
-;; process: provider errors and throwing turns, process death (crash, kill,
-;; death at the result line), and steering injection (the real agent drains
-;; its queue at its own loop points, which the model abstracts to one
-;; nondeterministic inject).
-(local UNSUPPORTED {:childInject true
-                    :childTurnError true
+;; process: provider errors and throwing turns, and process death (crash,
+;; kill, death at the result line). Steering runs through the real mailbox
+;; and agent loop: each model request boundary (childRequest, childContinue)
+;; resumes the turn until its next provider request has started, which is
+;; where the agent drains (#699).
+(local UNSUPPORTED {:childTurnError true
                     :childTurnThrow true
                     :childCrash true
                     :envCrashAtResult true
@@ -45,9 +45,6 @@
 
 (fn int [v]
   (if (= (type v) :table) (tonumber (. v "#bigint")) v))
-
-(fn set-items [v]
-  (if (and (= (type v) :table) (. v "#set")) (. v "#set") v))
 
 (fn sv [state name]
   (. state (.. NS name)))
@@ -63,11 +60,12 @@
         :ack (table.insert out (.. "ack " (int e.ref) " " e.status))
         :turnStarted (table.insert out "turn-started")
         :turnComplete (table.insert out "turn-complete")
-        :dropped (table.insert out (.. "dropped ["
-                                       (table.concat (icollect [_ r (ipairs e.refs)]
-                                                       (tostring (int r)))
-                                                     ",")
-                                       "]"))
+        (where (or :dropped :returned)) (table.insert out
+                                                      (.. e.kind " ["
+                                                          (table.concat (icollect [_ r (ipairs e.refs)]
+                                                                          (tostring (int r)))
+                                                                        ",")
+                                                          "]"))
         :injected (table.insert out (.. "injected " (int e.ref)))
         :result (table.insert out "result")
         :exit (table.insert out (.. "exit " e.status))))
@@ -80,20 +78,31 @@
   (let [out []]
     (each [_ ev (ipairs seen)]
       (case ev.type
-        :ready (table.insert out "ready")
-        :control-ack (table.insert out (.. "ack " (n->s ev.ref) " " ev.status))
-        :turn-started (table.insert out "turn-started")
-        :turn-complete (table.insert out "turn-complete")
-        :info (when ev.refs
-                (table.insert out (.. "dropped ["
-                                      (table.concat (icollect [_ r (ipairs ev.refs)]
-                                                      (n->s r))
-                                                    ",")
-                                      "]")))
-        :steering-injected (table.insert out
-                                         (.. "injected " (n->s (or ev.ref 0))))
-        :result (table.insert out "result")
-        :exit (table.insert out (.. "exit " ev.status))))
+        :ready
+        (table.insert out "ready")
+        :control-ack
+        (table.insert out (.. "ack " (n->s ev.ref) " " ev.status))
+        :turn-started
+        (table.insert out "turn-started")
+        :turn-complete
+        (table.insert out "turn-complete")
+        ;; The holder's hand-back at turn end is an `info` whose summary
+        ;; says "returned"; every other `info` with refs is a drop notice.
+        :info
+        (when ev.refs
+          (table.insert out (.. (if (string.find (or ev.summary "") "^returned")
+                                    "returned ["
+                                    "dropped [")
+                                (table.concat (icollect [_ r (ipairs ev.refs)]
+                                                (n->s r))
+                                              ",")
+                                "]")))
+        :steering-injected
+        (table.insert out (.. "injected " (n->s (or ev.ref 0))))
+        :result
+        (table.insert out "result")
+        :exit
+        (table.insert out (.. "exit " ev.status))))
     out))
 
 (fn same? [a b]
@@ -195,12 +204,17 @@
                                      :api-key :test
                                      :tools [(gate-tool ctl)]
                                      :on-event (fn [ev] (events.emit ev))
+                                     ;; as fen.interactive: items carry their tags
                                      :get-steering (fn []
-                                                     (steering.get-steering))
+                                                     (let [(_ items) (tasks.take! :steering)]
+                                                       items))
                                      :get-follow-up (fn []
-                                                      (steering.get-follow-up))
+                                                      (let [(_ items) (tasks.take! :follow-up)]
+                                                        items))
                                      :provider-options {:mock-script script-fn}})
-        state {: agent :opts {}}
+        ;; The session mailbox, as fen.interactive: turns hold the session
+        ;; and steering is queued for and drained from the running turn.
+        state {: agent :opts {} :mailbox? true}
         reader (wire.line-reader event-path)
         receiver (wire.receiver :event)
         sender (wire.sender :control RUN)
@@ -243,6 +257,10 @@
                       (coroutine.yield))
                     (assert (or (done?) (exited?))
                             "replay: the child did not reach the model's step"))
+        count-seen (fn [typ]
+                     (pump!)
+                     (accumulate [m 0 _ ev (ipairs seen)]
+                       (if (= ev.type typ) (+ m 1) m)))
         turn-ended? (fn [k]
                       (fn []
                         (pump!)
@@ -257,50 +275,69 @@
                          c (sv st :c)
                          p (sv st :p)]
                      (case action
-                       :childStart (set started? true)
-                       :childPoll (let [from (int (. (sv prev :c) :ctlRead))
-                                        to (int c.ctlRead)]
-                                    (for [j (+ from 1) to]
-                                      (let [x (. p.ctlFile j)]
-                                        (append! (control-line sender x.kind
-                                                               (int x.seq)
-                                                               x.empty))))
-                                    (coroutine.yield))
-                       :childToolCall (let [k (+ ctl.started 1)]
-                                        (set ctl.tool-ids (+ ctl.tool-ids 1))
-                                        (set ctl.decision
-                                             {:tool-call {:id (.. "g"
-                                                                  ctl.tool-ids)
-                                                          :name :gate}})
-                                        (set ctl.released ctl.started)
-                                        (set ctl.allow true)
-                                        (run-until #(>= ctl.started k))
-                                        (set ctl.allow false))
-                       (where (or :childAnswer :childUnwind)) (let [k (+ 1
-                                                                         (accumulate [m 0 _ ev (ipairs seen)]
-                                                                           (if (= ev.type
-                                                                                  :turn-complete)
-                                                                               (+ m
-                                                                                  1)
-                                                                               m)))]
-                                                                (set ctl.decision
-                                                                     {:text (if c.long
-                                                                                (long-text)
-                                                                                "answer")})
-                                                                (set ctl.released
-                                                                     ctl.started)
-                                                                (set ctl.allow
-                                                                     true)
-                                                                (run-until (turn-ended? k))
-                                                                (set ctl.allow
-                                                                     false))
-                       :childDeadline (do
-                                        (set state.wire-channel.deadline 0)
-                                        (coroutine.yield))
-                       :childFatal (do
-                                     (append! (fatal-line))
-                                     (coroutine.yield))
-                       _ nil)
+                       :childStart
+                       (set started? true)
+                       :childPoll
+                       (let [from (int (. (sv prev :c) :ctlRead))
+                             to (int c.ctlRead)]
+                         (for [j (+ from 1) to]
+                           (let [x (. p.ctlFile j)]
+                             (append! (control-line sender x.kind (int x.seq)
+                                                    x.empty))))
+                         (coroutine.yield))
+                       :childToolCall
+                       (let [k (+ ctl.started 1)]
+                         (set ctl.tool-ids (+ ctl.tool-ids 1))
+                         (set ctl.decision
+                              {:tool-call {:id (.. "g" ctl.tool-ids)
+                                           :name :gate}})
+                         (set ctl.released ctl.started)
+                         (set ctl.allow true)
+                         (run-until #(>= ctl.started k))
+                         (set ctl.allow false))
+                       (where (or :childAnswer :childUnwind))
+                       (let [k (+ 1
+                                  (accumulate [m 0 _ ev (ipairs seen)]
+                                    (if (= ev.type :turn-complete)
+                                        (+ m 1)
+                                        m)))]
+                         (set ctl.decision
+                              {:text (if c.long
+                                         (long-text)
+                                         "answer")})
+                         (set ctl.released ctl.started)
+                         (set ctl.allow true)
+                         (run-until (turn-ended? k))
+                         (set ctl.allow false))
+                       ;; A request boundary: resume until the next provider
+                       ;; request has started (llm-start); the agent drains
+                       ;; one steering line just before it. Releases a gate
+                       ;; tool the turn is parked in.
+                       :childRequest
+                       (let [k (+ 1 (count-seen :llm-start))]
+                         (set ctl.released ctl.started)
+                         (set ctl.allow true)
+                         (run-until #(>= (count-seen :llm-start) k))
+                         (set ctl.allow false))
+                       ;; A natural stop with steering queued: the reply
+                       ;; answers, the stop's poll injects, and the turn
+                       ;; goes on to its next request's boundary.
+                       :childContinue
+                       (let [k (+ 1 (count-seen :llm-start))]
+                         (set ctl.decision {:text "answer"})
+                         (set ctl.allow true)
+                         (run-until #(>= (count-seen :llm-start) k))
+                         (set ctl.allow false))
+                       :childDeadline
+                       (do
+                         (set state.wire-channel.deadline 0)
+                         (coroutine.yield))
+                       :childFatal
+                       (do
+                         (append! (fatal-line))
+                         (coroutine.yield))
+                       _
+                       nil)
                      (when started?
                        (pump!)
                        (let [want (model-events c)
@@ -329,7 +366,9 @@
                              (when (and (= (coroutine.status co) :dead)
                                         (not state.wire-channel.exited?))
                                (set state.wire-channel.exited? true)))}}]
-    (steering.clear-queues!)
+    ;; A fresh mailbox per trace: an earlier trace's abandoned turn must not
+    ;; still hold the session.
+    (tasks.reset!)
     (local code (rpc.run ctx))
     (pump!)
     (wire.close-reader! reader)
@@ -361,12 +400,9 @@
                 (final-text-mismatch last-c seen)))))))
 
 (fn supported? [states]
-  (let [last-c (sv (. states (length states)) :c)]
-    (and (accumulate [ok true _ st (ipairs states)]
-           (and ok (not (. UNSUPPORTED (sv st :lastAction)))))
-         ;; a steer queued mid-turn is injected at the agent's own loop
-         ;; points; only traces whose steers start turns are replayed
-         (= 0 (length (set-items last-c.accepted))))))
+  (do
+    (accumulate [ok true _ st (ipairs states)]
+      (and ok (not (. UNSUPPORTED (sv st :lastAction)))))))
 
 (describe (.. "wire lifecycle replay (" MAIN ") #slow #spec")
           (fn []
@@ -381,6 +417,8 @@
                         failures []]
                     (var replayed 0)
                     (var spilled 0)
+                    (var injected 0)
+                    (var returned 0)
                     (var scenarios {})
                     (each [_ file (ipairs files)]
                       (let [itf (with-open [f (assert (io.open file :r))]
@@ -389,18 +427,33 @@
                         (when (supported? states)
                           (set replayed (+ replayed 1))
                           (tset scenarios (sv (. states 1) :scenario) true)
-                          (when (. (sv (. states (length states)) :c) :spilled)
-                            (set spilled (+ spilled 1)))
-                          (let [msg (replay states)]
+                          (let [last-c (sv (. states (length states)) :c)
+                                has? (fn [kind]
+                                       (accumulate [h false _ e (ipairs last-c.out)]
+                                         (or h (= e.kind kind))))]
+                            (when last-c.spilled (set spilled (+ spilled 1)))
+                            (when (has? :injected)
+                              (set injected (+ injected 1)))
+                            (when (has? :returned)
+                              (set returned (+ returned 1))))
+                          (let [(ok? msg) (pcall replay states)
+                                msg (if ok? msg
+                                        (.. "replay error: " (tostring msg)))]
                             (when msg
+                              (print (.. file ": " msg))
                               (table.insert failures (.. file ": " msg)))))))
                     (let [names (icollect [k _ (pairs scenarios)] k)]
                       (table.sort names)
-                      (print (string.format "wire lifecycle: %d of %d traces replayed (%d spilled; scenarios %s), %d diverge"
+                      (print (string.format "wire lifecycle: %d of %d traces replayed (%d spilled, %d inject steering, %d return steering; scenarios %s), %d diverge"
                                             replayed (length files) spilled
+                                            injected returned
                                             (table.concat names ",")
                                             (length failures))))
                     ;; About a third of `current` traces are supported.
                     (assert.is_true (>= replayed (// (length files) 6))
                                     (.. "only " replayed " traces replayable"))
+                    ;; Steering is exercised, not skipped (#699).
+                    (assert.is_true (and (> injected 0) (> returned 0))
+                                    (.. injected " traces inject and " returned
+                                        " return steering"))
                     (assert.are.same [] [(. failures 1)]))))))

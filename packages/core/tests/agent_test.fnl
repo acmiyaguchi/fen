@@ -134,12 +134,13 @@
         (set n (+ n 1)))))
   n)
 
-(fn drain-coop-with [agent user-msg cancel-fn]
+(fn drain-coop-with [agent user-msg cancel-fn ?counter]
   "Run step inside a coroutine with an optional cancel-fn to completion,
    counting how many times the coroutine yields. Used to prove the loop
    actually releases control between phases rather than running straight
    through. (Cooperative mode is auto-detected by `step` from the active
-   coroutine.)"
+   coroutine.) ?counter.yields tracks the yields so far, so a cancel-fn can
+   fire after the Nth yield however often the loop consults it."
   (let [co (coroutine.create (fn [] (agent-mod.step agent user-msg cancel-fn)))]
     (var yields 0)
     (var final nil)
@@ -151,7 +152,9 @@
             (do
               (set final r)
               (set alive? false))
-            (set yields (+ yields 1)))))
+            (do
+              (set yields (+ yields 1))
+              (when ?counter (set ?counter.yields yields))))))
     (values final yields)))
 
 (fn drain-coop [agent user-msg]
@@ -545,10 +548,9 @@
                         agent (agent-mod.make-agent {:model "mock"
                                                      :api-key :test
                                                      :tools tools})
-                        cancel-state {:n 0}
-                        cancel-fn (fn []
-                                    (set cancel-state.n (+ cancel-state.n 1))
-                                    (>= cancel-state.n 4))]
+                        cancel-state {:yields 0}
+                        ;; Cancelled once the turn has yielded 4 times.
+                        cancel-fn (fn [] (>= cancel-state.yields 4))]
                     (table.insert fake.responses
                                   (tool-use-response [(types.tool-call-block "c1"
                                                                              :worker
@@ -565,7 +567,8 @@
                                                       (types.tool-call-block "c5"
                                                                              :worker
                                                                              {})]))
-                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn)]
+                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn
+                                                           cancel-state)]
                       (assert.are.equal "[cancelled]" final)
                       (assert.are.equal 8 (length agent.messages))
                       (assert.are.equal :tool-result (. agent.messages 3 :role))
@@ -597,15 +600,15 @@
                         agent (agent-mod.make-agent {:model "mock"
                                                      :api-key :test
                                                      :tools tools})
-                        cancel-state {:n 0}
-                        cancel-fn (fn []
-                                    (set cancel-state.n (+ cancel-state.n 1))
-                                    (>= cancel-state.n 3))]
+                        cancel-state {:yields 0}
+                        ;; Cancelled once the turn has yielded 3 times.
+                        cancel-fn (fn [] (>= cancel-state.yields 3))]
                     (table.insert fake.responses
                                   (tool-use-response [(types.tool-call-block "c1"
                                                                              :worker
                                                                              {})]))
-                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn)]
+                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn
+                                                           cancel-state)]
                       (assert.are.equal "[cancelled]" final)
                       (assert.are.equal :tool-result (. agent.messages 3 :role))
                       (assert.is_true (. agent.messages 3 :is-error?))
@@ -627,15 +630,15 @@
                         agent (agent-mod.make-agent {:model "mock"
                                                      :api-key :test
                                                      :tools tools})
-                        cancel-state {:n 0}
-                        cancel-fn (fn []
-                                    (set cancel-state.n (+ cancel-state.n 1))
-                                    (>= cancel-state.n 4))]
+                        cancel-state {:yields 0}
+                        ;; Cancelled once the turn has yielded 4 times.
+                        cancel-fn (fn [] (>= cancel-state.yields 4))]
                     (table.insert fake.responses
                                   (tool-use-response [(types.tool-call-block "c1"
                                                                              :worker
                                                                              {})]))
-                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn)]
+                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn
+                                                           cancel-state)]
                       (assert.are.equal "[cancelled]" final)
                       (assert.are.equal :tool-result (. agent.messages 3 :role))
                       (assert.is_false (. agent.messages 3 :is-error?))
@@ -926,9 +929,9 @@
                         agent (agent-mod.make-agent {:model "mock"
                                                      :api-key :test
                                                      :tools tools})
+                        ;; Raises at the check after the third yield.
                         calls-count {:n 0}
                         cancel-fn (fn []
-                                    (set calls-count.n (+ calls-count.n 1))
                                     (when (>= calls-count.n 3)
                                       (error "boom in yield")))
                         co (coroutine.create (fn []
@@ -956,7 +959,8 @@
                               (set step-err r)
                               (set alive? false))
                             (= (coroutine.status co) :dead)
-                            (set alive? false))))
+                            (set alive? false)
+                            (set calls-count.n (+ calls-count.n 1)))))
                     (assert.is_truthy step-err)
                     (assert.is_truthy (string.find (tostring step-err)
                                                    "boom in yield" 1 true))
@@ -1101,9 +1105,6 @@
                                                                                     :tools tools})
                                                        calls-count {:n 0}
                                                        cancel-fn (fn []
-                                                                   (set calls-count.n
-                                                                        (+ calls-count.n
-                                                                           1))
                                                                    (when (>= calls-count.n
                                                                              3)
                                                                      (error "boom in yield")))
@@ -1131,7 +1132,10 @@
                                                              (set alive? false))
                                                            (= (coroutine.status co)
                                                               :dead)
-                                                           (set alive? false))))
+                                                           (set alive? false)
+                                                           (set calls-count.n
+                                                                (+ calls-count.n
+                                                                   1)))))
                                                    (assert.is_truthy step-err)
                                                    (assert.are.equal :error
                                                                      agent.outcome.status)
@@ -1176,10 +1180,9 @@
                                                      :api-key :test
                                                      :tools (stub-registry poison)
                                                      :on-event on-event})
-                        cancel-state {:n 0}
-                        cancel-fn (fn []
-                                    (set cancel-state.n (+ cancel-state.n 1))
-                                    (>= cancel-state.n 5))]
+                        cancel-state {:yields 0}
+                        ;; Cancelled once the turn has yielded 5 times.
+                        cancel-fn (fn [] (>= cancel-state.yields 5))]
                     (table.insert fake.responses
                                   (types.assistant-message {:api :openai-completions
                                                             :provider :openai
@@ -1191,7 +1194,8 @@
                                                                                              :noop
                                                                                              {})]
                                                             :stop-reason :tool-use}))
-                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn)]
+                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn
+                                                           cancel-state)]
                       (assert.are.equal "[cancelled]" final)
                       (let [first-body (. agent.messages 3 :content 1 :text)
                             cancelled-body (. agent.messages 4 :content 1 :text)]
@@ -1210,14 +1214,14 @@
                                                      :api-key :test
                                                      :tools (stub-registry "")
                                                      :on-event on-event})
-                        cancel-fn (fn []
-                                    true)]
+                        ;; The pre-drain poll consumes this one-shot signal.
+                        signal [true]
+                        cancel-fn (fn [] (table.remove signal))]
                     (set fake.default-response
                          (text-response "should not appear"))
                     (let [co (coroutine.create (fn []
                                                  (agent-mod.step agent "hi"
                                                                  cancel-fn)))]
-                      (coroutine.resume co)
                       (let [(ok? final) (coroutine.resume co)]
                         (assert.is_true ok?)
                         (assert.are.equal :dead (coroutine.status co))
@@ -1237,6 +1241,24 @@
                               (set has-assistant-text? true)))
                           (assert.is_true has-cancelled?)
                           (assert.is_false has-assistant-text?)))))))
+            (it "aborts before taking a follow-up at a cancelled natural stop (#699)"
+                (fn []
+                  (var polls 0)
+                  (let [agent (agent-mod.make-agent {:model "mock"
+                                                     :api-key :test
+                                                     :tools (stub-registry "")
+                                                     :get-steering (fn []
+                                                                     (set polls
+                                                                          (+ polls
+                                                                             1))
+                                                                     [])
+                                                     :get-follow-up (fn []
+                                                                      (error "unexpected drain"))})]
+                    (set fake.default-response (text-response "done"))
+                    ;; The natural-stop steering poll arms cancellation.
+                    (let [final (drain-coop-with agent "hi" #(= polls 2))]
+                      (assert.are.equal "[cancelled]" final)
+                      (assert.are.equal 1 (length fake.calls))))))
             (it "aborts mid-tool-loop without rolling back prior messages"
                 (fn []
                   (let [(log on-event) (record-events)
@@ -1244,10 +1266,9 @@
                                                      :api-key :test
                                                      :tools (stub-registry "tool ran")
                                                      :on-event on-event})
-                        cancel-state {:n 0}
-                        cancel-fn (fn []
-                                    (set cancel-state.n (+ cancel-state.n 1))
-                                    (>= cancel-state.n 5))]
+                        cancel-state {:yields 0}
+                        ;; Cancelled once the turn has yielded 5 times.
+                        cancel-fn (fn [] (>= cancel-state.yields 5))]
                     (table.insert fake.responses
                                   (types.assistant-message {:api :openai-completions
                                                             :provider :openai
@@ -1261,7 +1282,8 @@
                                                             :stop-reason :tool-use}))
                     (table.insert fake.responses
                                   (text-response "should not run"))
-                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn)]
+                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn
+                                                           cancel-state)]
                       (assert.are.equal "[cancelled]" final)
                       (let [types-list (event-types log)
                             tool-results 0]
@@ -1298,11 +1320,9 @@
                                                                                  1))
                                                                          {:content [(types.text-block "ran")]})}]
                                                      :on-event on-event})
-                        cancel-state {:n 0}
+                        cancel-state {:yields 0}
                         ;; Yield 1 is llm-start; yield 2 follows the appended reply.
-                        cancel-fn (fn []
-                                    (set cancel-state.n (+ cancel-state.n 1))
-                                    (>= cancel-state.n 2))]
+                        cancel-fn (fn [] (>= cancel-state.yields 2))]
                     (table.insert fake.responses
                                   (tool-use-response [(types.tool-call-block "c1"
                                                                              :noop
@@ -1310,7 +1330,8 @@
                                                       (types.tool-call-block "c2"
                                                                              :noop
                                                                              {})]))
-                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn)]
+                    (let [(final _yields) (drain-coop-with agent "go" cancel-fn
+                                                           cancel-state)]
                       (assert.are.equal "[cancelled]" final)
                       (assert.are.equal 0 ran.n)
                       (assert.are.same [:user

@@ -4,6 +4,8 @@ current	userSteersAccounted	holds
 current	noDoomedSteer	holds
 current	naturalAnswerKept	holds
 current	queuedSteersAccounted	holds
+current	steerOnlyInTurn	holds
+current	returnedBeforeTurnComplete	holds
 current	finalTextFileRemovedOnce	holds
 current	atMostOneAck	holds
 current	ackBeforeEffect	holds

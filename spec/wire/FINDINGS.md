@@ -4,6 +4,8 @@ Model: [`model.qnt`](model.qnt).
 Scope: one parent and one live child connected by two append-only JSONL files.
 The child is `fen --presenter rpc`: it reads every unread control line at the top of its loop, sends one `control-ack`, and acts through the `wire_session` table.
 It runs turns cooperatively, with a steering queue, a ref FIFO, a deadline, crashes, the oversized-answer spill, and `result`/`exit`.
+The agent drains steering only at a request boundary (`childRequest`, one line before each provider request) and at a natural stop (`childContinue`), never once the turn is interrupted; `reqOpen` records that a request is in flight, so a steer polled meanwhile waits for the next boundary.
+The turn's holder hands back every line still queued when the turn ends, in one `returned` notice before `turnComplete` (#699, #681).
 The parent is the `subagent` extension.
 It sends the task `prompt` before spawning the child and reads 1..n event lines per poll.
 It mirrors the state with `decide` on each non-rejected ack, `advance` on `turn-complete`, and `exit`.
@@ -144,6 +146,67 @@ Severity is low because the window is narrow, but the ownership rule ("the paren
 
 Fixed in #605: the parent specifies `FEN_WIRE_RESULT_PATH` so it always removes the spill file on finish.
 
+### #699, #681: steering around the turn end (model and code disagreed)
+
+The lifecycle replay used to skip `childInject`, so steering injection was never compared with the code.
+Driving steering through the real mailbox (`tasks.take! :steering` and `:follow-up` returning tagged items, as `fen.interactive` does, with the replay state on the session mailbox) reproduced all three historical groups on main at `fcd190c2`, with the same traces the issue lists:
+
+| traces | replayed | diverge | group 1 | group 2 | group 3 |
+| --- | --- | --- | --- | --- | --- |
+| 150 (seed `0x5eed`) | 97 | 18 | 1 (`run1_84`) | 4 (`run1_100`, `_102`, `_108`, `_124`) | 13 |
+| 300 | 187 | 44 | 1 | 5 | 38 |
+
+An independent replay on `1e18d5e5` with the mailbox adaptation reconstructed and `childInject` enabled reproduced the same 18 named failures among 97 replayable traces from 150 samples at the default seed.
+
+1. Returned steering came before `turn-complete` in the code and after it in the model (`injected 2 | dropped [3] | turn-complete` against `injected 2 | turn-complete | dropped [3]`).
+   The code's notice is the holder's release (`:steering-returned`), which runs inside the turn's coroutine; the model only dropped queued steering at exit, and after a non-terminal turn end (a provider error back to `ready`) it even kept it queued for the next turn.
+2. A steer queued for a turn interrupted before its next boundary (deadline, fatal, cancel) was injected by the code and dropped by the model.
+   The agent drained at the top of `request-reply!` and only checked the cancel at the yield after `llm-start`, so the first resume of an interrupted turn appended the steer to a transcript no provider call would read, and the parent was told it was applied.
+3. The model let a tool call run while a steer was queued, and the code injected first.
+   Checked against the real injection point: `request-reply!` drains one line before each provider request, so a steer queued before a request starts is injected before that request's tool call, while one that arrives with the request in flight waits and the tool call runs first (a real schedule the replay could not park in).
+   The old `childInject` allowed neither constraint (two tool calls between a steer's arrival and its injection were possible in the model and impossible in the code).
+
+Contract (one decision for #699 groups 1-2 and #681):
+
+- Delivery is the take.
+  A line the agent takes at a boundary is injected and stays in the conversation even if the turn is interrupted afterwards (abort after injection keeps it delivered; `holderAbstract.takeSteer` disposes it `taken`).
+- A cancel-armed turn takes nothing.
+  Cancel, finalize, a deadline, and a fatal error arm the holder's cancel; the agent checks the same `cancel-fn` before each drain, so the line stays queued.
+- Release returns the rest.
+  Holder release (`release!`, `holderAbstract.release`, `requestsAbstract.absEndTurn`) hands back every steer line still queued for the ending turn, tagged with that turn; the rpc child names their refs in one `info` ("returned N unread steering line(s)"), the TUI restores them to the draft.
+  Follow-ups are not released: they stay queued across the release for a later turn.
+- Order: the returned notice comes before that turn's `turn-complete`, so every injected and returned ref falls inside its turn's bracket and none is carried into a later turn.
+
+Why this side: groups 1 and 3 are the model's error, group 2 the code's.
+The returned notice and its order follow the holder model, the one place both the TUI and the wire consume, and the documented `info` representation in [docs/wire.md](../../docs/wire.md); moving it after `turn-complete` would need a second, deferred path for the same event.
+The no-take-after-cancel rule is what the wire model already said (`childInject` required `not(interrupt)`) and what the `:steering-returned` hand-back exists for: steering the turn never read is handed back to be resent, not reported applied.
+It is fixed in the one caller of `take!` that runs turns, `fen.core.agent` (`take-lines`), so no queue or cleanup path is added; `holderAbstract` still allows a take while cancel is armed, which the agent never uses.
+
+Fixes: the model gains `childRequest`, `childContinue`, `reqOpen`, `releaseTurn` (a `returned` event), and the invariants `steerOnlyInTurn` (nothing queued outlives its turn) and `returnedBeforeTurnComplete`; `queuedSteersAccounted` and `ackBeforeEffect` count `returned`.
+The code change is `take-lines` in `packages/core/src/fen/core/agent.fnl`.
+After both, the replay diverges on 0 of 196 replayed traces (300 sampled), of which 86 inject and 6 return steering.
+
+Regression cases kept: witnesses `reachSteerReturnedOnDeadlineTest` (group 2), `reachInjectedThenReturnedTest` (group 1), `reachToolCallBeforeSteerTest` (group 3), and `reachSteerContinuesTurnTest`; the rpc test "returns a steer queued for a cancelled turn inside its bracket, never injecting it (#699)" (`extensions/adapters/presenters/rpc/tests/init_test.fnl`); and the #681 holder cases in `packages/core/tests/tasks_test.fnl` (a late steer after the final poll on success, cancellation with a queued steer, a stale release after reacquisition), each checking that every line is disposed once, to its own turn, with follow-ups retained.
+
+Failing controls (each must make a check fail):
+
+| control | check | result |
+| --- | --- | --- |
+| model: turn end clears steering without a notice (lost) | mutant, `queuedSteersAccounted` | caught |
+| model: turn end keeps steering queued (cross-turn, the pre-#681 model) | mutant, `steerOnlyInTurn` | caught |
+| model: returned after `turn-complete` (old order) | mutant, `returnedBeforeTurnComplete` | caught |
+| code: `:released` items never emitted (lost) | lifecycle replay, 300 traces | 6 diverge |
+| code: release keeps the steer queue and returns nothing (misattributed to a later turn or exit) | lifecycle replay; `tasks_test.fnl` | 6 diverge; 3 tests fail |
+| code: agent fix reverted (take while cancel-armed) | lifecycle replay; rpc test | 5 diverge (group 2); rpc test fails with `steering-injected` |
+
+Focused commands:
+
+```sh
+make test-all TESTS=spec/wire/lifecycle_test.fnl                      # 150 traces
+SPEC_REPLAY_TRACES=300 make test-all TESTS=spec/wire/lifecycle_test.fnl
+make check-spec-full SPECS=spec/wire                                  # includes conform.sh --negative and mutants
+```
+
 ## Candidate fixes (named: `FIXES`)
 
 Each fix is guarded by its issue number; `fixed` enables all four, and `fix664`, `fix665`, `fix666`, `fix667` enable one each.
@@ -205,11 +268,11 @@ Two mismatches the model found in the code, both fixed in `extensions/adapters/p
 `conform.sh` runs two comparisons; `check-spec` runs it and `conform.sh --negative`, which must fail.
 
 - **Table** (`conform.qnt`, `table_test.fnl`): every (state, control) and (state, event) pair of the model's `decide`/`advance`, including `fatal`, equals `fen.util.wire.session`; and every state, control, and event in the code's `STATES`, `CONTROLS`, `TRANSITIONS`, and `EVENTS` is covered by the model's lists, so a code-only row cannot escape (226 checks). Before this change the model had no `fatal` rows and the comparison passed anyway; the completeness check reports 9 mismatches on that model.
-- **Lifecycle** (`lifecycle_test.fnl`): 300 traces of `current` (16 steps, seed `0x5eed`) are replayed through the real rpc child (`fen.extensions.rpc`, the real `wire_session` table, the cooperative agent loop, the mock provider) by a scripted parent. Each model poll batch is written to the control file when the model's child polls; the child's turn is resumed only as far as the model's next child action (a gate tool holds each tool call; the mock provider answers what the model's step says). After every step, the child's lifecycle events must equal the model's `c.out` in order: `ready`, `control-ack` with ref and status (so one ack per control), `turn-started`, `turn-complete`, the drop notice and its refs, `result`, and `exit` with its status. A `result` naming `final-text-path` must have spilled the full answer there and the model must agree it spilled; the replay removes the file. Today 93 of 300 traces are replayable (scenarios none, cancel, deadline, fatal, external, empty, long) and none diverges (0.4 s); `--negative` replays `fixed` traces, of which 14 diverge.
+- **Lifecycle** (`lifecycle_test.fnl`): 300 traces of `current` (16 steps, seed `0x5eed`) are replayed through the real rpc child (`fen.extensions.rpc`, the real `wire_session` table, the session mailbox `fen.core.tasks`, the cooperative agent loop, the mock provider) by a scripted parent. Each model poll batch is written to the control file when the model's child polls; the child's turn is resumed only as far as the model's next child action (a gate tool holds each tool call; the mock provider answers what the model's step says). Each model request boundary (`childRequest`, `childContinue`) resumes the turn until its next provider request has started (`llm-start`), which is where the agent drains.
+After every step, the child's lifecycle events must equal the model's `c.out` in order: `ready`, `control-ack` with ref and status (so one ack per control), `turn-started`, `steering-injected` with its ref, the returned notice and its refs, `turn-complete`, the drop notice and its refs, `result`, and `exit` with its status. A `result` naming `final-text-path` must have spilled the full answer there and the model must agree it spilled; the replay removes the file. Today 196 of 300 traces are replayable (86 inject and 6 return steering; scenarios none, cancel, deadline, fatal, external, empty, long, error, crash, the last two without their fault actions) and none diverges (about 3 s); `--negative` replays `unfixed` traces, of which 23 of 207 diverge.
 
 Not covered by the lifecycle replay, and why:
 
-- Steering injection: the real agent drains its queue at its own loop points, which the model abstracts to one nondeterministic `childInject`; traces with a steer queued mid-turn are skipped, so drop notices with refs are not exercised (the #666 probe covers them).
 - Provider errors, throwing turns, child crash, the parent's kill, and death between the spill and the result line: they need fault injection inside one process (the #667 probe covers the last).
 - The parent mirror and settle (`parentPoll`, `parentDrive`, `parentSettle`): the replay's parent is a script, not the subagent extension, so the parent side and spill-file removal by the parent are covered only by the subagent extension's tests and the #664/#665 parent probes.
 
@@ -227,6 +290,7 @@ Evidence: sampled (`holds` rows), plus inductive for the child-side ack and resu
   The one exception is excluded on purpose: after a deadline or fatal error with a turn in flight, the child is already terminal but says nothing until the turn unwinds and `exit` lands.
   Meanwhile the mirror says `running`, and controls sent in that window are rejected ("run is timed-out").
   This is visible, not lost.
+- `queuedSteersAccounted`, `steerOnlyInTurn`, `returnedBeforeTurnComplete`: every accepted steer is injected, returned, or dropped exactly once; nothing queued outlives its turn; and a returned notice comes right before its turn's `turn-complete` (also confirmed by the lifecycle replay).
 - `controlSeqIncreasing`: control `seq` values strictly increase.
   `receive!` consumes any readable increasing seq even when the payload is rejected, so a gap never wedges the stream.
 

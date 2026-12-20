@@ -396,3 +396,77 @@
           (fn []
             (it "starts only the eligible holder and preserves FIFO job identity"
                 check-triggers)))
+
+;; #681: holder release is `requestsAbstract.absEndTurn` and the wire's
+;; `returned` notice. Every line is accounted for once (taken, released,
+;; refused, or cleared), follow-ups survive release, and nothing queued for
+;; one turn reaches another.
+(fn dispositions [outs]
+  "tag -> list of \"<output type>@<turn>\" for every line an output disposes."
+  (let [seen {}]
+    (each [_ o (ipairs outs)]
+      (when (or (= o.type :taken) (= o.type :released) (= o.type :cleared))
+        (each [_ item (ipairs (or o.items []))]
+          (when (not (. seen item.tag)) (tset seen item.tag []))
+          (table.insert (. seen item.tag) (.. o.type "@" (tostring o.turn)))))
+      (when (= o.type :refused)
+        (when (not (. seen o.tag)) (tset seen o.tag []))
+        (table.insert (. seen o.tag) (.. "refused@" (tostring o.turn)))))
+    seen))
+
+(describe "fen.core.tasks turn-end steering accounting (#681)"
+          (fn []
+            (it "a steer offered after the final poll on success is returned to its own turn"
+                (fn []
+                  (let [m (run (initial) [TURN])
+                        hid m.hid
+                        (m2 outs) (run m
+                                       [{:type :take :queue :steering}
+                                        (offer "late" {:tag 7 :turn 1})
+                                        (offer "after"
+                                               {:tag 8 :follow-up? true})
+                                        {:type :release : hid}])]
+                    (assert.are.same {7 ["released@1"]} (dispositions outs))
+                    (assert.are.equal :none (kind m2))
+                    (assert.are.same [] m2.steer)
+                    (assert.are.same ["after"] (texts m2.follow-up)))))
+            (it "a cancelled turn's queued steer is returned once; its follow-up waits for the next turn"
+                (fn []
+                  (let [m (run (initial) [TURN])
+                        hid m.hid
+                        (m2 outs) (run m
+                                       [(offer "steer" {:tag 5 :turn 1})
+                                        (offer "later"
+                                               {:tag 6 :follow-up? true})
+                                        {:type :cancel : hid}
+                                        ;; the agent takes nothing once cancel is armed
+                                        {:type :release : hid}
+                                        {:type :offer-start
+                                         :text "next"
+                                         :tag 10}
+                                        {:type :take :queue :steering}
+                                        {:type :take :queue :follow-up}])]
+                    (assert.are.same {5 ["released@1"] 6 ["taken@2"]}
+                                     (dispositions outs))
+                    (assert.are.equal 2 m2.n))))
+            (it "a stale release after reacquisition neither returns nor drops the new turn's steering"
+                (fn []
+                  (let [m (run (initial) [TURN])
+                        old m.hid
+                        m1 (run m
+                                [{:type :release :hid old}
+                                 {:type :offer-start :text "second" :tag 20}])
+                        new m1.hid
+                        (m2 outs) (run m1
+                                       [(offer "for two" {:tag 9 :turn 2})
+                                        {:type :release :hid old}
+                                        (offer "for one" {:tag 11 :turn 1})
+                                        {:type :take :queue :steering}
+                                        {:type :release :hid new}])]
+                    (assert.are_not.equal old new)
+                    (assert.are.same {9 ["taken@2"] 11 ["refused@2"]}
+                                     (dispositions outs))
+                    (assert.are.equal 1
+                                      (length (icollect [_ o (ipairs outs)]
+                                                (when (= o.type :released) o))))
+                    (assert.are.equal :none (kind m2)))))))

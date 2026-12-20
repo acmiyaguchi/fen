@@ -26,6 +26,16 @@
 // turn end); the parent reads 1..n new lines per poll. `long` = the answer
 // overflows one line and is spilled to a temp file; `crashPlan` = the child
 // dies after spilling and before the result line lands.
+//
+// Steering (#699, #681): the agent drains its queue only at a request
+// boundary (`request-reply!`, one line per boundary, before the provider
+// call) and at a natural stop (`inject-after-natural-stop!`, one line, then
+// the next request's boundary), never once its turn is interrupted (cancel
+// armed). `reqOpen` = a provider request has started since the last
+// boundary, so a steer polled meanwhile waits for the next boundary and a
+// tool call may come first. Injection is delivery. The turn's holder hands
+// back every line still queued when the turn ends, in one `returned` notice
+// before `turnComplete`; nothing queued outlives its turn.
 module wire {
   // Candidate fixes by issue number: "664" (ack the whole batch, hold
   // doomed steers, report unresolved steers at settle), "665" (finalize in
@@ -40,8 +50,8 @@ module wire {
 
   type Item = { ref: int, empty: bool }
   type Ctl = { seq: int, kind: str, empty: bool }
-  // kind: ready | ack | turnStarted | turnComplete | injected | dropped |
-  //       result | exit | answer | toolCall
+  // kind: ready | ack | turnStarted | turnComplete | injected | returned |
+  //       dropped | result | exit | answer | toolCall
   type Ev = { kind: str, ref: int, status: str, refs: List[int] }
   type Entry = { status: str, act: str, next: str }
   type Adv = { ok: bool, act: str, next: str }
@@ -55,6 +65,7 @@ module wire {
     out: List[Ev], ctlRead: int, turns: int, toolCalls: int,
     lastNatural: bool, replaced: bool, deadlineFired: bool, fatalFired: bool,
     long: bool, crashPlan: bool, spilled: bool,
+    reqOpen: bool,        // a provider request started after the last drain
   }
 
   type Req = { seq: int, empty: bool }   // a user steer; seq 0 = not sent yet
@@ -145,7 +156,7 @@ module wire {
     else c
 
   pure def startTurn(c: Child, final: bool): Child =
-    { ...c, active: true, final: final, interrupt: false, turns: c.turns + 1 }
+    { ...c, active: true, final: final, interrupt: false, turns: c.turns + 1, reqOpen: false }
       .emit(ev("turnStarted"))
 
   pure def perform(c: Child, act: str, ctl: Ctl): Child =
@@ -184,10 +195,19 @@ module wire {
     if (FIXES.contains("664")) flush(batch.foldl(c, (a, x) => applyControl(a, x)))
     else batch.foldl(c, (a, x) => flush(applyControl(a, x)))
 
+  // The holder's release (`tasks.release!`, `:steering-returned`): every
+  // line still queued for the ending turn is handed back in one notice that
+  // names its refs. It is emitted inside the turn's coroutine, so before the
+  // presenter sees the turn end.
+  pure def releaseTurn(c: Child): Child =
+    val refs = c.pending.foldl([], (a, it) => a.append(it.ref))
+    val c1 = { ...c, q: [], pending: [] }
+    if (c.q.length() > 0) c1.emit({ ...ev("returned"), refs: refs }) else c1
+
   // turn-ended!: a turn that threw (`state.turn-error`) is `fatal`.
   pure def turnEndedWith(c: Child, natural: bool, threw: bool): Child =
-    val c0 = if (natural) c.emit(ev("answer")) else c
-    val c1 = { ...c0, active: false, interrupt: false, lastNatural: natural }
+    val c0 = releaseTurn(if (natural) c.emit(ev("answer")) else c)
+    val c1 = { ...c0, active: false, interrupt: false, lastNatural: natural, reqOpen: false }
                .emit(ev("turnComplete"))
     val a = advance(c1.st, if (threw) "fatal" else if (c.final) "final-turn-done" else "turn-done")
     val c2 = if (a.ok) perform({ ...c1, st: a.next }, a.act, NOCTL) else c1
@@ -200,6 +220,7 @@ module wire {
   // take-ref!: pop the FIFO head only when its text equals the injected text.
   // Text identity: a non-empty steer's text is its ref, an empty one is "".
   pure def inject(c: Child): Child =
+    if (c.q.length() == 0) c else
     val it = c.q[0]
     val c1 = { ...c, q: c.q.slice(1, c.q.length()) }
     if (it.empty) c1   // inject-user-lines! skips "" silently
@@ -229,7 +250,7 @@ module wire {
       if (a.ok and not(TERMINAL.contains(a.next))) { ...p, st: a.next } else p
     else if (e.kind == "injected")
       (if (e.ref > 0) { ...p, reportedSeqs: p.reportedSeqs.union(Set(e.ref)) } else p)
-    else if (e.kind == "dropped")
+    else if (e.kind == "dropped" or e.kind == "returned")
       { ...p, reportedSeqs: e.refs.foldl(p.reportedSeqs, (s, r) => s.union(Set(r))) }
     else if (e.kind == "result") { ...p, gotResult: true }
     else if (e.kind == "exit") { ...p, exitSeen: true, st: e.status }
@@ -296,7 +317,7 @@ module wire {
              q: [], pending: [], accepted: Set(), exited: false, crashed: false,
              exitPending: "", out: [], ctlRead: 0, turns: 0, toolCalls: 0,
              lastNatural: false, replaced: false, deadlineFired: false, fatalFired: false,
-             long: false, crashPlan: false, spilled: false },
+             long: false, crashPlan: false, spilled: false, reqOpen: false },
       // the task prompt is appended before the child is spawned
       p' = { st: "starting", seq: 1, ctlFile: [{ seq: 1, kind: "prompt", empty: false }],
              sentKind: Map(1 -> "prompt"), unacked: Set(1), read: 0,
@@ -332,29 +353,40 @@ module wire {
     childDo(applyBatch({ ...c, ctlRead: p.ctlFile.length() }, batch), "childPoll"),
   }
 
-  action childInject = all {
-    alive(c), c.active, not(c.interrupt), c.q.length() > 0,
-    childDo(inject(c), "childInject"),
+  // request-reply!: the boundary before each provider request drains one
+  // queued line, then the request starts. An interrupted turn drains
+  // nothing; it unwinds at the next yield or pre-drain check (childUnwind).
+  action childRequest = all {
+    alive(c), c.active, not(c.interrupt), not(c.reqOpen),
+    childDo({ ...inject(c), reqOpen: true }, "childRequest"),
   }
 
+  // The reply calls a tool, which runs; the next request is a new boundary.
   action childToolCall = all {
-    alive(c), c.active, not(c.final), not(c.interrupt), c.toolCalls < MAX_TOOLCALLS,
-    childDo({ ...c, toolCalls: c.toolCalls + 1 }.emit(ev("toolCall")), "childToolCall"),
+    alive(c), c.active, not(c.final), not(c.interrupt), c.reqOpen, c.toolCalls < MAX_TOOLCALLS,
+    childDo({ ...c, toolCalls: c.toolCalls + 1, reqOpen: false }.emit(ev("toolCall")), "childToolCall"),
   }
 
   // A natural stop only ends the turn when nothing is queued.
   action childAnswer = all {
-    alive(c), c.active, not(c.interrupt), c.q.length() == 0,
+    alive(c), c.active, not(c.interrupt), c.reqOpen, c.q.length() == 0,
     childDo(turnEnded(c, true), "childAnswer"),
+  }
+
+  // A natural stop with steering queued: the stop's poll injects one line
+  // and the turn continues; the next request's boundary drains one more.
+  action childContinue = all {
+    alive(c), c.active, not(c.interrupt), c.reqOpen, c.q.length() > 0,
+    childDo({ ...inject(inject(c)), reqOpen: true }, "childContinue"),
   }
 
   // A provider error ends the turn with input still queued.
   action childTurnError = all {
-    scenario == "error", alive(c), c.active, not(c.interrupt),
+    scenario == "error", alive(c), c.active, not(c.interrupt), c.reqOpen,
     childDo(turnEnded(c, false), "childTurnError"),
   }
 
-  // An interrupted turn unwinds at its next yield.
+  // An interrupted turn unwinds at the next yield or pre-drain check.
   action childUnwind = all {
     alive(c), c.active, c.interrupt,
     childDo(turnEnded(c, false), "childUnwind"),
@@ -464,7 +496,7 @@ module wire {
   }
 
   action step = any {
-    childStart, childPoll, childInject, childToolCall, childAnswer,
+    childStart, childPoll, childRequest, childToolCall, childAnswer, childContinue,
     childTurnError, childUnwind, childDeadline, childFatal, childTurnThrow, childCrash,
     envLongAnswer, envCrashAtResult,
     parentPoll, parentDrive, userSteer(false), userSteer(true), userCancel,
@@ -493,7 +525,8 @@ module wire {
     c.out.indices().forall(i =>
       val e = c.out[i]
       val refs = if (e.kind == "injected" and e.ref > 0) Set(e.ref)
-                 else if (e.kind == "dropped") e.refs.foldl(Set(), (s, r) => s.union(Set(r)))
+                 else if (e.kind == "dropped" or e.kind == "returned")
+                   e.refs.foldl(Set(), (s, r) => s.union(Set(r)))
                  else Set()
       refs.forall(r => c.out.indices().exists(j =>
         j < i and c.out[j].kind == "ack" and c.out[j].ref == r)))
@@ -513,13 +546,25 @@ module wire {
     }
 
   // Every accepted queued steer is reported exactly once: injected with its
-  // ref, or listed in the one drop notice.
+  // ref, returned when its turn ended, or listed in the one drop notice.
   val queuedSteersAccounted =
     c.exited implies c.accepted.forall(r =>
       c.out.foldl(0, (n, e) =>
         if (e.kind == "injected" and e.ref == r) n + 1
-        else if (e.kind == "dropped" and e.refs.foldl(false, (f, x) => f or x == r)) n + 1
+        else if ((e.kind == "dropped" or e.kind == "returned")
+                 and e.refs.foldl(false, (f, x) => f or x == r)) n + 1
         else n) == 1)
+
+  // No steer outlives its turn (no cross-turn leakage): with no turn
+  // running, nothing is queued.
+  val steerOnlyInTurn = c.q.length() > 0 implies c.active
+
+  // A turn's steering notices fall inside its bracket: a `returned` notice
+  // comes right before that turn's `turnComplete`.
+  val returnedBeforeTurnComplete =
+    c.out.indices().forall(i =>
+      c.out[i].kind == "returned" implies
+        (i + 1 < c.out.length() and c.out[i + 1].kind == "turnComplete"))
 
   // Once the event file is drained, the parent's mirror equals the child's
   // state (except while a terminal child waits for its turn to unwind,
@@ -554,7 +599,8 @@ module wire {
 
   val allInvariants = and {
     atMostOneAck, everyReadControlAcked, ackBeforeEffect, resultOnlyBeforeExitDone,
-    queuedSteersAccounted, mirrorAgreesWhenDrained, userSteersAccounted,
+    queuedSteersAccounted, steerOnlyInTurn, returnedBeforeTurnComplete,
+    mirrorAgreesWhenDrained, userSteersAccounted,
     noDoomedSteer, naturalAnswerKept, finalTextFileRemovedOnce,
     controlSeqIncreasing, boundedTurns,
   }

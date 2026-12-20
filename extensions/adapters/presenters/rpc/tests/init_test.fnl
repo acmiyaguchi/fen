@@ -584,6 +584,45 @@
                     (assert.are.equal :timed-out exit.status)
                     (assert.are.same [:started] log)
                     (assert-closed-run! r))))
+            (it "returns a steer queued for a cancelled turn inside its bracket, never injecting it (#699)"
+                (fn []
+                  ;; One batch: the prompt starts a turn, the steer is queued
+                  ;; for it, and cancel arms it before its first boundary.
+                  (let [r (run-child {:mock ["never"]
+                                      :script (fn [p]
+                                                (p.wait-type :ready)
+                                                (p.send! :prompt {:text "work"})
+                                                (p.send! :steer {:text "also"})
+                                                (p.send! :cancel {}))})
+                        p r.parent
+                        lifecycle (icollect [_ ev (ipairs p.seen)]
+                                    (case ev.type
+                                      :control-ack (.. "ack "
+                                                       (math.tointeger ev.ref)
+                                                       " " ev.status)
+                                      :info (.. "info "
+                                                (table.concat (icollect [_ r (ipairs ev.refs)]
+                                                                (math.tointeger r))
+                                                              ","))
+                                      (where (or :turn-started :turn-complete
+                                                 :steering-injected :exit))
+                                      ev.type))]
+                    (assert.are.same ["ack 1 accepted"
+                                      :turn-started
+                                      "ack 2 accepted"
+                                      "ack 3 accepted"
+                                      "info 2"
+                                      :turn-complete
+                                      :exit]
+                                     lifecycle)
+                    (assert.is_truthy (string.find (. (p.find #(= $1.type :info))
+                                                      :summary)
+                                                   "^returned 1 unread"))
+                    (assert.are.equal :cancelled (. (last-event p) :status))
+                    ;; The aborted turn's transcript never saw the steer.
+                    (assert.are.same ["work"]
+                                     (user-texts r.state.agent.messages))
+                    (assert-closed-run! r))))
             (it "drops queued input when finalize is accepted, then runs one tool-free turn"
                 (fn []
                   (let [log []

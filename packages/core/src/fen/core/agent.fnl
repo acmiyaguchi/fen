@@ -170,15 +170,27 @@
         (set n (+ n 1)))))
   n)
 
-(fn inject-after-natural-stop! [agent]
+(fn take-lines [agent queue ?cancelled?]
+  "Drain QUEUE (:get-steering or :get-follow-up) for injection, unless the
+   turn is already cancel-armed (#699). Taking a line is its delivery: a
+   cancelled turn will never act on it, so it reads nothing, and its unread
+   steering stays queued for the holder to hand back at release."
+  ;; A natural stop may have no further yield at which to observe cancel.
+  (when (and ?cancelled? (?cancelled?)) (error CANCEL-MARKER))
+  ((. agent queue)))
+
+(fn inject-after-natural-stop! [agent ?cancelled?]
   "Poll queues when the agent would otherwise stop. Steering wins over
    follow-up, matching pi-mono: a steering message typed while the assistant is
    responding should run before any follow-up messages. Returns true only when
    a line was actually appended (#608): a drained list of empty lines appends
    nothing, so continuing would send a request that ends on the assistant's
    own reply. Follow-ups are polled when steering appended nothing."
-  (or (> (inject-user-lines! agent (agent.get-steering) :steering-injected) 0)
-      (> (inject-user-lines! agent (agent.get-follow-up) :follow-up-injected) 0)))
+  (or (> (inject-user-lines! agent (take-lines agent :get-steering ?cancelled?)
+                             :steering-injected) 0)
+      (> (inject-user-lines! agent
+                             (take-lines agent :get-follow-up ?cancelled?)
+                             :follow-up-injected) 0)))
 
 (fn visible-assistant-block? [block]
   (or (and (= block.type :text) (= (type block.text) :string)
@@ -601,8 +613,11 @@
     (llm.complete agent.provider-name (or ?model agent.model) context opts
                   ?on-event ?yield-fn)))
 
-(fn request-reply! [agent ?yield! ?tool-choice]
-  (let [steered? (> (inject-user-lines! agent (agent.get-steering)
+(fn request-reply! [agent ?yield! ?tool-choice ?cancelled?]
+  ;; The boundary before each provider request: one drain, then the request.
+  (let [steered? (> (inject-user-lines! agent
+                                        (take-lines agent :get-steering
+                                                    ?cancelled?)
                                         :steering-injected)
                     0)]
     (emit agent {:type :llm-start
@@ -621,13 +636,14 @@
       (when ?yield! (?yield!))
       (values asst stream steered?))))
 
-(fn step-loop [agent ?yield! ?tool-choice]
+(fn step-loop [agent ?yield! ?tool-choice ?cancelled?]
   "Interpret turn commands. A failed or cancelled effect unwinds to step's
    single close-turn! boundary with the actual transcript still intact."
   (var state (turn.initial SAFETY-CAP ?tool-choice))
   (var final nil)
   (while (= state.phase :request)
-    (let [(asst stream steered?) (request-reply! agent ?yield! ?tool-choice)
+    (let [(asst stream steered?) (request-reply! agent ?yield! ?tool-choice
+                                                 ?cancelled?)
           calls (assistant-tool-calls asst)
           command (turn.step state
                              {:type :reply
@@ -647,7 +663,8 @@
              :failed command
              :poll (turn.step command
                               {:type :polled
-                               :injected? (inject-after-natural-stop! agent)})
+                               :injected? (inject-after-natural-stop! agent
+                                                                      ?cancelled?)})
              :refuse (do
                        (refuse-tool-calls! agent calls)
                        (turn.step command {:type :settled}))
@@ -717,7 +734,9 @@
    last assistant left open are answered (by call id) with synthetic error
    results, so history stays provider-valid however the step ended.
    `?cancel-fn` is only meaningful in cooperative mode: every yield checks
-   it after resuming. A truthy return preserves messages appended so far,
+   it after resuming, and once it is truthy the loop drains no more queued
+   steering or follow-ups (they stay queued; the holder hands unread
+   steering back at release). A truthy return preserves messages appended so far,
    pairs open calls as cancelled, appends an assistant message with
    `:stop-reason :aborted`, emits `:cancelled`, and returns \"[cancelled]\".
    Any other error is re-raised after open calls are paired, with
@@ -734,11 +753,13 @@
                        (tostring tool-choice))))
         tool-choice (when (= tool-choice :none) :none)
         coop? (in-coroutine?)
-        yield! (when coop? (make-yield ?cancel-fn))]
+        cancelled? (when coop? ?cancel-fn)
+        yield! (when coop? (make-yield cancelled?))]
     (set agent.emitted-tool-calls {})
     (append-message! agent (user-message agent user-msg))
     (let [(ok? result status err) (protect.call #(step-loop agent yield!
-                                                            tool-choice)
+                                                            tool-choice
+                                                            cancelled?)
                                                 #(if (= $1 CANCEL-MARKER)
                                                      $1
                                                      (protect.traceback (tostring $1)
