@@ -84,6 +84,7 @@ Model results hold for the generated Quint model within the stated domain, Fenne
 | Edited machine source through `/reload` | Fennel observation through the real core reload pass | applied in place to the same module table |
 | Failed expansion through `/reload` | same | reported with its location; the last working machine keeps running; the next clean reload applies |
 | Macro-library edit through `/reload` | same | the importer's fingerprint changes and it recompiles with the edited macro; an edit to a module the macro requires is seen too |
+| Macro freshness on the compiler worker and the in-process fallback | Fennel observation through the real core reload pass, against a fresh process; worker cases also through the Nix binary with `FEN_BIN` | direct and transitive edits match a fresh start; no change does nothing; an edit or an edit and revert around the worker read is retried; a failed expansion keeps the last module and its repair applies |
 
 ### Findings
 
@@ -95,14 +96,18 @@ Model results hold for the generated Quint model within the stated domain, Fenne
   Reload fingerprints each loaded module's own source, and macro modules are not loaded modules, so an edit to the machine library used to go unseen; Fennel's `fennel.macro-loaded` cache also kept the old expansion on a forced reload.
   [`fen.util.macro_deps`](../packages/util/src/fen/util/macro_deps.fnl) tracks resolved Fennel sources for literal macro imports and their transitive literal compile-time requires.
   Reload drops those macro modules from the cache before recompiling.
-  Dynamic module names, unresolved sources and Lua macro modules are outside this fingerprint guarantee.
+  Dynamic module names, unresolved sources and Lua macro modules are outside this fingerprint guarantee; [Fennel macros](development.md#fennel-macros) lists the supported forms.
   `spec/machines/turn/reload_test.fnl` checks both an edit to the macro module and one to a module it requires.
+  `packages/core/tests/extensions/loader/macro_reload_test.fnl` checks the compiler worker and the in-process fallback against a fresh process ([#726](https://github.com/acmiyaguchi/fen/issues/726)).
+  It found two stale expansions: the worker committed a fingerprint when a macro was edited and reverted around its read, and the fallback kept a broken macro cached after its edit was reverted.
+  Negative controls stub out the fingerprint fold, the cache eviction and the worker's macro check, and each reproduces a stale expansion.
 - **The test compile cache can store a stale expansion.**
   `scripts/test/fennel_compile_cache.lua` keys generated Lua on macro sources but compiles a miss with whatever `fennel.macro-loaded` holds.
   It only matters when a macro module changes inside one test process and something compiles before the macro cache is dropped; reload now drops it first.
 - **Shipping `defmachine` in production needs build support.**
   The build and `fennel-check` now skip `machine/macros.fnl` like the testing macros, and the rock installs it as source.
-  A production module using the macro would also need the macro path in the Nix build and in the reload compiler worker.
+  The single-file launcher now puts `--dev-path` roots on Fennel's macro path, so the development overlay and the reload compiler worker resolve the macro; before, the Nix binary could not compile an overlay module that imports it.
+  The embedded archive still has no macro searcher, so a shipped module using the macro needs build support.
 - **Runtime cost is small.**
   On the development Mac (Lua 5.4, 300 turns of 1000 steps, three runs) the generated step takes about 330 ns and 320 bytes per step, against about 290 ns and 312 bytes for the handwritten one.
   It keeps every field on every state.
@@ -160,7 +165,8 @@ Quint currently checks projected claims and generated models, and Apalache suppl
 A replacement must preserve the declared domain, enabled actions and rejections, projected outcomes, replayable counterexamples and independent mutation controls.
 Report any lost proof coverage explicitly if the replacement provides only finite exploration.
 
-Before adopting in production, validate macro discovery in the Nix package and isolated worker, including changes during compilation and retry after failure ([#726](https://github.com/acmiyaguchi/fen/issues/726)).
+Macro discovery and freshness under the development overlay, the compiler worker and the in-process fallback are checked, including changes during compilation and retry after failure ([#726](https://github.com/acmiyaguchi/fen/issues/726)).
+Before adopting in production, the embedded archive needs a way to ship and resolve the macro module.
 The next candidate is [web transcript rows](https://github.com/acmiyaguchi/fen/issues/721).
 First measure how much duplicated policy it would remove and whether the existing fragment can express it.
 

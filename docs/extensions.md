@@ -195,6 +195,7 @@ The loader creates the API, stages a fresh contribution set for the owner, and i
 Contributions are stored per owner (`fen.core.extensions.contrib`); every registry view (tools, commands, hooks, presenters, prompt fragments, bus handlers, ...) is a fold over owners in load order, so a reload or a scoped `/reload-extension` leaves the registry as a fresh start would, and a shared name resolves to the same winner.
 A reload swaps the new set in only on success.
 If a reload module or the register function fails, the previous version keeps serving, the extension is reported `:stale` with the error, the pass continues with the next extension, and the module fingerprints are not committed, so the next `/reload` retries it.
+A module's fingerprint includes the Fennel macro modules it imports; see [Fennel macros](development.md#fennel-macros) for the supported forms.
 `register :tool` requires `:name` and an `:execute` function, and tools reach providers in canonical name order regardless of registration order.
 The model-facing `extension` tool's `reload` action only queues a `reload_request`, run at the idle boundary.
 

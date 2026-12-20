@@ -204,6 +204,7 @@ an equivalent env var:
 - `--dev-path <dir>` / `FEN_DEV_PATH=<dir>[:<dir>…]` — Lua-module overlay root;
   `<dir>/foo/bar.fnl` resolves the module `foo.bar`. Used for rock-shaped
   substrate (`packages/core/src`, `packages/util/src`, `packages/fen/src`).
+  The launcher also prepends each root to `fennel.path` and `fennel.macro-path`, so overlay sources can import macro modules from the checkout.
 - `--extension-root <dir>` / `FEN_EXTENSION_ROOT=<dir>[:<dir>…]` —
   manifest-walking root for flat-layout extensions; each `<dir>/<kebab>/` with a
   `manifest.fnl` is discoverable, and `fen.core.extensions.loader.flat` bridges
