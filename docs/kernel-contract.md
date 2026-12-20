@@ -120,7 +120,7 @@ Capturing A at construction would incorrectly attribute B after `/new` and A aga
 Use `make test TESTS="packages/core/tests/agent_test.fnl packages/core/tests/prompt_cache_key_test.fnl"`.
 The agent fixture from `5293f622` simulates rotation and replacement of the info function alongside existing override and absent-session tests.
 The [ownership fixture](../packages/core/tests/prompt_cache_key_test.fnl) keeps an explicit key across rotation, alternates two explicitly keyed hosts and shows two unkeyed agents sharing the active id.
-Its failing control captures the id at construction, reports A after the switch to B and matches again once A is restored.
+It also illustrates the stale-capture bug at agent level rather than testing a host constructor: an id copied at construction reports A after the switch to B and A again once A is restored.
 A future change should also replay actual `/new` and `/continue` commands across `/reload`.
 The fixtures do not establish same-VM backend isolation.
 
@@ -231,7 +231,7 @@ The earlier rationale for retaining the bit rested on that fixture.
 The sequence itself is not redundant.
 With an explicit follow-up A then local B the requested start must consume B ahead of A, so always taking the head is wrong.
 
-Defer removal to a separate implementation step, since `:first-up` alone gives equivalent traces from every reachable state.
+Defer removal to a separate implementation step, since `:first-up` alone gives equivalent traces in every state within the bounded holder model and the explored Fennel walk.
 That step removes one machine field, the set in `admit!` and the clears in `pop-start-line!`, `clear` and `detach`, the oldest-line fallback and its fixture, and the model's `start` variable and invariant conjuncts.
 A reload over a live table would leave a consistent `:start?` key that new code ignores.
 The step must update the [conformance projections](../spec/core/tasks/conform_test.fnl) and the state signature in `tasks.state`.

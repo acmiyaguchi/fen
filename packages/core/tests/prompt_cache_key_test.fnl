@@ -2,9 +2,12 @@
 ;; agent.build-options reads session_backend.info on every request unless the
 ;; caller's provider options already carry :prompt-cache-key. These cases
 ;; complement the rotation, absent-session and override cases in agent_test.
+;; Like agent_test, the fake fen.core.llm relies on Busted's default
+;; --auto-insulate, which restores package.loaded after each test file.
 
 (local types (require :fen.core.types))
 (local session-backend (require :fen.core.extensions.register.session_backend))
+(local ext-state (require :fen.core.extensions.state))
 
 (local calls [])
 
@@ -30,10 +33,15 @@
 
 (describe "core.agent prompt cache key ownership (#710)"
           (fn []
+            (var saved nil)
             (before_each (fn []
+                           (set saved
+                                [ext-state.session.info
+                                 ext-state.session.handle])
                            (while (> (length calls) 0) (table.remove calls))
                            (session-backend.set-info! nil)))
-            (after_each (fn [] (session-backend.set-info! nil)))
+            (after_each (fn []
+                          (session-backend.set-info! (. saved 1) (. saved 2))))
             (it "keeps an explicit key across session rotation"
                 (fn []
                   (let [agent (make "explicit")]
@@ -62,16 +70,18 @@
                     (session-backend.set-info! {:id "B"})
                     (assert.are.same ["B" "B"]
                                      [(key-of-step a) (key-of-step b)]))))
-            (it "shows the stale attribution a construction-time capture would cause"
+            (it "illustrates the stale attribution of a construction-time capture"
                 (fn []
-                  ;; Failing control for a host-owned alternative that copies
-                  ;; the id once: after /new the captured agent still says A,
-                  ;; and /continue back to A would hide the bug.
+                  ;; Agent-level illustration, not a host constructor test:
+                  ;; copying the id once keeps A after /new, and /continue
+                  ;; back to A hides the bug.
                   (session-backend.set-info! {:id "A"})
                   (let [captured (make (. (session-backend.info) :id))
                         live (make)]
+                    (assert.are.equal "A" (key-of-step live))
                     (session-backend.set-info! {:id "B"})
                     (assert.are.equal "A" (key-of-step captured))
                     (assert.are.equal "B" (key-of-step live))
                     (session-backend.set-info! {:id "A"})
-                    (assert.are.equal (key-of-step live) (key-of-step captured)))))))
+                    (assert.are.equal "A" (key-of-step live))
+                    (assert.are.equal "A" (key-of-step captured)))))))

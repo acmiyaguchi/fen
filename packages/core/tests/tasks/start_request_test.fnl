@@ -100,14 +100,13 @@
                     (assert.is_true (> under-exclusive 0)))))
             (it "derives the same pending start from :first-up alone"
                 (fn []
-                  (explore 5
+                  (explore 6
                            (fn [m]
                              (assert.are.equal (machine.start-pending? m)
-                                               (and (not= m.first-up nil)
-                                                    (> (length m.follow-up) 0)))))))
-            (it "distinguishes the hand-built true/nil table, which no step reaches"
+                                               (not= m.first-up nil))))))
+            (it "starts the oldest line from the hand-built true/nil table"
                 (fn []
-                  ;; Negative control: this table exists only as a fixture.
+                  ;; Negative control: test 1 shows no step reaches this table.
                   ;; 5db3b588 removed the pre-holder migration, which had set
                   ;; :first-up whenever it set :start?.
                   (let [m (doto (machine.initial-machine)
@@ -118,8 +117,4 @@
                         (_ outs) (machine.step m {:type :next-job})
                         started (icollect [_ o (ipairs outs)]
                                   (when (= o.type :started) o))]
-                    (assert.are.equal "old" (. started 1 :item :text))
-                    (explore 6
-                             (fn [r]
-                               (assert.is_false (and r.start?
-                                                     (= r.first-up nil))))))))))
+                    (assert.are.equal "old" (. started 1 :item :text)))))))
