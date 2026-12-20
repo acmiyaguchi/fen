@@ -34,7 +34,9 @@ onboarding.
 - [TUI design guide](tui.md) — terminal UI spatial model, affordances, extension surfaces, recovery, and testing direction.
 - [Architecture notes](architecture.md) — module map, canonical types, reloadable microkernel, design principles.
 - [Formal core](formal-core.md) — transitions, projections, refinement, evidence and a template for new contracts.
-- [Executable machines](executable-machines.md) — proposed transition language, concurrent execution and verification backends.
+- [Executable machines](executable-machines.md) — turn-policy pilot, reproduction and adoption decision.
+- [Machine roadmap](machine-roadmap.md) — v2 investigations and criteria for the next investment.
+- [Machine theory](machine-theory.md) — sequential semantics, independent checks and proposed composition.
 - [Extensions](extensions.md) — extension discovery, manifests, API surface, reload, packaging, skills, examples.
 - [Providers](providers.md) — provider interface, auth/wire differences, `models.json` custom providers.
 - [Tools](tools.md) — built-in tool contracts and deliberate omissions.
