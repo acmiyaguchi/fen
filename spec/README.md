@@ -23,7 +23,7 @@ make check-machines  # spec/machines: machine tests, then generated Quint: simul
 make check-reload    # lint, focused reload tests, spec/core/reload full check and proofs
 ```
 
-Machines under `spec/machines/` are written once with `defmachine`; their Quint models are generated, never checked in (see [executable machines](../docs/executable-machines.md#turn-policy-pilot-results)).
+Machines under `spec/machines/` are written once with `defmachine`; their Quint models are generated, never checked in (see [executable machines](../docs/executable-machines.md#turn-policy-pilot-results) and the [language reference](../docs/machine-language.md)).
 
 `check-spec` and `verify-spec` are not part of `make check` or CI for most models, but the [conformance](#conformance) replays are.
 The reload model is the exception.

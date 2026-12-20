@@ -1,6 +1,6 @@
 # Executable machine theory
 
-The [turn pilot](executable-machines.md) implements a sequential language.
+The [turn pilot](executable-machines.md) implements a sequential language, documented in the [language reference](machine-language.md).
 The [roadmap](machine-roadmap.md) proposes a second way to execute that language.
 This note separates the behavior we can check today from possible extensions.
 
