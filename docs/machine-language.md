@@ -279,7 +279,8 @@ A Lua state that violates an invariant is not detected at run time.
 | Model checking | `check-machines` | invariant violations, overlapping guards (`deterministic`), non-inductive invariants | Quint and Apalache results within the domain |
 
 The `<line>` of an elaboration diagnostic is that of the innermost list or symbol around the problem.
-Literals carry no position, so errors about them, and most type errors in a record, report the enclosing statement's line.
+Literals carry no position, so an error about one reports the innermost list around it, such as the comparison it appears in.
+A literal or type error directly inside a record has no such list, so it reports the enclosing statement's line.
 Errors about the whole machine, such as `missing init` or conflicting input field types, report the line of the machine name.
 
 Common elaboration messages, with `<...>` for the specific names:
