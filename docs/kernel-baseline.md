@@ -78,6 +78,8 @@ The extra export is the internal tool lookup projection `plan-call`.
 - Count independent policy implementations by who can change the answer.
   At baseline [agent planning](../packages/core/src/fen/core/agent.fnl) and [tool dispatch](../packages/core/src/fen/core/tools.fnl) each selected the first named tool.
   They now consult one implementation twice.
+  A shared helper counts as one implementation however many callers it has, and each caller that can override its answer counts as another.
+  A safety check counts separately only when it rejects a condition no other check rejects.
   The [batch planner](../packages/core/src/fen/core/batch/plan.fnl) still owns grouping.
   Whole-reply edit conflict detection and per-tool validation protect different conditions and remain separate.
   These are manually reviewed decisions for this change, not a complete census of runtime branches.
@@ -103,6 +105,8 @@ Lua libraries come from the minimal host allowlist.
 The Fennel compiler and source reader run outside the restricted environment.
 The optional cjson probe misses and pure JSON loads.
 No application native library loads inside the fixture.
+The turn observes one serial tool call on the success path.
+Provider errors, cancellation, parallel batches, streaming deltas and hooks are not exercised, so a late import reached only on those paths would appear in the static closure alone.
 
 The [agent](../packages/core/src/fen/core/agent.fnl) needs session registry metadata for prompt caching even without a session backend.
 [Tool execution](../packages/core/src/fen/core/tools.fnl) requests a working directory for context.
@@ -115,6 +119,24 @@ The control explicitly requires storage and must reject the default filesystem b
 [Main](../packages/fen/src/fen/main.fnl) also reaches interactive startup, session CLI, settings, extension discovery and unrelated subcommands through late imports.
 Its static total includes unexecuted branches and omits dynamically discovered bundles.
 It is not an observed interactive startup count.
+The 86 modules reachable only from main are mostly extension loading and reload (26), task fencing (6), CLI and session modules, network and process utilities, and seven bundled extension modules.
+List them with `comm -13` over the sorted `headless` and `interactive` inventory rows.
+These are manual classifications of the edges that cross a layer or reach outside the headless turn, with the importing module as the caller.
+
+| Edge | Caller | Class | Reason |
+| --- | --- | --- | --- |
+| Session registry metadata | `fen.core.agent` | Required | Prompt caching reads backend metadata without a backend. |
+| Working directory | `fen.core.tools` | Required | Tool context carries `cwd`. |
+| Clock, path and protection backends | Their selectors | Required | Replaced by fixture backends, so static only. |
+| `fen.core.storage` | `fen.core.llm.models`, `fen.core.settings` | Optional | The model catalog and settings are not needed for one turn. |
+| `fen.core.tasks` | Loader API, command registry, reload request, `fen.core.turn.submit` | Optional | Task fencing serves queued and command turns. |
+| `fen.extensions.tui.state` | `fen.interactive` | Optional | A guarded terminal teardown fallback after presenter loss. |
+| `fen.extensions.skills`, `fen.extensions.subagent.discover` | `fen.script.discovery` | Accidental | Application code names bundled extension modules instead of a registry, so removing a bundle breaks discovery. |
+| `fen.interactive` | `fen.session.control` | Accidental | The session CLI needs agent construction but imports the whole interactive host. |
+
+The accidental edges are deletion candidates for #503.
+The required and optional edges are retained, and #503 records that decision.
+Changing them belongs to the owners of embedding and host capabilities (#175, #703).
 Compare the sorted inventories and observed loads again for any proposed deletion, especially after changing the provider registry or tool context.
 
 ## PR evidence and deletion claims
@@ -127,8 +149,21 @@ Review binary and other files manually for shifts into native or generated code.
 
 Against `f6ff56f0`, commit `34d64b2b` adds 61 and deletes 94 lines in both core and production, net −33.
 Tests add 153 and delete 14, specs add 11 and delete 12.
-Moving 20 lines unchanged from core to an extension would give core −20 and production +20/−20, net zero.
-Adding six lines of adapter policy during that move makes production grow by six and can introduce another decision owner.
+That is a real deletion because production outside core does not grow.
+
+A pure move looks different.
+In a disposable clone of `a536f742`, `git mv packages/core/src/fen/core/tokens.fnl extensions/demo/tokens.fnl` reports core 0/286, net −286, and production 286/286, net zero.
+Appending a two-line adapter to the moved file leaves core at −286 and makes production 288/286, net +2.
+Git's default rename detection would show only the two added lines, which is why the report disables it.
+A smaller core can thus add a layer, an owner or a boundary edge elsewhere.
+
+```sh
+git clone -q --shared . "$out/move" && cd "$out/move"
+git switch -q -c demo a536f742
+mkdir -p extensions/demo
+git mv packages/core/src/fen/core/tokens.fnl extensions/demo/tokens.fnl
+git commit -qm move && lua "$root/scripts/architecture/kernel-diff.lua" a536f742
+```
 
 A future lint check should run only on PRs explicitly claiming net production deletion.
 Require negative production net for that claim.
@@ -137,10 +172,6 @@ Flag new edges independently by comparing the sorted edge rows at both revisions
 Exercise the check with an unchanged rename, a cross-boundary move, growth outside core, an absent base and a true deletion.
 No general line quota follows from this report.
 
-Copy these prompts into the PR description.
-
-- Before and after, which behavior, owner, dependency or implementation disappears?
-- What are additions, deletions and net lines in each report group?
-- Which interfaces, persistent owners, decision owners and boundary edges appeared or disappeared?
-- How did static and observed closures change, and why is any growth worthwhile even where lines fell?
-- Which checks preserve the contract and which negative control shows they can detect a regression?
+Open simplification PRs with the [kernel simplification template](../.github/PULL_REQUEST_TEMPLATE/kernel-simplification.md) by adding `?template=kernel-simplification.md` to the compare URL.
+It asks for the removed behavior, owner or dependency, the report groups, added and removed interfaces, owners and boundary edges, closure changes and the checks that preserve the contract.
+It requires an explanation for any growth even where lines fell.
