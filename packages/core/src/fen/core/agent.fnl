@@ -207,10 +207,8 @@
   (each [i block (ipairs (or asst.content []))]
     (when (visible-assistant-block? block)
       (set last-visible i)))
-  (var emitted? false)
   (each [i block (ipairs (or asst.content []))]
     (when (visible-assistant-block? block)
-      (set emitted? true)
       (if (= block.type :thinking)
           (emit agent {:type :assistant-thinking
                        :text block.thinking
@@ -221,7 +219,7 @@
                 {:type :assistant-text
                  :text block.text
                  :final? (and final? (= i last-visible))}))))
-  emitted?)
+  (not= last-visible nil))
 
 (fn assistant-tool-calls [msg]
   "Return tool-call content blocks without depending on a reloadable accessor.
@@ -531,22 +529,17 @@
    The final canonical AssistantMessage still arrives from the provider return
    value and is appended exactly once by step-loop."
   (fn [ev]
-    (if (= ev.type :text-delta)
-        (when (and ev.delta (not= ev.delta ""))
-          (set state.visible? true)
-          (emit agent {:type :assistant-text-delta
-                       :content-index ev.content-index
-                       :delta ev.delta}))
-        ;; Activity with no content block: retries and server-executed (hosted) tools.
-        (or (= ev.type :provider-retry) (= ev.type :hosted-tool))
-        (emit agent ev)
-        (= ev.type :thinking-delta)
-        (when (and ev.delta (not= ev.delta ""))
-          (set state.visible? true)
-          (emit agent {:type :assistant-thinking-delta
-                       :content-index ev.content-index
-                       :delta ev.delta}))
-        nil)))
+    (let [kind (case ev.type
+                 :text-delta :assistant-text-delta
+                 :thinking-delta :assistant-thinking-delta)]
+      (if kind
+          (when (and ev.delta (not= ev.delta ""))
+            (set state.visible? true)
+            (emit agent {:type kind
+                         :content-index ev.content-index
+                         :delta ev.delta}))
+          (or (= ev.type :provider-retry) (= ev.type :hosted-tool))
+          (emit agent ev)))))
 
 (fn finish-stream-display [agent state final?]
   (when (and state state.visible? (not state.closed?))

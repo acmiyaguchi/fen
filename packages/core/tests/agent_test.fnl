@@ -768,27 +768,37 @@
                          (fn [api model context options on-stream yield-fn]
                            (when yield-fn (yield-fn))
                            (on-stream {:type :start})
-                           (on-stream {:type :text-start :content-index 1})
-                           (on-stream {:type :text-delta
+                           (on-stream {:type :thinking-delta
                                        :content-index 1
+                                       :delta ""})
+                           (on-stream {:type :thinking-delta
+                                       :content-index 1
+                                       :delta "plan"})
+                           (on-stream {:type :text-start :content-index 2})
+                           (on-stream {:type :text-delta
+                                       :content-index 2
                                        :delta "co"})
                            (on-stream {:type :text-delta
-                                       :content-index 1
+                                       :content-index 2
                                        :delta "op"})
                            (let [asst (types.assistant-message {:api api
                                                                 :provider :test
                                                                 :model model
-                                                                :content [(types.text-block "coop")]
+                                                                :content [(types.thinking-block {:thinking "plan"})
+                                                                          (types.text-block "coop")]
                                                                 :stop-reason :stop})]
                              (on-stream {:type :text-end
-                                         :content-index 1
+                                         :content-index 2
                                          :content "coop"})
                              (on-stream {:type :done :message asst})
                              asst)))
                     (let [(final yields) (drain-coop agent "hi")]
                       (assert.are.equal "coop" final)
                       (assert.are.equal 3 yields)
+                      (assert.are.equal "plan" (. (ui-events log) 2 :delta))
+                      (assert.are.equal 2 (. (ui-events log) 3 :content-index))
                       (assert.are.same [:llm-start
+                                        :assistant-thinking-delta
                                         :assistant-text-delta
                                         :assistant-text-delta
                                         :llm-end
