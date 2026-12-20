@@ -48,6 +48,7 @@ On macOS, `nix build .#fen` builds a native binary from the same derivations.
 macOS has no static libSystem, so the binary links `libSystem` and the CoreFoundation, CoreServices and SystemConfiguration frameworks dynamically and bundles the rest statically.
 Its Nix closure still includes the OpenSSL store path, whose compiled-in `OPENSSLDIR` points there; the no-store-ref and no-dynamic-dependency checks are Linux-only.
 HTTPS uses curl's default CA lookup, which finds `/etc/ssl/cert.pem` on macOS.
+Only `aarch64-darwin` is built and checked; `x86_64-darwin` is exposed best-effort and untested.
 The appended ZIP payload makes `codesign --verify --strict` report a failed strict validation; the kernel still runs the ad-hoc-signed binary, but a distributed build would need a different payload layout before it could be notarized.
 
 ## Consuming the flake
