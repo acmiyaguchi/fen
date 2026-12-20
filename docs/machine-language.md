@@ -279,7 +279,8 @@ A Lua state that violates an invariant is not detected at run time.
 | Model checking | `check-machines` | invariant violations, overlapping guards (`deterministic`), non-inductive invariants | Quint and Apalache results within the domain |
 
 The `<line>` of an elaboration diagnostic is that of the innermost list or symbol around the problem.
-Literals carry no position, so errors about them, and most type errors in a record, report the enclosing statement's line.
+Literals carry no position, so an error about one reports the innermost list around it, such as the comparison it appears in.
+A literal or type error directly inside a record has no such list, so it reports the enclosing statement's line.
 Errors about the whole machine, such as `missing init` or conflicting input field types, report the line of the machine name.
 
 Common elaboration messages, with `<...>` for the specific names:
@@ -352,6 +353,7 @@ Commands, from cheapest to most thorough:
 
 ```sh
 make test TESTS=spec/machines/<name>       # compiled-Lua tests only
+make check-machine-fixtures                # the handwritten semantic fixtures
 make test                                  # the fast suite, which includes spec/
 nix develop -c make check-machines         # library and machine tests, then the model workflow
 nix develop -c make check-machines MACHINES=spec/machines/<name>
@@ -359,7 +361,7 @@ MACHINES_VERIFY=0 nix develop -c make check-machines   # skip the Apalache proof
 fennel scripts/machines/gen.fnl spec/machines/<name>/machine.fnl spec/machines/<name>/domain.fnl <out-dir>
 ```
 
-`make check-machines` first runs `fennel scripts/test/run-tests.fnl packages/util/tests/machine spec/machines`.
+`make check-machines` first runs the [fixtures](#fixtures), then `fennel scripts/test/run-tests.fnl packages/util/tests/machine spec/machines`.
 Its model step discovers every `spec/machines/*/machine.fnl` unless `MACHINES` is set, and fails a machine without `domain.fnl`.
 For each machine it generates a model, simulates every invariant, proves the invariants inductive and bounded with Apalache, and checks each mutant.
 It needs `quint` and `apalache-mc` from `nix develop`, and is not part of `make check`.
@@ -367,6 +369,63 @@ Generated models are temporary and never checked in.
 
 A generated model and the compiled step come from the same source, so they share any mistake in it.
 Keep an independent expectation, such as handwritten tests of the behavior you intend, as the [pilot findings](executable-machines.md#findings) explain.
+
+## Fixtures
+
+The fixture corpus in [`spec/machines/fixtures/`](../spec/machines/fixtures/) encodes this page as handwritten cases.
+Each expectation is written from the reference, never captured from a run, so a fixture can disagree with the compiled code.
+The cases are Fennel data, readable without running anything.
+
+| Path | Contents |
+| --- | --- |
+| `cases/*.fnl` | The corpus, one file per topic: initialization, updates, options, guards (disabled and overlapping), terminal states, numeric boundaries, steering reset and invalid source. |
+| `machines/*.fnl` | Small shared fixture machines; cases may also use `spec/machines/tutorial/machine.fnl` and `spec/machines/turn/machine.fnl`. |
+| `negative/corrupted.fnl` | A deliberately wrong expectation that must fail. |
+| `runner.fnl` | The runner and its backends. |
+| `fixtures_test.fnl` | Busted tests of the corpus and the negative controls. |
+
+A case file returns `{:category ... :machine ... :cases [...]}`; the file's `:category` and `:machine` apply to every case that omits them.
+A case has a unique `:id`, and its machine is a `:machine` path or an inline `:source`.
+An inline source omits the `import-macros` line, which the runner prepends on line 1, so its line numbers are those of the string.
+It then takes one of three shapes:
+
+| Shape | Fields | Expectation |
+| --- | --- | --- |
+| initialization | `:init [args]`, then `:post` or `:raises` | `initial` returns exactly `:post`, or raises a message ending in `:raises`. A missing trailing argument is `nil`. |
+| transition | `:pre`, `:input`, `:enabled`, then `:post` or `:raises` | `enabled` returns exactly `:enabled` and `step` returns exactly `:post` or raises a message ending in `:raises`. |
+| invalid source | `:source`, `:diagnostic` | Compiling fails with exactly `:diagnostic`, as `<file>:<line>: <message>`, where the file is the case id plus `.fnl`. |
+
+Successor states are compared field by field, so a field missing from `:post` must be absent, and integer and float values differ.
+`:absent [fields]` states the same for the reader.
+`:enabled :raises` and `:raises true` accept any error, for inputs that are the caller's error.
+The runner passes fresh copies of `:pre` and `:input` to every transition, then requires both to be unchanged and the successor to be a different table.
+
+Every initialization and transition case sets `:quint-domain?`.
+It is `true` when the generated Quint model's `initial`, `accepts` and `successor` can express the case and must agree with it.
+The machine must translate to Quint, every value must have its declared type, and every integer, including intermediate sums, must lie inside the machine's `domain.fnl` bounds where it has one.
+Inside those bounds Lua and Quint integers coincide; that is what an agreed numeric boundary means.
+A case set to `false` gives a `:why`, such as integer wraparound, a float input, undeclared fields or a zero-parameter `init`.
+Model results do not cover those cases.
+The runner does not run Quint.
+
+To add a case, read the relevant section of this page, write the expected result by hand and run:
+
+```sh
+make check-machine-fixtures
+nix develop -c make check-machine-fixtures
+```
+
+`fennel scripts/machines/fixtures.fnl [case-file ...]` runs selected files only, without the negative controls.
+A failure prints the case id, the first differing path (such as `post.refusals` or `enabled[2]`), the expected and actual values, the pre-state and the input.
+If the reference turns out to be wrong for a case, keep the case, add `:pending "<reason>"` and record the gap; a pending case that starts passing fails the run.
+
+The full command also runs two negative controls, which must fail.
+The corrupted expectation must fail at `post.a`.
+The steering mutant from [`spec/machines/turn/mutants.tsv`](../spec/machines/turn/mutants.tsv), which no generated invariant catches, is applied to the turn source, and the corpus must fail only at `post.refusals`.
+
+The runner calls a backend through `prepare`, `initial` and `transition`, described at the top of [`runner.fnl`](../spec/machines/fixtures/runner.fnl).
+`runner.backends.compiled` compiles each machine through the `defmachine` macro.
+A reference interpreter ([#731](https://github.com/acmiyaguchi/fen/issues/731)) can be added as a second backend without changing the fixtures.
 
 ## Reload limitations
 
