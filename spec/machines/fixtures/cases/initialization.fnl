@@ -48,7 +48,8 @@
           :post {:count 0 :limit 1 :mode :counting}}
          {:id :init/tutorial-zero-limit-fails
           :machine :spec/machines/tutorial/machine.fnl
-          :quint-domain? true
+          :quint-domain? false
+          :why "limit 0 lies outside the domain.fnl limits [1 2 3]"
           :init [0]
           :raises "capped-counter: init requirement 1 failed"}
          {:id :init/turn-absent-tool-choice
@@ -69,7 +70,8 @@
           :post {:phase :request :remaining 1 :disabled? false :refusals 0}}
          {:id :init/turn-zero-limit-fails
           :machine :spec/machines/turn/machine.fnl
-          :quint-domain? true
+          :quint-domain? false
+          :why "limit 0 lies outside the domain.fnl limits [1 2 3]"
           :init [0 :none]
           :raises "turn-policy: init requirement 1 failed"}
          {:id :init/zero-parameter-machine
