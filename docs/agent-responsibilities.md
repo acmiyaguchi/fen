@@ -55,8 +55,8 @@ Progress still assumes a driver that resumes work and provider activity that eve
    Paths compare as strings, and the retry text lists a call's conflicting paths in sorted order rather than hash order.
    A per-call guard permits a partial write and a new whole-reply hook adds plumbing for one tool.
    The [mock loop](../extensions/adapters/providers/mock/tests/agent_loop_test.fnl) checks which tools reached execution, unaffected calls, result order and retry advice.
-   Malformed edit paths and other tools' paths are not indexed, so those calls reach ordinary validation and execution.
-   Indexing other tools or table-valued paths fails that mock regression.
+   Only nonempty string or numeric edit paths are indexed, so other tools and malformed edit arguments reach ordinary validation and execution.
+   The mock regression repeats a table, a boolean and an empty path across two edit calls each, plus another tool's path, and fails if any one of the edit-name, type or empty-path guards is removed.
 3. **Share display mechanics (#754).** One delta mapping and one last-visible index remove duplicate branches and a redundant flag.
    Keep visibility and closure centralized as described below.
 4. **Shorten extraction (#752).** Replace the accumulator loop with ordered collection.
