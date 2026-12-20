@@ -525,17 +525,17 @@
    The final canonical AssistantMessage still arrives from the provider return
    value and is appended exactly once by step-loop."
   (fn [ev]
-    (let [kind (case ev.type
-                 :text-delta :assistant-text-delta
-                 :thinking-delta :assistant-thinking-delta)]
-      (if kind
-          (when (and ev.delta (not= ev.delta ""))
-            (set state.visible? true)
-            (emit agent {:type kind
-                         :content-index ev.content-index
-                         :delta ev.delta}))
-          (or (= ev.type :provider-retry) (= ev.type :hosted-tool))
-          (emit agent ev)))))
+    (if (or (= ev.type :provider-retry) (= ev.type :hosted-tool))
+        (emit agent ev)
+        (and ev.delta (not= ev.delta "")
+             (or (= ev.type :text-delta) (= ev.type :thinking-delta)))
+        (let [{: delta : content-index} ev]
+          (set state.visible? true)
+          (if (= ev.type :text-delta)
+              (emit agent {:type :assistant-text-delta : content-index : delta})
+              (emit agent {:type :assistant-thinking-delta
+                           : content-index
+                           : delta}))))))
 
 (fn finish-stream-display [agent state final?]
   (when (and state state.visible? (not state.closed?))
