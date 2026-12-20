@@ -43,6 +43,10 @@
     line))
 
 ;; Values built per backend: f receives {:null :empty-array :array-mt}.
+;; Positive integer keys past INT_MAX are left out: cjson's lua_array_length
+;; stores the key in a C int, which is undefined behaviour there (x86 wraps to
+;; an object, arm64 saturates to a sparse-array error). The standalone tests pin
+;; the pure backend's answer for them instead.
 (local ENCODE-CORPUS [(fn [_] 1)
                       (fn [_] 1.0)
                       (fn [_] -0.0)
@@ -85,12 +89,7 @@
                       (fn [_] {0 1})
                       (fn [_] {true 1})
                       (fn [_] {2147483647 true})
-                      (fn [_] {2147483648 true})
-                      (fn [_] {2147483648.0 true})
-                      (fn [_] {4294967301 true})
-                      (fn [_] {1 1 2147483648 1})
                       (fn [_] {-2147483649 1})
-                      (fn [_] {(^ 2 53) 1})
                       (fn [s] (setmetatable {:a 1} {:__metatable s.array-mt}))
                       (fn [_]
                         {:a {:b [[] {}]}})
@@ -367,6 +366,20 @@
                                                      ""
                                                      "\"\\ud83d\""])]
                                 (assert.has_error (fn [] (pure.decode text))))))
+                        (it "encodes tables keyed past INT_MAX as objects"
+                            (fn []
+                              (assert.are.equal "{\"2147483648\":true}"
+                                                (pure.encode {2147483648 true}))
+                              (assert.are.equal "{\"2147483648\":true}"
+                                                (pure.encode {2147483648.0 true}))
+                              (assert.are.equal "{\"4294967301\":true}"
+                                                (pure.encode {4294967301 true}))
+                              (assert.are.equal "{\"9.007199254741e+15\":1}"
+                                                (pure.encode {(^ 2 53) 1}))
+                              (let [out (pure.encode {1 1 2147483648 1})]
+                                (assert.is_truthy (out:find "\"2147483648\":1"
+                                                            1 true))
+                                (assert.are.equal "{" (out:sub 1 1)))))
                         (it "decodes numbers as floats like cjson"
                             (fn []
                               (assert.are.equal :float

@@ -62,18 +62,11 @@
                1e-7
                -1.5e-300])
 
-;; Integer keys past cjson's C-int index range, alone (mixing them with small
-;; integer keys is undefined, iteration-order dependent behaviour in cjson).
-(local BIG-KEYS [2147483646
-                 2147483647
-                 2147483648
-                 2147483649
-                 4294967296
-                 9007199254740992
-                 -2147483649
-                 0
-                 -1
-                 1.5])
+;; Integer keys at the edges of cjson's C-int index range, alone. Positive keys
+;; past INT_MAX are left out: cjson stores them in a C int, which is undefined
+;; behaviour (x86 wraps to an object, arm64 saturates to a sparse-array error);
+;; json_pure_test.fnl pins the pure backend's answer for them.
+(local BIG-KEYS [2147483646 2147483647 -2147483649 0 -1 1.5])
 
 (local gen-leaf (prop.frequency [[2 (prop.constant [:null])]
                                  [1 (prop.constant [:empty])]
