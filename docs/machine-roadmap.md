@@ -15,7 +15,7 @@ The [theory note](machine-theory.md) defines the comparisons.
 | --- | --- | --- |
 | Now | [#726 · Packaged reload](https://github.com/acmiyaguchi/fen/issues/726) | Compare a fresh start, the isolated worker and the in-process fallback after a macro edit, a mid-compile edit and a failed expansion followed by repair. |
 | Now | [#729 · Language reference and tutorial](https://github.com/acmiyaguchi/fen/issues/729) | A contributor can run a small example, predict its enabled actions and understand a rejected form without reading the compiler. |
-| Now | [#721 · Web row feasibility](https://github.com/acmiyaguchi/fen/issues/721) | Identify exactly which decisions are duplicated and estimate the cost of adapting retry and cancellation events. |
+| Now | [#721 · Web row feasibility](https://github.com/acmiyaguchi/fen/issues/721) | Identify exactly which decisions are duplicated and estimate the cost of adapting retry and cancellation events. Result: the [scoping study](machine-web-rows-scoping.md) recommends deferring. |
 | Alongside the reference | [#730 · Independent fixtures](https://github.com/acmiyaguchi/fen/issues/730) | Handwritten examples distinguish disabled inputs, overlapping guards, optional values and snapshot updates. A deliberately wrong expectation fails. |
 | Once the fixture format is stable | [#731 · Reference interpreter](https://github.com/acmiyaguchi/fen/issues/731) | Interpret the checked IR directly and compare it with compiled execution. Reproduce a first mismatch without a solver. |
 | After those results | [#732 · Adoption review](https://github.com/acmiyaguchi/fen/issues/732) | Record the costs, outstanding risks and one justified next experiment, or stop. |
