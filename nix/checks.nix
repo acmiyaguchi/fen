@@ -75,6 +75,11 @@ EOF
       grep -q DEV-PATH-OK "$out"
 
       ${fenBinaryRun} \
+        --dev-path ${../packages/testing/tests/fixtures/dev-path-macros} \
+        --help >> "$out"
+      grep -q DEV-PATH-MACROS-OK "$out"
+
+      ${fenBinaryRun} \
         --dev-path ${../packages/testing/tests/fixtures/extension-root-sentinel/fen-main-stub} \
         --extension-root ${../packages/testing/tests/fixtures/extension-root-sentinel} \
         >> "$out"
