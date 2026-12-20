@@ -17,7 +17,7 @@ The [theory note](machine-theory.md) defines the comparisons.
 | Now | [#729 · Language reference and tutorial](https://github.com/acmiyaguchi/fen/issues/729), now [the language reference](machine-language.md) | A contributor can run a small example, predict its enabled actions and understand a rejected form without reading the compiler. |
 | Now | [#721 · Web row feasibility](https://github.com/acmiyaguchi/fen/issues/721) | Identify exactly which decisions are duplicated and estimate the cost of adapting retry and cancellation events. Result: the [scoping study](machine-web-rows-scoping.md) recommends deferring. |
 | Alongside the reference | [#730 · Independent fixtures](https://github.com/acmiyaguchi/fen/issues/730), now [the fixture corpus](machine-language.md#fixtures) | Handwritten examples distinguish disabled inputs, overlapping guards, optional values and snapshot updates. A deliberately wrong expectation fails. |
-| Once the fixture format is stable | [#731 · Reference interpreter](https://github.com/acmiyaguchi/fen/issues/731) | Interpret the checked IR directly and compare it with compiled execution. Reproduce a first mismatch without a solver. |
+| Once the fixture format is stable | [#731 · Reference interpreter](https://github.com/acmiyaguchi/fen/issues/731), now [the reference interpreter](machine-language.md#reference-interpreter) | Interpret the checked IR directly and compare it with compiled execution. Reproduce a first mismatch without a solver. |
 | After those results | [#732 · Adoption review](https://github.com/acmiyaguchi/fen/issues/732) | Record the costs, outstanding risks and one justified next experiment, or stop. |
 
 Keep the interpreter in development tooling.
