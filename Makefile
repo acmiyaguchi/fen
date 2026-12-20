@@ -266,7 +266,7 @@ check-reload-spec:
 
 # check-reload-proof: the loader-level refinement of the reload phase model
 # (spec/core/reload/proofs/loader). Its induction is one Apalache obligation
-# per transition and instance (69 in all, ~2 min each), so it is not part of
+# per transition and instance (72 in all, ~2 min each), so it is not part of
 # `check`; three slots keep the 4 GB Apalache servers within 16 GB of memory.
 RELOAD_PROOF_SPECS := spec/core/reload/proofs/loader
 RELOAD_PROOF_JOBS ?= 3

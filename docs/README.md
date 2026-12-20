@@ -35,6 +35,7 @@ onboarding.
 - [Architecture notes](architecture.md) — module map, canonical types, reloadable microkernel, design principles.
 - [Formal core](formal-core.md) — transitions, projections, refinement, evidence and a template for new contracts.
 - [formal-core-v1 boundary](formal-core-v1.md) — discrepancy register for the formal-core-v1 milestone scope.
+- [Formal-core verification](verification.md) — release procedure, tool versions, bounds, seeds and negative controls.
 - [Executable machines](executable-machines.md) — archived `defmachine` experiment: where it lives, how to reproduce it, why it was not adopted.
 - [Extensions](extensions.md) — extension discovery, manifests, API surface, reload, packaging, skills, examples.
 - [Providers](providers.md) — provider interface, auth/wire differences, `models.json` custom providers.

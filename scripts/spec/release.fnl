@@ -199,8 +199,10 @@
       ["tool probes skipped (FEN_RELEASE_TOOLS=0)"]
       (let [nix? (proc.ok? "command -v nix >/dev/null 2>&1")
             pinned #(if nix?
-                        (first-line (.. "nix eval --raw --inputs-from . nixpkgs#"
-                                        $1 ".version"))
+                        ;; stderr carries nix warnings (e.g. a dirty tree).
+                        (let [v (proc.output (.. "nix eval --raw --inputs-from . nixpkgs#"
+                                                 $1 ".version 2>/dev/null"))]
+                          (if (= v "") "unavailable" v))
                         "unavailable (no nix)")]
         [(.. "quint " (first-line "quint --version"))
          (.. "apalache " (last-line "apalache-mc version"))
