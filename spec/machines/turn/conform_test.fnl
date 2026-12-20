@@ -15,6 +15,7 @@
 (local generated (require :spec.machines.turn.machine))
 (local ir (require :fen.util.machine.ir))
 (local quint (require :fen.util.machine.quint))
+(local space (require :spec.machines.turn.space))
 
 (local SOURCE "spec/machines/turn/machine.fnl")
 (local DOMAIN "spec/machines/turn/domain.fnl")
@@ -50,24 +51,7 @@
 
 ;; ----- Shared input space ----------------------------------------------------
 
-(fn inputs []
-  "Every input the domain allows, of every kind: the same set the generated
-   Quint model calls INPUTS (the error text is free; one probe value)."
-  (let [out []]
-    (each [_ stop (ipairs [:stop :length :tool-use :aborted :error])]
-      (each [_ calls? (ipairs [false true])]
-        (each [_ steered? (ipairs [false true])]
-          (each [_ err (ipairs [:none "probe"])]
-            (table.insert out
-                          {:type :reply
-                           : stop
-                           : calls?
-                           : steered?
-                           :error (if (= err :none) nil err)})))))
-    (each [_ injected? (ipairs [false true])]
-      (table.insert out {:type :polled : injected?}))
-    (table.insert out {:type :settled})
-    out))
+(local inputs space.inputs)
 
 (fn project [s]
   "What the runtime observes: the next command, its counters, and on a
