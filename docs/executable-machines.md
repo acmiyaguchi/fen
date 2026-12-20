@@ -172,4 +172,4 @@ Macro discovery and freshness under the development overlay, the compiler worker
 Before adopting in production, the embedded archive needs a way to ship and resolve the macro module.
 The next candidate is [web transcript rows](https://github.com/acmiyaguchi/fen/issues/721).
 First measure how much duplicated policy it would remove and whether the existing fragment can express it.
-Both were done in v2: macro freshness is verified on the development overlay, and web rows were deferred; the [v2 decision](machine-roadmap.md#v2-results-and-decision) records the outcome.
+Macro freshness and the web-rows measurement were done in v2: freshness is verified on the development overlay, web rows were deferred, and the embedded-archive gap remains; the [v2 decision](machine-roadmap.md#v2-results-and-decision) records the outcome.

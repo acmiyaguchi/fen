@@ -22,7 +22,7 @@ The [theory note](machine-theory.md) defines the comparisons.
 
 Keep the interpreter in development tooling.
 The production path remains ordinary Fennel compiled to Lua.
-The reference and fixture work can proceed while packaged reload is unresolved.
+Reload freshness is verified on the development overlay; the remaining build gap is that the embedded archive has no macro searcher, so shipped modules cannot use the macro.
 Production adoption requires evidence that a dependency edit cannot silently leave stale behavior installed.
 
 ### What the second use must demonstrate
@@ -40,8 +40,7 @@ The feasibility ticket does not commit us to a rewrite.
 ## V2 results and decision
 
 This section answers [#732](https://github.com/acmiyaguchi/fen/issues/732).
-It was measured on the v2 stack at `7c854028` ([#739](https://github.com/acmiyaguchi/fen/pull/739), which contains [#736](https://github.com/acmiyaguchi/fen/pull/736) and [#740](https://github.com/acmiyaguchi/fen/pull/740)).
-[#737](https://github.com/acmiyaguchi/fen/pull/737) (`e80cb627`) and [#735](https://github.com/acmiyaguchi/fen/pull/735) (`58cb8f5f`) are on main.
+It was measured on the v2 stack of [#739](https://github.com/acmiyaguchi/fen/pull/739) on top of [#740](https://github.com/acmiyaguchi/fen/pull/740), based on main with [#735](https://github.com/acmiyaguchi/fen/pull/735), [#736](https://github.com/acmiyaguchi/fen/pull/736) and [#737](https://github.com/acmiyaguchi/fen/pull/737).
 The environment was the pinned `nix develop` shell with Fennel 1.6.0, Lua 5.4.7, Quint 0.32.0 and Apalache 0.56.1 on arm64 macOS.
 
 **Decision: defer adoption, and stop investing in the machine language after v2.**
@@ -51,7 +50,7 @@ The environment was the pinned `nix develop` shell with Fennel 1.6.0, Lua 5.4.7,
 - A second consumer: none qualifies.
   Web rows were deferred by [#721](https://github.com/acmiyaguchi/fen/issues/721), and the TUI and stdio presenters implement the same rules differently.
 - Keep the v2 tooling as it is, development-only under `spec/` and in `make check-machines`.
-  It runs in about one second with no solver and catches emitter defects, so it is a cheap baseline if the question is reopened.
+  It runs in about one second with no solver and catches emitter defects that the corpus or the bounded exploration exercises, so it is a cheap baseline if the question is reopened.
 - Choose no next experiment.
   No row of the "After v2" table below has the evidence that triggers it; see [why stop](#why-stop).
 
@@ -120,6 +119,7 @@ These are judgments from the work above, not measurements.
   The tutorial took 29 code lines for 4 actions, so a small machine is cheap to write once the rules are known.
 - **Debugging.**
   A behavioral mismatch is now cheap: the fixtures and the differential print the first differing path, the deciding action's `file:line`, the pre-state and the input in about one second.
+  That holds for mismatches between backends or against a fixture; a policy defect shared by every backend shows up only through a handwritten fixture or the independent model.
   A model-only failure, such as an invariant, determinism or induction failure, still needs the 90-second run and reading Quint or Apalache output against a temporary generated model; v2 did not shorten that path.
 - **Maintenance.**
   A language change now touches the elaborator, the Fennel emitter, the Quint adapter, the interpreter, the reference and the fixtures.
