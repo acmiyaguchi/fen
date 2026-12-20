@@ -11,6 +11,7 @@ Does one restricted Fennel definition beat maintaining the [turn machine](../pac
 **Decision: revise before production adoption.**
 Keep the handwritten turn machine and independent Quint policy.
 The pilot adds useful verification evidence, but adds more code to maintain for this small policy and still needs production build support.
+The [v2 review](machine-roadmap.md#v2-results-and-decision) defers adoption and stops further language work, with no next experiment.
 
 Reproduce from a clean checkout of `3b9b4f75` with the pinned Nix environment.
 
@@ -171,3 +172,4 @@ Macro discovery and freshness under the development overlay, the compiler worker
 Before adopting in production, the embedded archive needs a way to ship and resolve the macro module.
 The next candidate is [web transcript rows](https://github.com/acmiyaguchi/fen/issues/721).
 First measure how much duplicated policy it would remove and whether the existing fragment can express it.
+Both were done in v2: macro freshness is verified on the development overlay, and web rows were deferred; the [v2 decision](machine-roadmap.md#v2-results-and-decision) records the outcome.

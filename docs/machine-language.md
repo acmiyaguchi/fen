@@ -498,6 +498,9 @@ Outside that guarantee, as [development](development.md#fennel-macros) details:
 
 - dynamic macro module names, macro modules whose source cannot be resolved on `fennel.macro-path`, and Lua macro modules are not fingerprinted, so an edit to one needs an edit to the importer on the worker path or a restart on the in-process path;
 - the test compile cache can store a stale expansion when a macro module changes inside one test process (see the [pilot findings](executable-machines.md#findings));
-- an interactive TUI `/reload` of a machine was not exercised directly.
+- an interactive TUI `/reload` of a machine was not exercised directly;
+- a shipped module using `defmachine` needs a macro searcher in the embedded archive, which has none; only `--dev-path` / `FEN_DEV_PATH` roots are on the launcher's macro path;
+- after `switch-worktree!`, the compiler worker still resolves macros through the old `FEN_DEV_PATH`.
 
+[#737](https://github.com/acmiyaguchi/fen/pull/737) verified freshness on the isolated worker and the in-process fallback, including edits during compilation and retry after a failed expansion ([#726](https://github.com/acmiyaguchi/fen/issues/726)).
 A fresh start compiles every module from current sources.
