@@ -85,6 +85,7 @@
                              : tostring
                              : error
                              : assert
+                             : table
                              :io {:open io.open
                                   :write (fn [...] (table.insert written [...]))}
                              :os {:exit (fn [] (error "unexpected os.exit"))}}
@@ -96,6 +97,40 @@
                     (assert.are.equal (.. source ": ")
                                       (string.sub err 1 (+ (length source) 2))
                                       err))))
+            (it "shares the macro modules the batch read with every output"
+                (fn []
+                  (let [tmp (h.make-tmpdir)
+                        src (h.write-file (.. tmp "/a.fnl") "1")
+                        mac (h.write-file (.. tmp "/m.fnl") "old")]
+                    (set binary.path (fn [] "/fake/fen"))
+                    (set process.run-captured
+                         (fn [_ _]
+                           {:exit-code 0
+                            :output (.. "FEN-MACRO\t1\t" (length mac) "\t3\nm"
+                                        mac "old" "FEN-COMPILE\t5\t"
+                                        (length src) "\t8\t1\nalpha" src
+                                        "return 11")}))
+                    (let [batch (compiler.compile! [{:module "alpha" :path src}])
+                          out (. batch.outputs :alpha)]
+                      (assert.are.equal :ok batch.status (tostring batch.error))
+                      (assert.are.same [{:name "m" :path mac :source "old"}]
+                                       out.macros)
+                      (assert.is_true (compiler.source-current? out))
+                      (h.write-file mac "new")
+                      (assert.is_false (compiler.source-current? out)))
+                    (h.rmtree tmp))))
+            (it "rejects a malformed macro record"
+                (fn []
+                  (set binary.path (fn [] "/fake/fen"))
+                  (set process.run-captured
+                       (fn [_ _]
+                         {:exit-code 0 :output "FEN-MACRO\t1\t1\nmp"}))
+                  (let [batch (compiler.compile! [{:module "alpha"
+                                                   :path "a.fnl"}])]
+                    (assert.are.equal :failed batch.status)
+                    (assert.is_truthy (string.find batch.error "invalid header"
+                                                   1 true)
+                                      (tostring batch.error)))))
             (it "rejects a successful exit with an incomplete batch"
                 (fn []
                   (set binary.path (fn [] "/fake/fen"))
