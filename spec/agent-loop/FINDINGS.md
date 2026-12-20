@@ -95,7 +95,7 @@ B2 next request valid= false  unanswered-before@3
 More generally, no part of the loop restores pairing on a non-cancel unwind.
 `run-tool-calls` only promises it for errors inside `execute-call` and for cancels.
 
-Fixed in #605: `edit-call-paths` tolerates any argument shape, so malformed `edit` arguments are an ordinary tool error; and any unwind (cancel or crash) goes through `close-turn!` in `step`, which pairs every call the newest assistant left open by call id (`packages/core/tests/step_unwind_pairs_open_calls_test.fnl`).
+Fixed in #605: `same-turn-edit-conflicts` tolerates any argument shape, so malformed `edit` arguments are an ordinary tool error; and any unwind (cancel or crash) goes through `close-turn!` in `step`, which pairs every call the newest assistant left open by call id (`packages/core/tests/step_unwind_pairs_open_calls_test.fnl`).
 
 ### #608: An empty queued line makes the loop call the provider again on its own reply
 
@@ -158,7 +158,7 @@ Fixed in #605: The safety cap is an ordinary error exit that emits `:error` (`pa
   A non-error assistant with tool calls takes the tool path, in both dispatch and the cancel guard after llm-end (pi-mono's rule).
   An alternative is to pair such calls with synthetic `[truncated]` results instead of running them.
 - #607: let `step`'s error handler pair every unanswered call of the last assistant for *any* unwind, not just CANCEL-MARKER (the close-turn core, #668).
-  The boundary closes the turn on a crash, and `edit-call-paths` is now type-tolerant so malformed arguments no longer crash at all; the model's `badArgs` outcome stays as a stand-in for any crash after the assistant is appended.
+  The boundary closes the turn on a crash, and `same-turn-edit-conflicts` is now type-tolerant so malformed arguments no longer crash at all; the model's `badArgs` outcome stays as a stand-in for any crash after the assistant is appended.
 - Cancel pairing: in `fixed`, the per-yield pairing at each exit is replaced by the same boundary, which pairs whatever `spec/core/turn` `openCalls` finds in the history (the batch runner still appends finished children in call order).
 - #608: continue only when `inject-user-lines!` actually appended something.
   Separately, reject a blank follow-up in `service.submit`.

@@ -311,57 +311,39 @@
       (append-synthetic-tool-result! agent tc message (not (. emitted tc))))
     (length open)))
 
-(fn edit-tool-call? [tc]
-  (= (tostring tc.name) "edit"))
-
-(fn append-unique! [xs seen v]
-  (let [key (tostring v)]
-    (when (and (or (= (type v) :string) (= (type v) :number)) (not= key "")
-               (not (. seen key)))
-      (tset seen key true)
-      (table.insert xs key))))
-
-(fn edit-call-paths [tc]
-  "Return every file path targeted by an edit tool call, deduped per call.
-   Reads raw model arguments before schema validation, so any shape is
-   tolerated (#607): malformed arguments yield no paths here and fail in the
-   edit tool's own validation as an ordinary tool error."
-  (let [args (if (= (type tc.arguments) :table) tc.arguments {})
-        files (if (= (type args.files) :table) args.files [])
-        paths []
-        seen {}]
-    (when (edit-tool-call? tc)
-      (append-unique! paths seen args.path)
-      (each [_ f (ipairs files)]
-        (when (= (type f) :table)
-          (append-unique! paths seen f.path))))
-    paths))
-
 (fn same-turn-edit-conflicts [tool-calls]
-  "Detect edit calls in one assistant turn that target the same file.
-   Separate same-file edit calls would otherwise mutate sequentially and
-   validate against different snapshots. Force a retry as one batched edit so
-   the edit tool's normal all-or-nothing validation applies."
-  (let [path-indices {}]
+  "Reject separate edits to the same path before any call can write.
+   Raw arguments have not passed schema validation yet (#607)."
+  (let [by-path {}
+        conflicts {}]
+    (fn index! [i path]
+      (when (and (or (= (type path) :string) (= (type path) :number))
+                 (not= path ""))
+        (let [key (tostring path)
+              indices (or (. by-path key) [])]
+          ;; Calls are visited in order, so a repeat within this call is last.
+          (when (not= (. indices (length indices)) i)
+            (table.insert indices i)
+            (tset by-path key indices)))))
+
     (each [i tc (ipairs tool-calls)]
-      (each [_ path (ipairs (edit-call-paths tc))]
-        (when (not (. path-indices path))
-          (tset path-indices path []))
-        (table.insert (. path-indices path) i)))
-    (let [conflict-paths-by-index {}]
-      (each [path indices (pairs path-indices)]
-        (when (> (length indices) 1)
-          (each [_ i (ipairs indices)]
-            (when (not (. conflict-paths-by-index i))
-              (tset conflict-paths-by-index i []))
-            (table.insert (. conflict-paths-by-index i) path))))
-      (let [reasons {}]
-        (each [i paths (pairs conflict-paths-by-index)]
-          (tset reasons i
-                (.. "error: multiple edit calls in the same assistant turn target "
-                    (table.concat paths ", ")
-                    ". Retry with a single batched edit call containing all non-overlapping edits for each file.")))
-        reasons))))
+      (let [args tc.arguments]
+        (when (and (= (tostring tc.name) :edit) (= (type args) :table))
+          (index! i args.path)
+          (when (= (type args.files) :table)
+            (each [_ f (ipairs args.files)]
+              (when (= (type f) :table) (index! i f.path)))))))
+    (each [path indices (pairs by-path)]
+      (when (> (length indices) 1)
+        (each [_ i (ipairs indices)]
+          (let [paths (or (. conflicts i) [])]
+            (table.insert paths path)
+            (tset conflicts i paths)))))
+    (collect [i paths (pairs conflicts)]
+      (values i
+              (.. "error: multiple edit calls in the same assistant turn target "
+                  (table.concat paths ", ")
+                  ". Retry with a single batched edit call containing all non-overlapping edits for each file.")))))
 
 (fn tool-context [agent]
   (let [base {:agent agent}

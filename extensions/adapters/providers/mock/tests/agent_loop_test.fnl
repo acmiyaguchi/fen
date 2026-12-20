@@ -504,6 +504,42 @@
                       (assert.are.equal "edit-2"
                                         (. agent.messages 4 :tool-call-id))
                       (assert.is_true (. agent.messages 4 :is-error?))))))
+            (it "blocks every overlapping edit before dispatch and deduplicates within one call"
+                (fn []
+                  (let [writes []
+                        edit {:name :edit
+                              :description "stub edit"
+                              :parameters {:type :object}
+                              :execute (fn [args]
+                                         (table.insert writes args.path)
+                                         {:content [(types.text-block "edited")]})}
+                        calls [(call "a" :edit
+                                     {:path "a"
+                                      :files [{:path "shared"}
+                                              {:path "shared"}]})
+                               (call "b" :edit
+                                     {:path "safe"
+                                      :files [{:path "safe"} {:path "safe"}]})
+                               (call "c" :edit {:path "shared"})
+                               (call "d" :edit
+                                     {:path "d" :files [{:path "shared"}]})]
+                        agent (agent-mod.make-agent {:provider-name :mock
+                                                     :model "mock"
+                                                     :api-key :test
+                                                     :tools [edit]
+                                                     :provider-options {:mock-script [{:tool-calls calls}
+                                                                                      "done"]}})]
+                    (assert.are.equal "done" (agent-mod.step agent "go"))
+                    (assert.are.same ["safe"] writes)
+                    (each [i id (ipairs ["a" "b" "c" "d"])]
+                      (let [result (. agent.messages (+ i 2))]
+                        (assert.are.equal id result.tool-call-id)
+                        (when (not= id "b")
+                          (assert.is_true result.is-error?)
+                          (assert.is_truthy (string.find (. result.content 1
+                                                            :text)
+                                                         "target shared. Retry"
+                                                         1 true))))))))
             (it "injects steering messages before the next provider call"
                 (fn []
                   (let [(log on-event) (record-events)
