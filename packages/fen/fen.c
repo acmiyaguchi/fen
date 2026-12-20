@@ -476,6 +476,35 @@ static void prepend_dev_paths(lua_State *L, const str_list *paths) {
   lua_pop(L, 1); /* package */
 }
 
+/* Give the embedded Fennel compiler the same --dev-path roots, so an
+ * overlay source that imports macros (import-macros / require-macros, and
+ * the compile-time requires of a macro module) resolves them from the
+ * checkout. Every fen process gets this, including the one-shot `fen eval`
+ * compiler worker that /reload spawns with the inherited FEN_DEV_PATH.
+ * Macro patterns follow Fennel 1.6's default macro-path order
+ * (.fnlm, init.fnlm, .fnl, init-macros.fnl, init.fnl); keep them in step
+ * with fen.core.extensions.dev_overlay. Runs after install_searchers so
+ * `require "fennel"` resolves. */
+static int prepend_dev_fennel_paths(lua_State *L, const str_list *paths) {
+  if (paths->count == 0) return 0;
+  static const char *code =
+    "local fennel = require('fennel')\n"
+    "local mods, macros = {}, {}\n"
+    "for _, r in ipairs({...}) do\n"
+    "  mods[#mods + 1] = r .. '/?.fnl;' .. r .. '/?/init.fnl'\n"
+    "  macros[#macros + 1] = r .. '/?.fnlm;' .. r .. '/?/init.fnlm;' .. r .. '/?.fnl;'\n"
+    "    .. r .. '/?/init-macros.fnl;' .. r .. '/?/init.fnl'\n"
+    "end\n"
+    "fennel.path = table.concat(mods, ';') .. ';' .. fennel.path\n"
+    "fennel['macro-path'] = table.concat(macros, ';') .. ';' .. fennel['macro-path']\n";
+  luaL_checkstack(L, (int)paths->count + 1, "too many --dev-path roots");
+  if (luaL_loadstring(L, code) != LUA_OK) return -1;
+  for (size_t i = 0; i < paths->count; i++) {
+    lua_pushstring(L, paths->items[i]);
+  }
+  return lua_pcall(L, (int)paths->count, 0, 0) == LUA_OK ? 0 : -1;
+}
+
 /* --extension-root values are trusted flat first-party overlays for bundled
  * extension modules. Keep them separate from FEN_EXTENSIONS_PATH so Fennel-side
  * discovery can load those specs before untrusted user roots without recording
@@ -809,6 +838,15 @@ int main(int argc, char **argv) {
   free(resolved_exe);
   resolved_exe = NULL;
   if (install_searchers(L) != 0) {
+    fprintf(stderr, "fen: %s\n", lua_tostring(L, -1));
+    lua_close(L);
+    str_list_free(&dev_paths);
+    str_list_free(&ext_roots);
+    zip_close(embedded_zip);
+    return 1;
+  }
+
+  if (prepend_dev_fennel_paths(L, &dev_paths) != 0) {
     fprintf(stderr, "fen: %s\n", lua_tostring(L, -1));
     lua_close(L);
     str_list_free(&dev_paths);

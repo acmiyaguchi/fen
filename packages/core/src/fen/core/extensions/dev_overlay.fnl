@@ -66,11 +66,18 @@
       (let [prefix (path-prefix roots "/?.fnl")
             init-prefix (path-prefix roots "/?/init.fnl")
             all-prefix (if (= prefix "") init-prefix
-                           (.. prefix ";" init-prefix))]
+                           (.. prefix ";" init-prefix))
+            ;; Fennel 1.6's default macro-path order, as the launcher (fen.c) uses.
+            macro-prefix (table.concat (icollect [_ root (ipairs roots)]
+                                         (.. root "/?.fnlm;" root
+                                             "/?/init.fnlm;" root "/?.fnl;" root
+                                             "/?/init-macros.fnl;" root
+                                             "/?/init.fnl"))
+                                       ";")]
         ;; Ordinary module patterns before init patterns (launcher order); restore baseline on each change.
         (set fennel.path (prepend all-prefix state.dev-overlay.fennel-path))
         (set fennel.macro-path
-             (prepend all-prefix state.dev-overlay.fennel-macro-path))))))
+             (prepend macro-prefix state.dev-overlay.fennel-macro-path))))))
 
 ;; @doc fen.core.extensions.dev_overlay.switch-worktree!
 ;; kind: function

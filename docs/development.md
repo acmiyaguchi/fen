@@ -386,6 +386,40 @@ Not reloadable, identity must persist across reload:
   and contributions survive because they live in `fen.core.extensions.state`.
 - `fen.main` — already on the stack.
 
+### Fennel macros
+
+A module compiled with imported macros depends on sources that never appear in `package.loaded`.
+Reload folds them into the importer's fingerprint ([`fen.util.macro_deps`](../packages/util/src/fen/util/macro_deps.fnl)), so an edit to a macro module recompiles every module that imports it.
+
+Supported dependency forms:
+
+- `import-macros` and `require-macros` with a literal module name in the importing module.
+- A literal `(require :name)` inside a macro module, which runs in the compiler and loads `name` as a macro module too; these are followed transitively.
+- Module names that resolve through Fennel's macro path; the single-file launcher puts every `--dev-path` / `FEN_DEV_PATH` root on `fennel.path` and `fennel.macro-path` (in Fennel 1.6's pattern order: `?.fnlm`, `?/init.fnlm`, `?.fnl`, `?/init-macros.fnl`, `?/init.fnl`), so the running VM and the compiler worker resolve them from the checkout.
+
+Not tracked, so an edit to one of these changes no fingerprint.
+Fingerprints are by content, so touching a file does nothing.
+On the compiler-worker path, edit the importing module (or run `/reload --all`) and the fresh worker expands with the current source.
+On the in-process path, which keeps the untracked module in `fennel.macro-loaded`, restart:
+
+- Dynamic or computed module names, and names that do not resolve on the macro path.
+- Lua macro modules, which Fennel finds on `package.path` when no Fennel source matches.
+- Anything else a macro reads at compile time (`include`, files it opens, `pcall require`, `eval-compiler` side effects).
+
+Both compile paths expand with the current macro sources.
+The one-shot compiler worker is a fresh process, reads each macro module once per batch and expands with that exact text; it returns each text with the batch.
+A compiled module commits its fingerprint only when its source and every macro source the batch read still match the files on disk, and the observed fingerprint is unchanged; otherwise it commits the retry fingerprint, so an edit (or an edit and revert) during the batch is recompiled by the next `/reload`.
+Extension modules, and core modules when no `fen` executable is known or the source is not under `FEN_DEV_PATH`, recompile in process through `require`.
+That path, including the loader's re-require of an extension entry module, drops the module's macro closure from `fennel.macro-loaded` before every recompile, so a failed expansion cannot leave an edited macro cached after the edit is reverted.
+The cost is that a macro module shared by several importers is re-evaluated once per importer on that path, a cost that matters on ARMv7 (not measured).
+The worker's check is conservative: every module in a batch checks every macro module the batch read, so an edit to one macro during the batch retries modules that did not use it.
+A failed expansion keeps the previous module running and records it as failed, so the next `/reload` retries without touching the importing module.
+
+The production floor (the embedded archive without `--dev-path`) has no macro searcher, so a shipped module cannot import a macro module from it.
+Changes to the launcher's search paths (`packages/fen/fen.c`) need a rebuild and restart.
+`packages/core/tests/extensions/loader/macro_reload_test.fnl` checks direct and transitive edits, a no-change control, failed expansion and repair, and edits around the worker read against a fresh process, on both paths; set `FEN_BIN` to run its worker cases through a packaged binary.
+`entry_macro_reload_test.fnl` in the same directory covers the entry re-require after an unload and on a forced recovery.
+
 ### Rules for new code
 
 - **Keep long-running work cooperative.** Anything that may touch the network,

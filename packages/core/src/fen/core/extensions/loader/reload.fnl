@@ -54,9 +54,6 @@
   (let [key (.. "module:" (tostring modname))
         fp (module-fingerprint modname)
         (changed? resolved?) (fingerprint-change key fp)]
-    ;; Fennel caches macro modules; drop them so the recompile sees the edit.
-    (when (and changed? fp fp.macros)
-      (macro-deps.forget! fp.macros))
     {:key key :fingerprint fp :changed? changed? :resolved? resolved?}))
 
 (fn module-change [modname]
@@ -85,7 +82,8 @@
    the source on disk now and that source still has the observed
    fingerprint, and the retry sentinel otherwise. A module run through
    require read its source just now; a compiled module ran the text the
-   compiler worker read, possibly several yields earlier."
+   compiler worker read, possibly several yields earlier, expanded with the
+   macro module texts it read then (compiler.source-current? checks both)."
   (when (and observation observation.fingerprint)
     (let [ran-current? (or (= nil ?compiled)
                            (compiler.source-current? ?compiled))
@@ -137,6 +135,15 @@
   (each [modname _ (pairs (or (?. summary :observations) {}))]
     (commit-observation! summary modname)))
 
+;; @doc fen.core.extensions.loader.reload.forget-macros!
+;; kind: function
+;; signature: (forget-macros! summary) -> nil
+;; summary: Drop from fennel.macro-loaded the macro closure of every module a change-summary observed; call before recompiling them in process outside the module pass.
+;; tags: extensions loader reload fennel macros
+(fn M.forget-macros! [summary]
+  (each [_ observation (pairs (or (?. summary :observations) {}))]
+    (macro-deps.forget! (?. observation :fingerprint :macros))))
+
 (fn install-in-place! [modname old new]
   (let [installed (if (and (= (type old) :table) (= (type new) :table))
                       (do
@@ -146,8 +153,13 @@
                       new)]
     (tset package.loaded modname installed)))
 
-(fn reload-module-in-place! [modname]
-  "Re-run modname through require, preserving table identity on success."
+(fn reload-module-in-place! [modname ?observation]
+  "Re-run modname through require, preserving table identity on success.
+   Fennel caches macro modules in fennel.macro-loaded, so drop the module's
+   macro closure first: the compile must expand with the macro sources on
+   disk now, whether or not this pass saw them change (a failed expansion
+   can leave an edited macro cached after the edit is reverted)."
+  (macro-deps.forget! (?. ?observation :fingerprint :macros))
   (let [old (. package.loaded modname)]
     (tset package.loaded modname nil)
     (let [(ok? new) (pcall require modname)]
@@ -217,9 +229,10 @@
     (each [_ modname (ipairs mods) &until failure]
       (when (. changed modname) (set reload? true))
       (if (and reload? (not (list-has? excluded modname)))
-          (let [(ok? err) (reload-module-in-place! modname)]
+          (let [observation (?. summary :observations modname)
+                (ok? err) (reload-module-in-place! modname observation)]
             (if ok?
-                (commit-reloaded! (?. summary :observations modname) modname)
+                (commit-reloaded! observation modname)
                 (set failure (.. "reload " (tostring modname) ": "
                                  (tostring err))))
             (when (and ?yield (not failure))
@@ -319,7 +332,8 @@
                           (ok? err phase) (if compiled
                                               (reload-compiled-module-in-place! m
                                                                                 compiled)
-                                              (reload-module-in-place! m))
+                                              (reload-module-in-place! m
+                                                                       observation))
                           elapsed (- (clock.monotonic-ms) started)]
                       (when compiled
                         (table.insert diagnostics

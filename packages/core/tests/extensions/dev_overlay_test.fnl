@@ -63,6 +63,28 @@
                     (assert.is_truthy (string.find err "packages/core/src" 1
                                                    true))
                     (assert.is_truthy (string.find err "extensions" 1 true)))))
+            (it "puts the worktree on Fennel's macro path in the launcher's order"
+                (fn []
+                  (let [fennel (require :fennel)
+                        saved [fennel.path fennel.macro-path]
+                        one (.. tmp "/one")]
+                    (make-worktree! one)
+                    (set state.dev-overlay nil)
+                    (let [overlay (require :fen.core.extensions.dev_overlay)
+                          (roots err) (overlay.switch-worktree! one)
+                          src (.. roots.worktree "/packages/util/src")
+                          macro-path fennel.macro-path]
+                      (set fennel.path (. saved 1))
+                      (set fennel.macro-path (. saved 2))
+                      (assert.is_nil err)
+                      (assert.is_truthy (string.find macro-path
+                                                     (.. src "/?.fnlm;" src
+                                                         "/?/init.fnlm;" src
+                                                         "/?.fnl;" src
+                                                         "/?/init-macros.fnl;"
+                                                         src "/?/init.fnl")
+                                                     1 true)
+                                        macro-path)))))
             (it "replaces module and first-party extension overlays on each switch"
                 (fn []
                   (let [one (.. tmp "/one")

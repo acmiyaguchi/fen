@@ -218,6 +218,11 @@
         (fail! module-err)
         (do
           (when drop-entry?
+            ;; This require recompiles outside the module pass, so it must
+            ;; drop cached macro modules itself: a first load after an
+            ;; unload, or a forced reload of an excluded entry, would
+            ;; otherwise expand with a stale fennel.macro-loaded entry.
+            (reload.forget-macros! changes)
             (tset package.loaded entry-module nil))
           (let [(ok? entry-or-err) (pcall require entry-module)]
             (if ok?

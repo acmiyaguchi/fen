@@ -9,9 +9,19 @@
 
 ;; Records are length-framed because generated Lua can contain arbitrary bytes.
 ;; Each record carries the source text the worker compiled, so the loader can
-;; tell whether the module it runs is still the source on disk.
+;; tell whether the module it runs is still the source on disk. A FEN-MACRO
+;; record carries a Fennel macro module the batch loaded (including modules a
+;; macro module requires at compile time): the worker reads each one once and
+;; expands with exactly that text, so the loader can check it too.
 (local WORKER "local fennel=require('fennel')
 local function read(path) local f,err=io.open(path,'rb'); assert(f,err); local s=f:read('*a'); f:close(); return s end
+table.insert(fennel['macro-searchers'],1,function(name)
+  local path=fennel['search-module'](name,fennel['macro-path'])
+  if not path then return nil end
+  local src=read(path)
+  io.write('FEN-MACRO\\t',#name,'\\t',#path,'\\t',#src,'\\n',name,path,src)
+  return function(...) return fennel.eval(src,{env='_COMPILER',['module-name']=name,filename=path,requireAsInclude=false},...) end,path
+end)
 for i=1,#arg,2 do
   local mod,path=arg[i],arg[i+1]
   local src=read(path)
@@ -20,8 +30,13 @@ for i=1,#arg,2 do
   io.write('FEN-COMPILE\\t',#mod,'\\t',#path,'\\t',#lua,'\\t',#src,'\\n',mod,path,lua,src)
 end")
 
+(local RECORD-FIELDS {:FEN-COMPILE 4 :FEN-MACRO 3})
+
 (fn parse-output [text expected]
+  "Outputs by module. Every output shares the batch's :macros list: a macro
+   module loaded once in the batch may serve any later module."
   (let [out {}
+        loaded-macros []
         n (length text)]
     (var pos 1)
     (while (<= pos n)
@@ -29,51 +44,56 @@ end")
         (when (not newline)
           (error "compiler worker returned an incomplete header"))
         (let [header (string.sub text pos (- newline 1))
-              (ml pl ll sl) (string.match header
-                                          "^FEN%-COMPILE\t(%d+)\t(%d+)\t(%d+)\t(%d+)$")
-              _header (when (not ml)
+              kind (string.match header "^(FEN%-%u+)\t")
+              lengths (icollect [l (string.gmatch header "\t(%d+)")]
+                        (tonumber l))
+              _header (when (or (not kind)
+                                (not= (. RECORD-FIELDS kind) (length lengths))
+                                (not= header
+                                      (.. kind "\t" (table.concat lengths "\t"))))
                         (error "compiler worker returned an invalid header"))
-              mod-len (tonumber ml)
-              path-len (tonumber pl)
-              lua-len (tonumber ll)
-              source-len (tonumber sl)
-              body-start (+ newline 1)
-              mod-end (+ body-start mod-len -1)
-              path-start (+ mod-end 1)
-              path-end (+ path-start path-len -1)
-              lua-start (+ path-end 1)
-              lua-end (+ lua-start lua-len -1)
-              source-start (+ lua-end 1)
-              source-end (+ source-start source-len -1)]
-          (when (> source-end n)
-            (error "compiler worker returned a truncated record"))
-          (let [mod (string.sub text body-start mod-end)
-                path (string.sub text path-start path-end)
-                compiled-lua (string.sub text lua-start lua-end)
-                source (string.sub text source-start source-end)]
-            (when (or (not (. expected mod)) (not= (. expected mod) path))
-              (error (.. "compiler worker returned an unexpected module " mod)))
-            (when (. out mod)
-              (error (.. "compiler worker returned duplicate module " mod)))
-            (tset out mod {:module mod
-                           :path path
-                           :lua compiled-lua
-                           :source source})
-            (set pos (+ source-end 1))))))
+              fields []]
+          (var start (+ newline 1))
+          (each [_ len (ipairs lengths)]
+            (when (> (+ start len -1) n)
+              (error "compiler worker returned a truncated record"))
+            (table.insert fields (string.sub text start (+ start len -1)))
+            (set start (+ start len)))
+          (if (= kind :FEN-MACRO)
+              (let [[name path source] fields]
+                (table.insert loaded-macros {: name : path : source}))
+              (let [[mod path compiled-lua source] fields]
+                (when (or (not (. expected mod)) (not= (. expected mod) path))
+                  (error (.. "compiler worker returned an unexpected module "
+                             mod)))
+                (when (. out mod)
+                  (error (.. "compiler worker returned duplicate module " mod)))
+                (tset out mod
+                      {:module mod
+                       :path path
+                       :lua compiled-lua
+                       :source source
+                       :macros loaded-macros})))
+          (set pos start))))
     out))
 
-;; @doc fen.core.extensions.loader.compiler.source-current?
-;; kind: function
-;; signature: (source-current? output) -> boolean
-;; summary: Whether the file a compiled output came from still holds the source text the worker compiled.
-;; tags: extensions loader reload compiler
-(fn M.source-current? [output]
-  (let [(f _err) (io.open output.path :rb)]
+(fn file-holds? [file-path text]
+  (let [(f _err) (io.open file-path :rb)]
     (if (not f)
         false
         (let [now (f:read "*a")]
           (f:close)
-          (= now output.source)))))
+          (= now text)))))
+
+;; @doc fen.core.extensions.loader.compiler.source-current?
+;; kind: function
+;; signature: (source-current? output) -> boolean
+;; summary: Whether the file a compiled output came from, and every Fennel macro module its batch loaded, still hold the text the worker compiled with.
+;; tags: extensions loader reload compiler
+(fn M.source-current? [output]
+  (and (file-holds? output.path output.source)
+       (accumulate [current? true _ m (ipairs (or output.macros []))]
+         (and current? (file-holds? m.path m.source)))))
 
 (fn M.compile! [candidates ?yield!]
   "Candidates are ordered {:module :path} records. Unsupported when this
