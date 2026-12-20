@@ -377,10 +377,21 @@
                       (assert.are.equal "done" (drain-coop agent "go")))
 
                     (let [wide (tool :wide true)
-                          serial (tool :serial false)]
+                          serial (tool :serial false)
+                          tools (require :fen.core.tools)
+                          plan tools.plan-call]
+                      (finally (fn [] (set tools.plan-call plan)))
+                      (set tools.plan-call nil)
+                      (run wide serial)
+                      (assert.are.same [:wide :end :wide :end] trace)
+                      (set tools.plan-call plan)
                       (run wide serial)
                       (run serial wide)
                       (assert.are.same [:wide
+                                        :end
+                                        :wide
+                                        :end
+                                        :wide
                                         :wide
                                         :end
                                         :end

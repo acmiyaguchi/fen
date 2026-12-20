@@ -502,8 +502,11 @@
 
     (each [i tc (ipairs tool-calls)]
       (let [edit-conflict (. edit-conflicts i)
-            call (tools-mod.plan-call agent.tools tc.name
-                                      (not= nil edit-conflict))
+            ;; A partial reload can leave the old executor. Stay serial until recovery.
+            call (if tools-mod.plan-call
+                     (tools-mod.plan-call agent.tools tc.name
+                                          (not= nil edit-conflict))
+                     {})
             extended (batch-plan.extend run cooperative? call)]
         (if extended
             (do
