@@ -103,6 +103,8 @@ Lua libraries come from the minimal host allowlist.
 The Fennel compiler and source reader run outside the restricted environment.
 The optional cjson probe misses and pure JSON loads.
 No application native library loads inside the fixture.
+The turn observes one serial tool call on the success path.
+Provider errors, cancellation, parallel batches, streaming deltas and hooks are not exercised, so a late import reached only on those paths would appear in the static closure alone.
 
 The [agent](../packages/core/src/fen/core/agent.fnl) needs session registry metadata for prompt caching even without a session backend.
 [Tool execution](../packages/core/src/fen/core/tools.fnl) requests a working directory for context.
@@ -115,6 +117,23 @@ The control explicitly requires storage and must reject the default filesystem b
 [Main](../packages/fen/src/fen/main.fnl) also reaches interactive startup, session CLI, settings, extension discovery and unrelated subcommands through late imports.
 Its static total includes unexecuted branches and omits dynamically discovered bundles.
 It is not an observed interactive startup count.
+The 86 modules reachable only from main are mostly extension loading and reload (26), task fencing (6), CLI and session modules, network and process utilities, and seven bundled extension modules.
+List them with `comm -13` over the sorted `headless` and `interactive` inventory rows.
+These are manual classifications of the edges that cross a layer or reach outside the headless turn, with the importing module as the caller.
+
+| Edge | Caller | Class | Reason |
+| --- | --- | --- | --- |
+| Session registry metadata | `fen.core.agent` | Required | Prompt caching reads backend metadata without a backend. |
+| Working directory | `fen.core.tools` | Required | Tool context carries `cwd`. |
+| Clock, path and protection backends | Their selectors | Required | Replaced by fixture backends, so static only. |
+| `fen.core.storage` | `fen.core.llm.models`, `fen.core.settings` | Optional | The model catalog and settings are not needed for one turn. |
+| `fen.core.tasks` | Loader API, command registry, reload request, `fen.core.turn.submit` | Optional | Task fencing serves queued and command turns. |
+| `fen.extensions.tui.state` | `fen.interactive` | Optional | A guarded terminal teardown fallback after presenter loss. |
+| `fen.extensions.skills`, `fen.extensions.subagent.discover` | `fen.script.discovery` | Accidental | Application code names bundled extension modules instead of a registry, so removing a bundle breaks discovery. |
+| `fen.interactive` | `fen.session.control` | Accidental | The session CLI needs agent construction but imports the whole interactive host. |
+
+The accidental edges are deletion candidates for #503.
+Changing them belongs to the owners of embedding and host capabilities (#175, #703).
 Compare the sorted inventories and observed loads again for any proposed deletion, especially after changing the provider registry or tool context.
 
 ## PR evidence and deletion claims
