@@ -25,6 +25,7 @@
             (var specs nil)
             (var handlers nil)
             (var requests 0)
+            (local real-time os.time)
             (var now nil)
             (var api nil)
             (var emitted nil)
@@ -51,7 +52,10 @@
                                                                  :openai-codex)}}))
 
             (before_each (fn []
-                           (set now (os.time))
+                           ;; Keep reset countdowns fixed across setup and paint.
+                           (set now (real-time))
+                           (set os.time (fn [?date]
+                                          (if ?date (real-time ?date) now)))
                            (set old-auth (. package.loaded auth-name))
                            (set old-http (. package.loaded http-name))
                            (set old-storage (. package.loaded storage-name))
@@ -107,6 +111,7 @@
                                                   (tset handlers event handler)
                                                   (api.on event handler))})))
             (after_each (fn []
+                          (set os.time real-time)
                           (test-api.reset!)
                           (tset package.loaded auth-name old-auth)
                           (tset package.loaded http-name old-http)
