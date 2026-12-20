@@ -54,8 +54,9 @@
             (before_each (fn []
                            ;; Keep reset countdowns fixed across setup and paint.
                            (set now (real-time))
-                           (set os.time (fn [?date]
-                                          (if ?date (real-time ?date) now)))
+                           (set os.time
+                                (fn [?date]
+                                  (if ?date (real-time ?date) now)))
                            (set old-auth (. package.loaded auth-name))
                            (set old-http (. package.loaded http-name))
                            (set old-storage (. package.loaded storage-name))
