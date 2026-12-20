@@ -1,6 +1,6 @@
 ;; (defmachine name statement...) — elaborate a restricted machine definition
 ;; at compile time and expand to a table {: name : initial : step : enabled
-;; : actions}. See docs/executable-machines.md. Unexpanded forms are checked
+;; : actions}. See docs/machine-language.md. Unexpanded forms are checked
 ;; against a closed set of operations first, so nothing inside them runs at
 ;; compile time.
 ;;

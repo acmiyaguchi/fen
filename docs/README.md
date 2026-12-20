@@ -25,6 +25,7 @@ onboarding.
 | contributing code | [Development workflow](development.md) |
 | understanding the internals | [Architecture notes](architecture.md) |
 | specifying or verifying core behavior | [Formal core](formal-core.md) |
+| writing an executable machine | [Machine language](machine-language.md) |
 | writing an extension | [Extensions](extensions.md) |
 | configuring a provider | [Providers](providers.md) |
 
@@ -34,6 +35,7 @@ onboarding.
 - [TUI design guide](tui.md) — terminal UI spatial model, affordances, extension surfaces, recovery, and testing direction.
 - [Architecture notes](architecture.md) — module map, canonical types, reloadable microkernel, design principles.
 - [Formal core](formal-core.md) — transitions, projections, refinement, evidence and a template for new contracts.
+- [Machine language](machine-language.md) — `defmachine` reference, runnable tutorial, authoring and verification workflow, reload limitations.
 - [Executable machines](executable-machines.md) — turn-policy pilot, reproduction and adoption decision.
 - [Machine roadmap](machine-roadmap.md) — v2 investigations and criteria for the next investment.
 - [Machine theory](machine-theory.md) — sequential semantics, independent checks and proposed composition.

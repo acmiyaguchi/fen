@@ -1,7 +1,7 @@
 # Executable machines for Fennel
 
 This page records the turn-policy pilot for [executable-machines-v1](https://github.com/acmiyaguchi/fen/milestone/15).
-See the [roadmap](machine-roadmap.md) for the next experiments and the [theory note](machine-theory.md) for the transition semantics and proposed extensions.
+See the [language reference](machine-language.md) to write and check a machine, the [roadmap](machine-roadmap.md) for the next experiments and the [theory note](machine-theory.md) for the transition semantics and proposed extensions.
 The [formal core](formal-core.md) and [specification guide](../spec/README.md) describe the evidence available today.
 
 ## First experiment — the turn policy
@@ -57,6 +57,7 @@ Invariants are specification only: they reach the model, never the compiled step
   (invariant nonnegative (>= state.n 0)))
 ```
 
+This example compiles and runs, but its parameterless `init` generates a Quint model that does not typecheck; see the [language reference](machine-language.md#initialization).
 The module evaluates to `{: name : initial : step : enabled : actions}`.
 `step` returns a fresh table or raises when no action accepts the input, and `enabled` lists the accepting actions.
 The compiled module requires nothing at run time.
@@ -64,6 +65,7 @@ Expressions are limited to literals, `state.f`, `input.f`, parameters, `and`, `o
 Types are `int`, `bool`, `str`, `(enum ...)` and `(option T)`.
 Anything else is rejected with its file and line before expansion, so a nested macro never runs.
 A check domain (`domain.fnl`) bounds parameters, integer fields and free strings for the generated model.
+The [language reference](machine-language.md) documents each rule and walks through a runnable tutorial machine.
 
 ### Evidence
 

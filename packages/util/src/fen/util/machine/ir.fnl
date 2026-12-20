@@ -1,5 +1,5 @@
 ;; Elaborate a restricted Fennel machine definition into the normalized,
-;; backend-independent guarded-transition IR of docs/executable-machines.md.
+;; backend-independent guarded-transition IR of docs/machine-language.md.
 ;;
 ;; Pure: no I/O and no dependency on the fennel module, so the defmachine macro
 ;; (inside the compiler sandbox) and standalone tooling share one checker.
