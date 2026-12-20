@@ -19,11 +19,8 @@ make check-spec SPECS=spec/network
 make check-spec SPECS=spec/core/turn
 make verify-spec     # Apalache proof obligations (verify.tsv); minutes
 make verify-spec-deep # also the expensive ones (verify-deep.tsv)
-make check-machines  # spec/machines: machine tests, then generated Quint: simulate, prove, mutants
 make check-reload    # lint, focused reload tests, spec/core/reload full check and proofs
 ```
-
-Machines under `spec/machines/` are written once with `defmachine`; their Quint models are generated, never checked in (see [executable machines](../docs/executable-machines.md#turn-policy-pilot-results) and the [language reference](../docs/machine-language.md)).
 
 `check-spec` and `verify-spec` are not part of `make check` or CI for most models, but the [conformance](#conformance) replays are.
 The reload model is the exception.

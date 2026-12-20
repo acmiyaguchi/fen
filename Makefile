@@ -1,4 +1,4 @@
-.PHONY: help fmt fmt-check test-fmt install-hooks dev dev-nix dev-portable build-nix build-cross-nix docker-load-nix docker-run-nix docker-shell-nix docker-smoke-nix test test-fast test-all test-list test-shuffle test-compile-cache-clear test-pty profile-tui-scroll check-tui-scroll-perf stall-check smoke smoke-mock check check-static check-architecture check-fennel check-lint lint bench-tui bench-tui-latency docs docs-serve docs-publish hero-cast graphs graphs-local check-graphs doc-coverage check-spec check-spec-full verify-spec verify-spec-deep check-machines check-machine-fixtures check-liveness check-docs check-links clean fen install uninstall check-portable check-portable-tools check-portable-docker check-pins distclean release-prepare release-tag
+.PHONY: help fmt fmt-check test-fmt install-hooks dev dev-nix dev-portable build-nix build-cross-nix docker-load-nix docker-run-nix docker-shell-nix docker-smoke-nix test test-fast test-all test-list test-shuffle test-compile-cache-clear test-pty profile-tui-scroll check-tui-scroll-perf stall-check smoke smoke-mock check check-static check-architecture check-fennel check-lint lint bench-tui bench-tui-latency docs docs-serve docs-publish hero-cast graphs graphs-local check-graphs doc-coverage check-spec check-spec-full verify-spec verify-spec-deep check-liveness check-docs check-links clean fen install uninstall check-portable check-portable-tools check-portable-docker check-pins distclean release-prepare release-tag
 
 # Tiny convenience frontend. Nix and scripts remain the source of truth.
 
@@ -275,23 +275,6 @@ check-reload-proof:
 # TLC liveness for the session lease (needs nix for TLC + JDK). Not part of `check`.
 check-liveness:
 	sh scripts/spec/liveness.sh
-
-# check-machines: all executable-machine evidence in one command. The machine
-# library and pilot tests (elaboration, differential against the handwritten
-# turn machine and policy.qnt, Lua against generated Quint, the shared-defect
-# negative control, /reload), the handwritten semantic fixtures, then for
-# spec/machines/*: generate Quint, simulate, prove with Apalache, and require
-# every source mutant to be caught.
-# Needs quint and apalache from nix develop. Not part of `check`.
-check-machines: check-machine-fixtures
-	fennel scripts/test/run-tests.fnl packages/util/tests/machine spec/machines
-	fennel scripts/machines/check.fnl $(MACHINES)
-
-# check-machine-fixtures: the handwritten fixtures of docs/machine-language.md
-# against the compiled Fennel backend and the reference interpreter, the
-# interpreter/compiled differential replay, and their negative controls. No solver.
-check-machine-fixtures:
-	fennel scripts/machines/fixtures.fnl
 
 check-docs:
 	@fennel scripts/docs/check-docs.fnl

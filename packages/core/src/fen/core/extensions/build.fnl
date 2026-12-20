@@ -145,22 +145,18 @@
         (set ok? false))))
   ok?)
 
-(set M.workspace-find (.. "find packages extensions -name '*.fnl' -type f"
-                          " -not -path '*/dist/*'" " -not -path '*/tests/*'"
-                          " -not -path '*/vendor/*'"
-                          " -not -path '*/.lrbuild/*'"
-                          " -not -path 'packages/testing/*'"
-                          ;; Macro modules run only inside the compiler, never as runtime modules.
-                          " -not -path 'packages/util/src/fen/util/machine/macros.fnl'"
-                          " | sort"))
+(set M.workspace-find
+     (.. "find packages extensions -name '*.fnl' -type f"
+         " -not -path '*/dist/*'" " -not -path '*/tests/*'"
+         " -not -path '*/vendor/*'" " -not -path '*/.lrbuild/*'"
+         " -not -path 'packages/testing/*'" " | sort"))
 
 ;; Lrbuild runs from a single rock package dir; layout is routed by cwd manifest.fnl.
-(set M.lrbuild-find (.. "find . -type f -name '*.fnl'"
-                        " -not -path './tests/*'" " -not -path './vendor/*'"
-                        " -not -path './.lrbuild/*'" " -not -path './dist/*'"
-                        " -not -path './src/fen/testing/macros.fnl'"
-                        " -not -path './src/fen/util/machine/macros.fnl'"
-                        " | sort"))
+(set M.lrbuild-find
+     (.. "find . -type f -name '*.fnl'" " -not -path './tests/*'"
+         " -not -path './vendor/*'" " -not -path './.lrbuild/*'"
+         " -not -path './dist/*'" " -not -path './src/fen/testing/macros.fnl'"
+         " | sort"))
 
 ;; @doc fen.core.extensions.build.generate-bundled-skills-data
 ;; kind: function
