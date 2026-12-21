@@ -37,19 +37,22 @@ The scanner and counting rules did not change between the two runs.
 | Generated graphs | 5 | 1 | +4 |
 | Other (reporting scripts) | 183 | 0 | +183 |
 
-Only two production files changed: `agent.fnl` went from 772 to 733 lines and `tools.fnl` from 160 to 167.
-Core and production deltas are equal, so no code moved outside core.
+Only two production files changed, both in core: `agent.fnl` went from 772 to 733 lines and `tools.fnl` from 160 to 167.
+No production file outside core changed, so no code moved outside core.
 The −32 is the sum of #750 (−4), #751 (−18, then +1 for sorted retry text), #752 (−4) and #754 (−7).
 The one added export is the internal tool lookup projection `plan-call`, which replaced the agent's private second lookup.
 No supported extension API field, hook, event type, registration kind or persistent state owner was added or removed.
-The decision owner count fell by one: planning and dispatch now consult one first-match lookup in `tools`.
-The dependency graph and the headless closure are unchanged, and the observed loads are identical line for line.
+One duplicate decision owner disappeared: planning and dispatch now consult one first-match lookup in `tools`.
+The production module graph and the headless closure are unchanged, and the observed loads are identical line for line.
 Both negative controls fail with `filesystem dependency fen.core.storage.backends.default`.
 A narrower execution path was not demonstrated, and the accidental interactive edges remain (see [headless closure](kernel-baseline.md#headless-closure)).
 
 Test growth is characterization and regression evidence for the decisions below, mostly in the mock agent loop (+130) and the new #710 and #753 fixtures.
 Documentation growth is the contract, agent review, baseline and this report.
 The 183 lines of reporting scripts run on the host and are not part of the runtime.
+The generated graph lines come from `a536f742`, which adds the `scripts/architecture/headless.lua` script node and its edge to `fen.testing.minimal_host` in both module graphs and bumps the subsystem graph's "other" count from 29 to 30.
+That is development tooling, not a production edge.
+The spec change is #755: the duplicate `fixed` proof instance and its two simulation rows and bounded job were removed, with mutants retargeted and findings updated.
 Extension manifests are unchanged at 267 lines.
 
 ## Decisions
@@ -69,7 +72,7 @@ Squashed PRs list the issues they carry.
 | #750 registry lookup | Adopt | `313544b2`, `2856c4c5`; [ranked change 1](agent-responsibilities.md#ranked-changes-and-retained-policy) | The agent's `find-tool-record` and local `plan-call`, a second lookup implementation. Net −4. |
 | #751 edit conflict policy | Retain, simplify | `62379155`; sorted retry text and guard regressions in #762 (`df2de2c8`) | The intermediate path list and per-call seen table. Net −17. Revisit extraction only if a second tool needs a whole-reply conflict policy. |
 | #752 call extraction | Retain, simplify | `4329a86d`; [mixed-version access](agent-responsibilities.md#mixed-version-access-752) | The manual accumulator. Net −4. Revisit if reload guarantees that dependent modules reload together. |
-| #753 redundant start bit | Defer removal | [Contract, #753](kernel-contract.md#bounded-decisions); `start_request_test.fnl` in #763 | Evidence shows `:start?` equals `:first-up` presence in every reachable state, by model induction and a six-step Fennel walk. Removal is a ready follow-up: one machine field, four writes, a fallback, a fixture and model conjuncts. |
+| #753 redundant start bit | Defer removal | [Contract, #753](kernel-contract.md#bounded-decisions); `start_request_test.fnl` in #763 | In the holder model, induction shows `:start?` equals `:first-up` presence in every reachable state. In Fennel, a bounded walk observes the same in every state within six steps of a fresh machine. Removal was deferred to keep this closeout to bounded, separately reviewable changes, and is a ready follow-up: one machine field, four writes, a fallback, a fixture and model conjuncts. |
 | #754 assistant events | Adopt | `476a2777`, `34d64b2b`; fixture checks in #762; [presentation boundary](agent-responsibilities.md#presentation-boundary-754) | Duplicate text and thinking delta branches and a redundant visible-output flag. Net −7. The #745 web row fix stays in web ingestion. |
 | #755 duplicate loop proof | Adopt | `a9516b72` | The identical `fixed` proof instance, one simulation group and one 12-step Apalache job. Runtime delta 0. Aligning or retiring the integration model's queue rows stays under #706. |
 | #757 kernel contract | Adopt | [Kernel contract](kernel-contract.md) (`4438861e`, corrected in #763) | Documentation only. Edit conflict policy, `turn.submit` conventions and executable discovery in `binary` are [relocation candidates](kernel-contract.md#relocation-candidates) with no decision yet; each needs its own follow-up. |
@@ -128,16 +131,26 @@ Runtime observations, which sample the Fennel implementation:
   `packages/testing/tests/fennel_compile_cache_test.fnl` fails identically at `f6ff56f0`.
   `make check` stopped at `test-all`, so its `check-reload-spec` step was run separately below.
   The Fast PR checks on Linux passed for #761, #762 and #763.
+  The PR workflow on main at `1ea18e45` also passed on x86_64 Linux; it builds the Nix test check and runs `make check-reload`.
+  I did not confirm that the Nix test check includes the compile-cache test, so its Linux status is unverified.
 - Focused regressions: agent, tools, unwind, mock agent loop, `prompt_cache_key_test.fnl` and `tasks/start_request_test.fnl` passed with 104 successes.
-- Reload: the partial-reload cases for #750 and #752 are in the focused suite, and the `check-reload-spec` conformance harness passed.
+- Reload: the partial-reload cases for #750 and #752 are in the focused suite.
 - Embedding: the headless fixture completed a tool turn through the minimal host, and its negative control failed as intended.
   It uses an internal path and is not a supported embedding API.
+- Fennel conformance harnesses, which replay model traces against the implementation, passed for reload (3 tests), composition (14 tests, 1000 replayed traces), batch (4 tests) and turn (2 tests).
+  Each of the four also rejected a deliberately wrong model.
 
-Model results, which hold for the models within their bounds and not for the Fennel code:
+Model results, which hold for the models within their bounds and not for the Fennel code.
+Every simulation used 20 steps and seed `0x5eed`; invariant rows that should hold used 2000 samples, and seeded mutants and expected baseline violations used 20000.
 
-- `make check-reload-spec`: 19 checks, 0 failed; Apalache proved `reloadInductive` inductive and `reloadAtomic` bounded-safe to 14 steps.
-- `make check-refinement`: 32 checks, 0 failed, with 1000 replayed traces; composition and progress `inductiveInv` are inductive.
-- `make check-spec-full` for batch, loop proof and turn: 54 checks, 0 failed, at 20000 samples and 20 steps with seed `0x5eed`, including 18 seeded mutants caught and both conformance harnesses rejecting a wrong model.
+- `make check-reload-spec`: 19 checks, 0 failed.
+  These are 5 holding invariants, 3 violations found in the pre-fix model, 7 mutants caught, the 2 conformance checks above, 7 witnesses and issue coverage.
+  Apalache proved `reloadInductive` inductive and `reloadAtomic` bounded-safe to 14 steps.
+- `make check-refinement`: 32 checks, 0 failed.
+  These are 16 holding invariants across composition and progress, 10 mutants caught, the 2 composition conformance checks above, 10 witnesses and two coverage checks.
+  Apalache proved composition and progress `inductiveInv` inductive.
+- `make check-spec-full` for batch, loop proof and turn: 54 checks, 0 failed.
+  These are 26 holding invariants, 18 mutants caught, the 4 batch and turn conformance checks above, 25 witnesses and three coverage checks.
 - `SPEC_VERIFY_JOBS=1 make verify-spec` for loop proof, batch and holder: 6 obligations, 0 failed.
   The loop refinement is bounded-safe to 12 steps, batch planning holds over all initial states, and the batch machine is bounded-safe to 10 commands.
   Holder `inductiveInv`, `refinesLeaseInv` and `refinesInv` are inductive.
@@ -157,11 +170,12 @@ To close the gap, run `make bench-tui-latency` and a tool-heavy mock turn on a P
 ## Completion verdict
 
 **Complete, with deferred follow-ups.**
-Each #760 criterion has evidence on main.
+Each #760 criterion is addressed on main.
 
 - Actual simplification: production and core fell by 32 lines with no code moved out of core, and one duplicate decision owner disappeared.
-  The reduction is small and the dependency graph did not shrink.
+  The reduction is small and the production module graph did not shrink.
 - Selected changes landed: #750, #751, #752, #754 and #755 are on main, and every other candidate has a recorded retain or defer decision.
+  The three #757 relocation candidates and the two accidental #759 edges are deferred to follow-up issues, not decided here.
 - Surface growth is justified: the only new interface is the internal `plan-call` export that replaced the second lookup; no supported surface grew.
 - Contracts were preserved or explicitly revised: the only revised record is #753, changed from retain to defer removal with new evidence; the focused, reload and model checks above pass.
 
@@ -184,6 +198,7 @@ The inventory and headless loop over both revisions is in [Repeat the measuremen
 ```sh
 lua scripts/architecture/kernel-diff.lua f6ff56f0
 make test TESTS="packages/core/tests/agent_test.fnl packages/core/tests/tools_test.fnl packages/core/tests/step_unwind_pairs_open_calls_test.fnl extensions/adapters/providers/mock/tests/agent_loop_test.fnl packages/core/tests/prompt_cache_key_test.fnl packages/core/tests/tasks/start_request_test.fnl"
+make check-reload-spec
 make check-refinement
 make check-spec-full SPECS="spec/core/batch spec/agent-loop/proofs/loop spec/core/turn"
 SPEC_VERIFY_JOBS=1 make verify-spec SPECS="spec/agent-loop/proofs/loop spec/core/batch spec/core/tasks/proofs/holder"
