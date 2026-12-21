@@ -333,10 +333,11 @@
           (let [paths (or (. conflicts i) [])]
             (table.insert paths path)
             (tset conflicts i paths)))))
+    ;; Keys are strings; sort so the retry text does not follow hash order.
     (collect [i paths (pairs conflicts)]
       (values i
               (.. "error: multiple edit calls in the same assistant turn target "
-                  (table.concat paths ", ")
+                  (table.concat (doto paths (table.sort)) ", ")
                   ". Retry with a single batched edit call containing all non-overlapping edits for each file.")))))
 
 (fn tool-context [agent]

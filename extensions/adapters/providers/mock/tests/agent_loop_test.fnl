@@ -540,6 +540,100 @@
                                                             :text)
                                                          "target shared. Retry"
                                                          1 true))))))))
+            (it "names every conflicting path in sorted order and compares paths as strings (#751)"
+                (fn []
+                  (let [ran []
+                        edit {:name :edit
+                              :description "stub edit"
+                              :parameters {:type :object}
+                              :execute (fn [args]
+                                         (table.insert ran args)
+                                         {:content [(types.text-block "edited")]})}
+                        calls [(call "a" :edit
+                                     {:files [{:path "zeta"}
+                                              {:path "mid"}
+                                              {:path "alpha"}
+                                              {:path 1}]})
+                               (call "b" :edit
+                                     {:path "mid"
+                                      :files [{:path "alpha"} {:path "zeta"}]})
+                               (call "c" :edit {:path "1"})]
+                        agent (agent-mod.make-agent {:provider-name :mock
+                                                     :model "mock"
+                                                     :api-key :test
+                                                     :tools [edit]
+                                                     :provider-options {:mock-script [{:tool-calls calls}
+                                                                                      "done"]}})]
+                    (assert.are.equal "done" (agent-mod.step agent "go"))
+                    (assert.are.same [] ran)
+                    (each [i [id paths] (ipairs [["a" "1, alpha, mid, zeta"]
+                                                 ["b" "alpha, mid, zeta"]
+                                                 ["c" "1"]])]
+                      (let [result (. agent.messages (+ i 2))]
+                        (assert.are.equal id result.tool-call-id)
+                        (assert.is_true result.is-error?)
+                        (assert.is_truthy (string.find (. result.content 1
+                                                          :text)
+                                                       (.. "target " paths
+                                                           ". Retry")
+                                                       1 true)))))))
+            (it "indexes neither malformed edit paths nor other tools' paths as conflicts (#751)"
+                (fn []
+                  (let [ran []
+                        stub (fn [name]
+                               {: name
+                                :description name
+                                :parameters {:type :object}
+                                :execute (fn [_args]
+                                           (table.insert ran name)
+                                           {:content [(types.text-block "ok")]})})
+                        ;; Each malformed path appears in two calls, so indexing it would conflict.
+                        shared-table {:path "shared"}
+                        ids ["valid"
+                             "table-1"
+                             "table-2"
+                             "bool-1"
+                             "bool-2"
+                             "empty-1"
+                             "empty-2"
+                             "scalar-files"
+                             "bad-entries"
+                             "other"]
+                        calls [(call "valid" :edit {:path "shared"})
+                               (call "table-1" :edit {:path shared-table})
+                               (call "table-2" :edit
+                                     {:files [{:path shared-table}]})
+                               (call "bool-1" :edit {:path true})
+                               (call "bool-2" :edit {:files [{:path true}]})
+                               (call "empty-1" :edit {:path ""})
+                               (call "empty-2" :edit {:files [{:path ""}]})
+                               (call "scalar-files" :edit {:files 5})
+                               (call "bad-entries" :edit
+                                     {:files [1 {:path {}}]})
+                               (call "other" :write {:path "shared"})]
+                        agent (agent-mod.make-agent {:provider-name :mock
+                                                     :model "mock"
+                                                     :api-key :test
+                                                     :tools [(stub :edit)
+                                                             (stub :write)]
+                                                     :provider-options {:mock-script [{:tool-calls calls}
+                                                                                      "done"]}})]
+                    (assert.are.equal "done" (agent-mod.step agent "go"))
+                    (assert.are.same [:edit
+                                      :edit
+                                      :edit
+                                      :edit
+                                      :edit
+                                      :edit
+                                      :edit
+                                      :edit
+                                      :edit
+                                      :write]
+                                     ran)
+                    (each [i id (ipairs ids)]
+                      (let [result (. agent.messages (+ i 2))]
+                        (assert.are.equal id result.tool-call-id)
+                        (assert.is_false result.is-error?))))))
             (it "injects steering messages before the next provider call"
                 (fn []
                   (let [(log on-event) (record-events)
