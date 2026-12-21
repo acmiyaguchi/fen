@@ -132,7 +132,7 @@ Runtime observations, which sample the Fennel implementation:
   `make check` stopped at `test-all`, so its `check-reload-spec` step was run separately below.
   The Fast PR checks on Linux passed for #761, #762 and #763.
   The PR workflow on main at `1ea18e45` also passed on x86_64 Linux; it builds the Nix test check and runs `make check-reload`.
-  I did not confirm that the Nix test check includes the compile-cache test, so its Linux status is unverified.
+  Whether the Nix test check includes the compile-cache test was not confirmed, so its Linux status is unverified.
 - Focused regressions: agent, tools, unwind, mock agent loop, `prompt_cache_key_test.fnl` and `tasks/start_request_test.fnl` passed with 104 successes.
 - Reload: the partial-reload cases for #750 and #752 are in the focused suite.
 - Embedding: the headless fixture completed a tool turn through the minimal host, and its negative control failed as intended.
@@ -140,17 +140,17 @@ Runtime observations, which sample the Fennel implementation:
 - Fennel conformance harnesses, which replay model traces against the implementation, passed for reload (3 tests), composition (14 tests, 1000 replayed traces), batch (4 tests) and turn (2 tests).
   Each of the four also rejected a deliberately wrong model.
 
-Model results, which hold for the models within their bounds and not for the Fennel code.
+Model results hold for the models within their bounds and not for the Fennel code; the totals include the conformance checks listed above.
 Every simulation used 20 steps and seed `0x5eed`; invariant rows that should hold used 2000 samples, and seeded mutants and expected baseline violations used 20000.
 
 - `make check-reload-spec`: 19 checks, 0 failed.
-  These are 5 holding invariants, 3 violations found in the pre-fix model, 7 mutants caught, the 2 conformance checks above, 7 witnesses and issue coverage.
+  These are 5 holding invariants, 3 violations found in the pre-fix model, 7 mutants caught, the 2 conformance checks above, one witness check covering 7 witnesses and one issue coverage check.
   Apalache proved `reloadInductive` inductive and `reloadAtomic` bounded-safe to 14 steps.
 - `make check-refinement`: 32 checks, 0 failed.
-  These are 16 holding invariants across composition and progress, 10 mutants caught, the 2 composition conformance checks above, 10 witnesses and two coverage checks.
+  These are 16 holding invariants across composition and progress, 10 mutants caught, the 2 composition conformance checks above, two witness checks covering 10 witnesses and two coverage checks.
   Apalache proved composition and progress `inductiveInv` inductive.
 - `make check-spec-full` for batch, loop proof and turn: 54 checks, 0 failed.
-  These are 26 holding invariants, 18 mutants caught, the 4 batch and turn conformance checks above, 25 witnesses and three coverage checks.
+  These are 26 holding invariants, 18 mutants caught, the 4 batch and turn conformance checks above, three witness checks covering 25 witnesses and three coverage checks.
 - `SPEC_VERIFY_JOBS=1 make verify-spec` for loop proof, batch and holder: 6 obligations, 0 failed.
   The loop refinement is bounded-safe to 12 steps, batch planning holds over all initial states, and the batch machine is bounded-safe to 10 commands.
   Holder `inductiveInv`, `refinesLeaseInv` and `refinesInv` are inductive.
