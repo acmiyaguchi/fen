@@ -39,7 +39,7 @@ Mixed rows identify where a policy choice meets an effect or contract.
 | `tasks.plan`, `tasks.machine` | Pure routing and selection policy, holder and queue transitions and effect descriptions. |
 | `tasks.state`, `extensions.state` | Persistent identity for the machine, jobs and attachment flag, and for extension registries and reload records respectively. |
 | `tasks`, `tasks.runtime`, `tasks.fence` | Public scheduler and dispatch, coroutine and notification effects, and cancellation identity on caller-owned tables. |
-| `agent`, `tools` | Runtime transcript, streams, batch execution, registry lookup and dispatch. Mixed with session cache fallback and edit conflict policy. |
+| `agent`, `tools` | Runtime transcript, streams, batch execution, registry lookup and dispatch. The agent mixes in session cache fallback and edit conflict policy. |
 | `turn.submit`, `turn.lifecycle`, `reload_request` | Submission and preambles, completion event projection and publication, and reload request plumbing. Mixed with interactive host conventions. |
 | `llm`, `llm.models`, `prompt` | Provider dispatch, model configuration and prompt assembly. Model selection and prompt defaults are host policy. |
 | `thinking`, `tokens`, `tool_policy` | Shared thinking levels, token estimates and tool selection rules. Keep canonical shapes distinct from configurable defaults. |
@@ -65,7 +65,8 @@ Mixed rows identify where a policy choice meets an effect or contract.
    `turn.machine` selects execution, `batch.plan` groups calls and `batch.machine` controls cooperative runs.
    `tools` invokes handlers and the agent commits paired results in call order before reporting settlement.
    On a final ordinary reply the agent polls steering then follow-ups.
-   With no injection the turn closes, `turn.lifecycle` projects completion and the scheduler releases the matching holder and forgets the job.
+   With no injection the turn closes and `turn.lifecycle` projects completion.
+   The protected body in `tasks.runtime` dispatches release on every exit, `tasks.machine` accepts it only for the matching holder ID and the runtime forgets the job.
    Session persistence observes the transcript separately.
 3. For cancellation already armed at request entry, the agent skips taking steering, emits `llm-start`, yields if supplied and unwinds before calling the provider.
    The agent retains committed messages and closes the cancelled turn.
@@ -85,12 +86,29 @@ Review these exceptions in #503 before tightening any group.
 The [v1 register](formal-core-v1.md) covers transition and replay discrepancies.
 Packaging, policy placement and multi-host isolation need separate review beyond those laws.
 
+### Relocation candidates
+
+Canonical records, pure decisions, persistent identity stores and the scheduler and turn interpreters stay in core.
+Embedders, third-party extensions and reload depend on their tables and call-time resolution.
+Each mixed row above is a candidate only where a host or package could own the choice without a new hook:
+
+- The session cache fallback in `agent` stays, as recorded under #710.
+- Skills generation in `extensions.build` stays until its package can run its own generator, as recorded under #711.
+- Same-turn edit conflict policy in `agent` (`same-turn-edit-conflicts`) and interactive conventions in `turn.submit` are host policy with no recorded decision yet.
+- POSIX discovery and the default storage backend are deployment choices behind existing backend seams.
+  Executable discovery in `binary` has no such seam.
+- Model selection, prompt defaults and settings are host policy already supplied through configuration.
+
+Any move needs its own #503 follow-up with a focused check, and none is part of this record.
+
 ## Bounded decisions
 
 ### #710 — Retain the per-request session lookup
 
 [Interactive construction](../packages/fen/src/fen/interactive/init.fnl) and [session control](../packages/fen/src/fen/session/control.fnl) share `make-agent-from-opts`.
-A spawned subagent runs its own CLI process.
+Headless presenters (#175) take the same `interactive.run!` path, where [session lifecycle](../packages/fen/src/fen/session/lifecycle.fnl) sets the active info.
+A spawned subagent runs its own `fen --presenter rpc` process with its own session.
+A [side chat](../extensions/adapters/presenters/tui/side_chat.fnl) builds a second same-VM agent from the same factory and so reads the active session key.
 Session commands own rotation via the active backend.
 `agent.build-options` reads `session_backend.info()` on each request unless provider options already specify a key.
 An absent session leaves the option absent.
@@ -99,10 +117,12 @@ Two same-VM callers relying on the fallback share the active backend.
 
 Moving the lookup removes one agent import but adds a host lookup and a callback option to thread through constructors and direct embedders.
 Capturing A at construction would incorrectly attribute B after `/new` and A again after `/continue` could hide the bug.
-Use `make test TESTS=packages/core/tests/agent_test.fnl`.
-The follow-up fixture in `5293f622` simulates rotation and replacement of the info function alongside existing override and absent-session tests.
-For a future change also alternate two explicitly keyed hosts and replay actual session commands across reload.
-The fixture does not establish same-VM backend isolation.
+Use `make test TESTS="packages/core/tests/agent_test.fnl packages/core/tests/prompt_cache_key_test.fnl"`.
+The agent fixture from `5293f622` simulates rotation and replacement of the info function alongside existing override and absent-session tests.
+The [ownership fixture](../packages/core/tests/prompt_cache_key_test.fnl) keeps an explicit key across rotation, alternates two explicitly keyed hosts and shows two unkeyed agents sharing the active id.
+It also illustrates the stale-capture bug at agent level rather than testing a host constructor: an id copied at construction reports A after the switch to B and A again once A is restored.
+A future change should also replay actual `/new` and `/continue` commands across `/reload`.
+The fixtures do not establish same-VM backend isolation.
 
 ### #711 — Defer moving skills packaging
 
@@ -111,12 +131,12 @@ The fixture does not establish same-VM backend isolation.
 The skills rockspec installs `fen.extensions.skills.bundled_data` from `.lrbuild/extensions/skills/bundled_data.lua`.
 [Nix packaging](../nix/artifacts.nix) invokes [package-lua-tree.sh](../scripts/build/package-lua-tree.sh), which runs the workspace compiler and collects the dist output for embedding.
 [The extension](../extensions/behaviors/companions/skills/bundled.fnl) can also read source Markdown in a checkout.
-The generator skips an absent bundled root.
-A stale output in a reused build tree can mask a missing source.
+The generator skips an absent bundled root without removing its output.
+Local and standalone rock builds delete `.lrbuild` first, but the workspace dist module survives, so a stale output there can mask a missing source.
 
 For [#547](https://github.com/acmiyaguchi/fen/issues/547), the smallest prospective boundary is a skills-owned generator shipped with the rock and called by its build command even after precompilation.
 This removes one skills layout dependency from core but leaves the workspace build needing the generator and requires a runnable interpreter in checkout-free installs.
-Keep the existing path until that dependency can be met without a new hook.
+Net, core would drop the skills source root, output paths and generator, but the workspace compiler would gain a dependency on the skills package, so the decision is no-go until that dependency can be met without a new hook.
 Compare sorted directory names and exact Markdown bytes in local, standalone and Nix single-file builds outside the checkout.
 Test an ordinary rock with no generated module, remove a skill after an initial build and repeat with no bundled root.
 Check `nix build .#fen --no-link`, `nix flake check`, source-overlay discovery and `/reload` before moving it.
@@ -150,8 +170,12 @@ Eventual resumption and a chance for pending jobs to run are progress assumption
 A host could choose when to tick or enqueue jobs today.
 A new selection callback would add a reload-sensitive call and require rechecking holder generation, target, pending start, job identity and trigger on return.
 Reject an exclusive selection made idle if an intervening offer requests a turn.
+Today that stale selection cannot be expressed, because `plan.choose` runs inside the same pure step as admission.
+Under a callback, `turnPriorityInv` in the [holder model](../spec/core/tasks/proofs/holder/model.qnt) would catch an exclusive start past a pending turn.
 An endless series of newly pending turns can legally starve a job.
-Use [holder checks](../spec/core/tasks/proofs/holder/model.qnt) and task tests for priority and refusal, and the [formal scope](formal-core-v1.md) for #706 and #707.
+The bounded liveness check `startedInTimeInv` covers requested turn starts under its fairness assumptions, not waiting exclusive jobs, so no existing check detects that starvation.
+In [task tests](../packages/core/tests/tasks_test.fnl), `request-job! starts now when idle, else waits behind running work and a pending turn` and `starts only the eligible holder and preserves FIFO job identity` pin the default order.
+Use those, `make check-spec SPECS=spec/core/tasks/proofs/holder` and the [formal scope](formal-core-v1.md) for #706 and #707.
 Safety checks alone cannot detect an unfair host that stops ticking.
 
 ### #715 — Retain typed queues and the existing take boundary
@@ -161,6 +185,7 @@ The machine rejects empty or non-string text, assigns sequence numbers and route
 Its modes select one or all and steering takes priority.
 `tasks.take!` returns texts and tagged items.
 The agent converts and appends user content and emits the injection event.
+Its `inject-user-lines!` also skips nil or empty text, so text validation already has two owners.
 The scheduler observes dequeue only.
 The [wire contract](wire.md) and presenter behavior distinguish that from injection.
 At release unread steering becomes `steering-returned` for TUI draft restoration or RPC notification.
@@ -175,9 +200,11 @@ Refuse a stale target without a take.
 Abort after take before append and verify that no injection is inferred from dequeue.
 Release unread input exactly once and reacquire with a new turn, preserving only follow-ups.
 Duplicate a return or retag it with the new turn as negative controls.
+Existing [task tests](../packages/core/tests/tasks_test.fnl) cover the release half: `a cancelled turn's queued steer is returned once; its follow-up waits for the next turn` and `a stale release after reacquisition neither returns nor drops the new turn's steering`.
+No existing test aborts between take and append.
 An exception between take and append remains a gap for an end-to-end delivery guarantee.
 
-### #753 — Retain the migrated start representation
+### #753 — Defer removing the redundant start bit
 
 In a fresh [machine](../packages/core/src/fen/core/tasks/machine.fnl) the pair starts false and nil.
 A start admission sets the bit and records the first requesting sequence once.
@@ -185,15 +212,28 @@ Steering, plain follow-ups, refusals, cancellation and release leave it alone.
 A stalled exclusive holder can therefore retain a request.
 Starting consumes the selected line and clears both fields.
 Clearing follow-ups or detaching clears both.
-Taking ordinary follow-ups while a turn holds cannot create a pending start.
-The [holder model](../spec/core/tasks/proofs/holder/model.qnt) explicitly requires `start == (firstUp >= 0)` and membership of the selected sequence.
-This is a model invariant over its own initial states.
+A start is admitted only when idle or behind an exclusive holder, and acquiring a turn clears it, so no turn holds while a request is pending.
+Taking follow-ups during a turn therefore cannot remove the selected line.
 
-The [Fennel fixture](../packages/core/tests/tasks_test.fnl) also accepts a migrated persistent table with true and nil.
-It starts the oldest line, whereas false and nil would leave those same follow-ups waiting.
-With an explicit follow-up A then local B the requested start must consume B ahead of A.
-Deriving pending solely from the sequence breaks the migrated case.
-Always taking the head breaks the latter case.
-Removing one boolean would require normalization before any new admission, compatibility with prior behavior on partial reload and updating [conformance projections](../spec/core/tasks/conform_test.fnl).
-Keep the distinct admission output `:start?` in either design.
-Use `make test TESTS=packages/core/tests/tasks_test.fnl` and `make check-spec SPECS=spec/core/tasks` for a future migration.
+As model evidence, `inductiveInv` in the [holder model](../spec/core/tasks/proofs/holder/model.qnt) requires `start == (firstUp >= 0)`, membership of the selected sequence and `start implies kind != "turn"`.
+`make verify-spec SPECS=spec/core/tasks/proofs/holder` proves it inductive over the bounded state at `a536f742`, and the holder `witnesses.qnt` reaches refusals and a start requested behind an exclusive job.
+As a Fennel observation, the [reachable-state fixture](../packages/core/tests/tasks/start_request_test.fnl) walks every distinct state within six steps of a fresh machine.
+The walk covers refusals, stale releases, cancellation, clears, detach and a stalled exclusive holder, and finds the same three facts.
+In every state it visits, a pending start derived from `:first-up` alone agrees with `start-pending?`.
+Removing the clear in `pop-start-line!` or the first-up record makes it fail.
+
+Only true with nil distinguishes the fields.
+The [task fixture](../packages/core/tests/tasks_test.fnl) builds that table by hand and starts the oldest line.
+No supported persistent table can hold it.
+Both fields arrived together in `13318683`, whose pre-holder migration set `:first-up` whenever it set `:start?`.
+Then `5db3b588` removed that migration and requires a restart for pre-holder sessions.
+The earlier rationale for retaining the bit rested on that fixture.
+The sequence itself is not redundant.
+With an explicit follow-up A then local B the requested start must consume B ahead of A, so always taking the head is wrong.
+
+Defer removal to a separate implementation step, since `:first-up` alone gives equivalent traces in every state within the bounded holder model and the explored Fennel walk.
+That step removes one machine field, the set in `admit!` and the clears in `pop-start-line!`, `clear` and `detach`, the oldest-line fallback and its fixture, and the model's `start` variable and invariant conjuncts.
+A reload over a live table would leave a consistent `:start?` key that new code ignores.
+The step must update the [conformance projections](../spec/core/tasks/conform_test.fnl) and the state signature in `tasks.state`.
+Keep the distinct admission output `:start?`, which reports whether that offer raised a request.
+Verify it with `make test TESTS="packages/core/tests/tasks_test.fnl packages/core/tests/tasks/start_request_test.fnl"`, `make check-spec SPECS="spec/core/tasks spec/core/tasks/proofs/holder"` and `make verify-spec SPECS=spec/core/tasks/proofs/holder`.
