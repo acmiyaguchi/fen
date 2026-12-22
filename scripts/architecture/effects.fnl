@@ -25,7 +25,9 @@
                      :tonumber
                      :math.floor
                      :assert
-                     :error])]
+                     :error
+                     :values
+                     :pick-values])]
   (tset operations op true))
 
 (fn check [path source]

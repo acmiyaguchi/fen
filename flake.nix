@@ -6,9 +6,12 @@
     # Source of the newer busted only; see the lua54Packages overlay below.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # Development only: expands and checks the machines under spec/ (make
+    # check-machines). Shipped modules never require it.
+    lemma-machines = { url = "github:acmiyaguchi/lemma-machines/v0.1.0"; flake = false; };
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, flake-utils }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, flake-utils, lemma-machines }:
     let
       # Override only busted (test-only) with unstable's 2.3.0, which ships
       # the fennel busted loader missing from 25.11's 2.2.0. busted is not in
@@ -28,6 +31,7 @@
         devLuaPackages = with pkgs.lua54Packages; [ lua-cjson luasocket ];
         testRocks = with pkgs.lua54Packages; [ busted ];
         apalache = pkgs.callPackage ./nix/apalache.nix {};
+        lemmaMachines = lemma-machines;
       };
     in
     {

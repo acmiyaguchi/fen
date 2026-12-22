@@ -1,4 +1,4 @@
-{ targetPkgs, lua, devLuaPackages, testRocks, apalache }:
+{ targetPkgs, lua, devLuaPackages, testRocks, apalache, lemmaMachines }:
 
 let
   linuxOnly = targetPkgs.lib.optionals targetPkgs.stdenv.isLinux;
@@ -34,6 +34,8 @@ targetPkgs.mkShell {
     export LUA_INCDIR=${lua}/include
     export CURL_INCDIR=${targetPkgs.curl.dev}/include
     export CURL_LIBDIR=${targetPkgs.curl.out}/lib
+    # Compiler and checker for the machines under spec/ (make check-machines).
+    export LEMMA_ROOT=${lemmaMachines}
   '' + targetPkgs.lib.optionalString targetPkgs.stdenv.isLinux ''
     export CPATH=${targetPkgs.libxcrypt}/include:$CPATH
     export LIBRARY_PATH=${targetPkgs.libxcrypt}/lib:$LIBRARY_PATH

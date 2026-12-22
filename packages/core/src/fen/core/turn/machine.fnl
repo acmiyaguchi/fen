@@ -1,43 +1,144 @@
-;; A phase is the next command for agent.step-loop. The runtime keeps the
-;; transcript and reports :settled only after the whole batch is paired.
-;; An unwind bypasses this normal path and goes straight to close-turn!.
+;; Generated from spec/core/turn/machine.fnl by `make machines`. Do not edit.
 
-(fn initial [limit ?tool-choice]
-  (assert (> limit 0))
-  {:phase :request
-   :remaining limit
-   :disabled? (= ?tool-choice :none)
-   :refusals 0})
+(fn default_3_ [v d] (if (= v nil) d v))
 
-(fn continue-turn [state refusals]
-  (if (= state.remaining 0)
-      {:phase :failed :cap? true :error "tool-call loop exceeded safety cap"}
-      {:phase :request
-       :remaining state.remaining
-       :disabled? state.disabled?
-       : refusals}))
+(fn tools?_6_ [calls?_7_ stop_8_] (and calls?_7_ (not= stop_8_ "aborted")))
 
-(fn step [state input]
-  (case [state.phase input.type]
-    [:request :reply] (let [refusals (if input.steered? 0 state.refusals)
-                            ;; Content determines dispatch even when the provider stopped on length.
-                            tools? (and input.calls? (not= input.stop :aborted))]
-                        (if (= input.stop :error)
-                            {:phase :failed :error (or input.error "unknown")}
-                            {:phase (if (not tools?) :poll
-                                        state.disabled? :refuse
-                                        :execute)
-                             :remaining (- state.remaining 1)
-                             :disabled? state.disabled?
-                             :refusals (if (and tools? state.disabled?)
-                                           (+ refusals 1)
-                                           refusals)}))
-    [:poll :polled] (if input.injected? (continue-turn state 0) {:phase :done})
-    [:refuse :settled] (if (> state.refusals 1)
-                           {:phase :failed
-                            :error "model called tools while tool-choice is none"}
-                           (continue-turn state state.refusals))
-    [:execute :settled] (continue-turn state 0)
-    _ (error (.. "unexpected " input.type " in turn phase " state.phase))))
+(fn carried_9_ [steered?_10_ refusals_11_] (if steered?_10_ 0 refusals_11_))
 
-{: initial : step}
+(fn initial_14_ [limit_12_ tool-choice_13_]
+  (assert (> limit_12_ 0) "turn-policy: init requirement 1 failed")
+  {:disabled? (= tool-choice_13_ "none")
+   :phase "request"
+   :refusals 0
+   :remaining limit_12_})
+
+(fn step_15_ [state_1_ input_2_]
+  (if (and (= (. input_2_ "type") "reply")
+           (and (= (. state_1_ "phase") "request")
+                (= (. input_2_ "stop") "error")))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (default_3_ (. input_2_ "error") "unknown")
+               :phase "failed"
+               :refusals (. state_1_ "refusals")
+               :remaining (. state_1_ "remaining")} "reply-error")
+      (and (= (. input_2_ "type") "reply")
+           (and (= (. state_1_ "phase") "request")
+                (not= (. input_2_ "stop") "error")
+                (not (tools?_6_ (. input_2_ "calls?") (. input_2_ "stop")))))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (. state_1_ "error")
+               :phase "poll"
+               :refusals (carried_9_ (. input_2_ "steered?")
+                                     (. state_1_ "refusals"))
+               :remaining (- (. state_1_ "remaining") 1)}
+              "reply-poll")
+      (and (= (. input_2_ "type") "reply")
+           (and (= (. state_1_ "phase") "request")
+                (not= (. input_2_ "stop") "error")
+                (tools?_6_ (. input_2_ "calls?") (. input_2_ "stop"))
+                (. state_1_ "disabled?")))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (. state_1_ "error")
+               :phase "refuse"
+               :refusals (+ (carried_9_ (. input_2_ "steered?")
+                                        (. state_1_ "refusals"))
+                            1)
+               :remaining (- (. state_1_ "remaining") 1)}
+              "reply-refuse")
+      (and (= (. input_2_ "type") "reply")
+           (and (= (. state_1_ "phase") "request")
+                (not= (. input_2_ "stop") "error")
+                (tools?_6_ (. input_2_ "calls?") (. input_2_ "stop"))
+                (not (. state_1_ "disabled?"))))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (. state_1_ "error")
+               :phase "execute"
+               :refusals (carried_9_ (. input_2_ "steered?")
+                                     (. state_1_ "refusals"))
+               :remaining (- (. state_1_ "remaining") 1)}
+              "reply-execute")
+      (and (= (. input_2_ "type") "polled")
+           (and (= (. state_1_ "phase") "poll") (not (. input_2_ "injected?"))))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (. state_1_ "error")
+               :phase "done"
+               :refusals (. state_1_ "refusals")
+               :remaining (. state_1_ "remaining")} "poll-done")
+      (and (= (. input_2_ "type") "polled")
+           (and (= (. state_1_ "phase") "poll") (. input_2_ "injected?")
+                (> (. state_1_ "remaining") 0)))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (. state_1_ "error")
+               :phase "request"
+               :refusals 0
+               :remaining (. state_1_ "remaining")}
+              "poll-continue")
+      (and (= (. input_2_ "type") "polled")
+           (and (= (. state_1_ "phase") "poll") (. input_2_ "injected?")
+                (= (. state_1_ "remaining") 0)))
+      (values {:cap? true
+               :disabled? (. state_1_ "disabled?")
+               :error "tool-call loop exceeded safety cap"
+               :phase "failed"
+               :refusals (. state_1_ "refusals")
+               :remaining (. state_1_ "remaining")} "poll-cap")
+      (and (= (. input_2_ "type") "settled")
+           (and (= (. state_1_ "phase") "refuse") (> (. state_1_ "refusals") 1)))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error "model called tools while tool-choice is none"
+               :phase "failed"
+               :refusals (. state_1_ "refusals")
+               :remaining (. state_1_ "remaining")}
+              "refuse-repeated")
+      (and (= (. input_2_ "type") "settled")
+           (and (= (. state_1_ "phase") "refuse")
+                (<= (. state_1_ "refusals") 1) (> (. state_1_ "remaining") 0)))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (. state_1_ "error")
+               :phase "request"
+               :refusals (. state_1_ "refusals")
+               :remaining (. state_1_ "remaining")}
+              "refuse-continue")
+      (and (= (. input_2_ "type") "settled")
+           (and (= (. state_1_ "phase") "refuse")
+                (<= (. state_1_ "refusals") 1) (= (. state_1_ "remaining") 0)))
+      (values {:cap? true
+               :disabled? (. state_1_ "disabled?")
+               :error "tool-call loop exceeded safety cap"
+               :phase "failed"
+               :refusals (. state_1_ "refusals")
+               :remaining (. state_1_ "remaining")} "refuse-cap")
+      (and (= (. input_2_ "type") "settled")
+           (and (= (. state_1_ "phase") "execute")
+                (> (. state_1_ "remaining") 0)))
+      (values {:cap? (. state_1_ "cap?")
+               :disabled? (. state_1_ "disabled?")
+               :error (. state_1_ "error")
+               :phase "request"
+               :refusals 0
+               :remaining (. state_1_ "remaining")}
+              "execute-continue")
+      (and (= (. input_2_ "type") "settled")
+           (and (= (. state_1_ "phase") "execute")
+                (= (. state_1_ "remaining") 0)))
+      (values {:cap? true
+               :disabled? (. state_1_ "disabled?")
+               :error "tool-call loop exceeded safety cap"
+               :phase "failed"
+               :refusals (. state_1_ "refusals")
+               :remaining (. state_1_ "remaining")} "execute-cap")
+      (error (.. "turn-policy: no action accepts input "
+                 (tostring (. input_2_ "type"))))))
+
+(fn step [state_1_ input_2_] (pick-values 1 (step_15_ state_1_ input_2_)))
+
+{:initial initial_14_ : step}

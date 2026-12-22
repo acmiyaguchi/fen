@@ -37,7 +37,7 @@ For an existing primitive, reuse its vocabulary and identify the law that permit
 
 | Question | Example to inspect |
 | --- | --- |
-| Which input selects the next state and command? | `packages/core/src/fen/core/turn/machine.fnl` and `spec/core/turn/policy.qnt` |
+| Which input selects the next state and command? | `spec/core/turn/machine.fnl`, which generates `packages/core/src/fen/core/turn/machine.fnl` |
 | Which state fields determine a view? | `packages/core/src/fen/core/context.fnl` and `spec/core/context/model.qnt` |
 | Who interprets commands and reconciles interrupted effects? | `packages/core/src/fen/core/agent.fnl` and `spec/core/turn/abstract.qnt` |
 
@@ -85,6 +85,7 @@ For example, these commands exercise the shared observation harness and both cur
 
 ```sh
 make check-architecture
+make check-machines
 make test TESTS="spec/core/context/conform_test.fnl spec/core/turn/conform_test.fnl"
 make check-spec SPECS="spec/core/context spec/core/turn"
 make check-spec-full SPECS="spec/core/context spec/core/turn"
