@@ -40,7 +40,7 @@ Leave these overrides unset for a release.
 
 ### Full release sequence
 
-The first three steps are exactly `make check`.
+The first three steps are `make check` without `make check-machines`.
 Each selected spec directory has one simulation step and one proof step where applicable.
 Some targets combine both steps.
 
@@ -73,6 +73,7 @@ Its verdict line says it is not a release result.
 | Target | Spec dirs | Model proofs | Finite exploration | Fennel observations | In `check` |
 | --- | --- | --- | --- | --- | --- |
 | `check-static` | — | — | — | — (static source checks) | yes |
+| `check-machines` | — | — | every state of the [turn and batch machines](executable-machines.md) in their domains, plus freshness of the generated modules | — | yes |
 | `test` | — | — | — | Busted suite without `#slow` | no |
 | `test-all` | all `#spec` harnesses | — | — | full Busted suite, conformance at default trace counts | yes |
 | `check-spec` | given, or all | — | simulation at 10000 (2000 for proof and `fix<issue>` instances), witnesses, coverage | `conform.sh` and `conform.sh --negative` | no |

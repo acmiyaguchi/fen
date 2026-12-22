@@ -2,7 +2,6 @@
 ;; edges with Quint itself so this harness never reimplements absNext.
 (local fennel (require :fennel))
 (set fennel.path (.. fennel.path ";./?.fnl"))
-(local policy (require :spec.core.turn.policy))
 (local observations (require :spec.core.observations))
 (local types (require :fen.core.types))
 (local provider {})
@@ -180,17 +179,3 @@
                         (for [i 1 n] (exercise edges scenario i))))
                     (observations.verify edges "spec/core/turn/abstract.qnt"
                                          :turnAbstract finally))))))
-
-(describe "turn policy refinement"
-          (fn []
-            (it "checks every reachable command at the production request limit"
-                (fn []
-                  (let [limit agent.SAFETY-CAP
-                        (checks states transitions) (policy.explore limit)]
-                    (observations.verify checks "spec/core/turn/policy.qnt"
-                                         :turnPolicy finally)
-                    ;; Per budget: three request states, three polls, one execute and
-                    ;; two refusals. At the top, no previous refusal is possible.
-                    (assert.are.equal (- (* 9 limit) 3) states)
-                    ;; 20 replies per request, two poll answers, one batch settlement.
-                    (assert.are.equal (- (* 69 limit) 23) transitions))))))

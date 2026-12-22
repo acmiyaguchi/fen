@@ -4,10 +4,3 @@ plan.qnt	s/norm(c.raw) < cap/norm(c.raw) > cap/	batchPlanLaws	minimum	a mixed ru
 plan.qnt	s/(r.whole < 1) 1/(r.whole < 1) r.whole/	batchPlanLaws	shape	a fractional cap rounds down to zero and drops out of its run
 plan.qnt	s/else if (openCap(runs) == 0)/else if (true)/	batchPlanLaws	maximal	every parallel call starts its own run
 plan.qnt	s/{ start: offset + i, stop: offset + i + 1, parallel: true,/{ start: i, stop: offset + i + 1, parallel: true,/	batchPlanLaws	barrier	a run planned after a barrier loses its position
-machine.qnt	s/else if (m.active < m.cap and m.next <= m.n) "launch"/else if (m.active <= m.cap and m.next <= m.n) "launch"/	batchMachineLaws	capRespected	launch one child past the cap
-machine.qnt	s/last: if (o != "cancelled" and i > m.last) i else m.last/last: if (o != "cancelled") i else m.last/	batchMachineLaws	keepsFinished	the latest child to finish sets the commit prefix
-machine.qnt	s/else if (unwind == "cancel") "cancelled"/else if (unwind == "error") "cancelled"/	batchMachineLaws	deterministic	label interrupted calls as cancelled
-machine.qnt	s/{ ...m, unwind: x.unwind, phase: "cancel" }/{ ...m, unwind: x.unwind, phase: "commit" }/	batchMachineLaws	childrenSettled	return without cancelling live children
-machine.qnt	s/unwind: if (o == "cancelled" and m.unwind == "none") "cancel" else m.unwind/unwind: if (o == "cancelled") "cancel" else m.unwind/	batchMachineLaws	unwindFirst	a child cancelled during cleanup overwrites the error
-model.qnt	s/committed. = commitIds(m.last).foldl/committed' = finishOrder.select(i => i <= m.last).foldl/	batchMachineLaws	commitOrder	commit results in finish order
-model.qnt	s/open. = open.select(i => i > m.last)/open' = open.select(i => i != m.last)/	batchMachineLaws	refinesAnswer	answer only the last finished call

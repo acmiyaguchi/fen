@@ -31,6 +31,8 @@ help:
 	@echo '  check-reload        — strict lint, focused reload/recovery/tasks/session tests, spec/core/reload full check + proofs'
 	@echo '  check-reload-proof  — loader-level reload model: simulation, witnesses, mutants, per-transition induction (~45 min)'
 	@echo '  verify-formal-core  — formal-core release sequence in nix develop (-fast: quick subset); see docs/verification.md'
+	@echo '  machines            — regenerate the modules declared with lemma-machines'
+	@echo '  check-machines      — explore those machines and fail if a generated module is stale'
 	@echo '  check               — fennel-check, strict lint, generated graph freshness, doc + link validation, tests, reload spec'
 	@echo '  lint                — static lint report (layering + hot-reload invariants), waivers included'
 	@echo '  check-lint          — lint self-test + strict lint; fails on any unwaived finding (part of check)'
@@ -141,7 +143,7 @@ smoke-mock:
 # CI and release-quality local validation always retain slow-test coverage.
 # check-static already runs check-lint and test-all covers RELOAD_TESTS, so
 # check adds only the reload spec half of check-reload.
-check: check-static test-all check-reload-spec
+check: check-static check-machines test-all check-reload-spec
 
 check-static: check-architecture check-fennel check-lint fmt-check test-fmt check-graphs check-docs check-links
 
@@ -212,6 +214,30 @@ docs-serve: docs
 
 doc-coverage:
 	@fennel scripts/docs/doc-coverage.fnl
+
+# Policies declared once with lemma-machines; needs nix develop, but no solver.
+# machines regenerates each shipped module. check-machines explores every
+# reachable state of the declaration and fails if the shipped module is stale.
+MACHINES := turn batch
+MACHINE_turn := spec/core/turn/machine.fnl packages/core/src/fen/core/turn/machine.fnl
+MACHINE_batch := spec/core/batch/machine.fnl packages/core/src/fen/core/batch/machine.fnl settle
+LEMMA_CHECK = fennel "$$LEMMA_ROOT/verification/machines/native.fnl"
+MACHINE_CHECKS := $(MACHINES:%=check-machine-current-%) $(MACHINES:%=check-machine-%)
+
+.PHONY: machines check-machines $(MACHINE_CHECKS)
+machines:
+	$(foreach m,$(MACHINES),fennel scripts/spec/machine.fnl $(MACHINE_$(m)) &&) true
+
+check-machines:
+	@: "$${LEMMA_ROOT:?run inside nix develop}"
+	@$(MAKE) --no-print-directory -j4 $(MACHINE_CHECKS)
+
+$(MACHINES:%=check-machine-current-%): check-machine-current-%:
+	fennel scripts/spec/machine.fnl --check $(MACHINE_$*)
+
+$(MACHINES:%=check-machine-%): check-machine-%:
+	$(LEMMA_CHECK) spec/core/$*/machine.fnl spec/core/$*/domain.fnl \
+		--properties spec/core/$*/properties.fnl
 
 # Quint design models (spec/); needs quint from nix develop. Only the reload
 # model (check-reload-spec) is part of `check`.

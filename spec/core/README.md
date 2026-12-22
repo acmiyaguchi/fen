@@ -27,7 +27,7 @@ That is why the replay rule also has its own laws (`replay/`), checked independe
 | --- | --- | --- | --- |
 | [composition](composition/model.qnt) — mailbox ownership across turns and parallel runs | — | inductive over two turns, one exclusive request and repeated two-call batches | [Agent replay](composition/conform_test.fnl) at coroutine yields |
 | [context](context/model.qnt) — provider-visible history | — | three laws bounded through length four and every split | [Fennel conformance](context/conform_test.fnl) for visibility, token eligibility and the agent request path |
-| [batch](batch/model.qnt) — tool calls grouped into runs, and one parallel run executed | — | planner: five laws bounded through four calls and every cut (~45 s); machine: thirteen laws bounded to ten runtime commands (~95 s) | Fennel conformance for every planner step and reachable machine transition, and agent execution of 340 call lists |
+| [batch](batch/model.qnt) — tool calls grouped into runs, and one parallel run executed | — | planner: five laws bounded through four calls and every cut (~45 s); machine: ten laws in every reachable state of one to three tasks (~20 s, no solver) | Fennel conformance for every planner step, a shipped machine generated from the checked one, and agent execution of 340 call lists |
 | [turn](turn/abstract.qnt): close-turn | #668 | abstract spec proved inductively (~10 s) and to 10 steps | agent-loop: `currentRefines`/`fixedRefines` monitors on the integration model (sampled), and `proofs/loop` (bounded-safe to 12 steps) |
 | [replay](replay/model.qnt): replay of a log cut anywhere | #668 | six laws bounded-safe over every log of up to 5 entries (2–13 s each) | sessions (`fixed` replay, provider check, doctor; `proofs/replay` checks the sessions projection against the same laws) |
 | [store](store/abstract.qnt): kernel lock plus atomic replace | #669 | abstract spec proved inductively (~5 s) and to 10 steps | sessions (`proofs/lock`, `proofs/persistence`), auth (`proofs/rotation`), tools (`proofs/file-commit`) |
@@ -64,8 +64,8 @@ Both tools suspend twice, so the parent reaches a cancellation checkpoint with b
 
 **Definition.** Each joint transition must project to a [lease step](tasks/proofs/lease/model.qnt) and an [abstract turn step](turn/abstract.qnt), including stutters.
 The model records the holder ID at turn start and batch launch separately.
-The [batch machine](batch/machine.qnt) supplies the states at the parent yield, successful commit and cancellation commit.
-The [executable summary check](composition/witnesses.qnt) computes those three states from child transitions and checks equality with the records used by the induction.
+The [batch machine](batch/machine.fnl) supplies the states at the parent yield, successful commit and cancellation commit.
+The [batch machine test](../../packages/core/tests/batch/machine_test.fnl) drives the shipped machine to those three states and checks the fields used by the induction.
 
 **Laws.** An open turn owns the current lease, and a live batch belongs to that turn.
 An exclusive job cannot preempt either.
@@ -181,39 +181,41 @@ The runtime performs each command named by `phase` and reports what happened as 
 It launches a task, resumes every live child once per round, yields the parent, cancels live children, and finally commits results 1..last in call order before returning or re-raising.
 Calls after `last` stay open for the close-turn boundary, as in the [turn contract](#turn).
 
-**Definition.** [The transitions](batch/machine.qnt), guarded by `accepts`, and `settle`, which chooses one task's result from its own ending and the unwind reason.
+**Definition.** [The machine](batch/machine.fnl) and `settle`, which chooses one task's result from its own ending and the unwind reason.
+`make machines` generates the shipped [`fen.core.batch.machine`](../../packages/core/src/fen/core/batch/machine.fnl) from it, as described in [executable machines](../../docs/executable-machines.md).
 
-**Laws.** [The checked model](batch/model.qnt) drives the machine with an adversarial runtime.
+**Laws.** The `checking` block of [the machine](batch/machine.fnl) adds an adversarial runtime, and the shipped module leaves it out.
 Children finish in any order with any outcome, the parent may unwind at any yield, and a cancelled child may finish, fail or yield again.
-Ghost state records what really happened to each task, so the laws never trust the machine's counters.
+It records what really happened to each task, so the laws never trust the machine's counters.
 
 | Law | Statement | Violated by |
 | --- | --- | --- |
-| `accepted` | Every input the runtime gives is one the phase accepts | — |
-| `capRespected` | At most cap children are live | Launching one past the cap |
-| `countersMatch` | Live and completed counters agree with the ghost task states | — |
-| `launchOrder` | Tasks launch in call order | — |
-| `unwindFirst` | The run reports the first reason it unwound | A cancelled child overwriting an earlier error |
-| `noYieldUnwound` | The parent never yields after an unwind | — |
-| `commitOrder` | Results are committed for tasks 1..last, in call order, once each | Committing in finish order |
-| `deterministic` | Each result depends only on its own task's ending and the unwind reason | Labelling interrupted calls as cancelled |
-| `keepsFinished` | A task that finished on its own always has its result committed | Letting the latest finisher set the prefix |
-| `allOnSuccess` | Without an unwind every call is answered | — |
-| `childrenSettled` | No child is running when the run ends | Returning without cancelling live children |
-| `leftOpen` | Calls after last stay open for close-turn | — |
-| `refinesAnswer` | Each step leaves the open calls alone or answers a prefix of them | Answering only the last finished call |
+| `cap-respected` | At most cap children are live | Launching one past the cap |
+| `counters-match` | Live and completed counters agree with the recorded tasks | — |
+| `launch-order` | Tasks launch in call order | — |
+| `unwind-first` | The run reports the first reason it unwound | A cancelled child overwriting an earlier error |
+| `no-yield-unwound` | The parent never yields after an unwind | A round ignoring an unwind |
+| `no-launch-unwound` | No task launches after an unwind | A launch ignoring its own cancellation |
+| `fills-cap` | A round starts only with the cap full or every task launched | Never launching again after a yield |
+| `prefix-ends-finished` | The committed prefix ends on a task that finished on its own | Letting a cancelled task extend the prefix |
+| `answers-a-prefix` | Exactly tasks 1..last are answered at commit; later calls stay open for close-turn | — |
+| `answer-is-its-own-ending` | Each result depends only on its own task's ending and the unwind reason | Labelling interrupted calls as cancelled |
+| `keeps-finished` | A task that finished on its own always has its result committed | Letting the latest finisher set the prefix |
+| `all-on-success` | Without an unwind every call is answered | — |
+| `children-settled` | No child is running when the run ends | Returning without cancelling live children |
 
-`refinesAnswer` imports `answeredPrefix` from the [turn contract](turn/abstract.qnt), so a batch step is an abstract `answer` step or a stutter.
-`deterministic` is the per-trace form of deterministic observation under nondeterministic completion: the committed sequence is a function of the task outcomes, not of their finishing order.
+The [properties](batch/properties.fnl) add that a run stops only once it has committed, that a finished run never yields, and that a cancelled run finishes when its children do.
+Answering a prefix is the abstract `answer` step of the [turn contract](turn/abstract.qnt).
+Because each result is a function of its own task's ending, the committed sequence does not depend on finishing order.
 
-**Implementation mapping.** [`fen.core.batch.machine`](../../packages/core/src/fen/core/batch/machine.fnl) mirrors the Quint transitions, with nil for the model's `"none"`.
-[The machine conformance test](batch/machine_conform_test.fnl) explores every reachable state for one to three tasks and caps one to three, with ghost task states and a round cursor.
-It checks every distinct transition and settlement against Quint, 1,248 claims in about seven seconds.
-Refusal depends only on the phase and input kind, through `accepts`: Quint checks each pair once, and Fennel must raise in every reachable state exactly when `accepts?` refuses.
+**Implementation mapping.** The laws and the shipped module come from one declaration, checked in all 5,014 reachable states for one to three tasks and caps one to three.
+The block's `assume` forms are what the agent promises: it reports running children once per round, in call order, and ends a round only after the last one.
+Exploration does not test that the agent keeps those promises; the execution conformance test above covers them only for the call lists it runs.
+The [machine test](../../packages/core/tests/batch/machine_test.fnl) checks what the laws cannot see: the shipped `settle` and inputs a phase must refuse.
 The execution conformance test above also checks the machine's observable behavior: under forward and reverse finish orders, every call is answered once, in call order, and both transcripts are identical.
 
-**Evidence.** [Bounds](batch/verify.tsv), [witnesses](batch/witnesses.qnt) and [mutants](batch/mutants.tsv) for both parts.
-The negative conformance run reports a fractional cap as zero, drops a finished result, and reports results in finish order; each file fails on its own.
+**Evidence.** [Bounds](batch/verify.tsv), [witnesses](batch/witnesses.qnt) and [mutants](batch/mutants.tsv) for the planner, and `make check-machines` for the machine.
+The negative conformance run reports a fractional cap as zero and reports results in finish order; each file fails on its own.
 The fractional cap is the bug this extraction fixed: the agent previously rounded a cap of 0.5 down to 0 and never launched the run.
 Unverified: cancellation and crash paths through the real agent are covered by example tests in [agent_test.fnl](../../packages/core/tests/agent_test.fnl), not enumerated.
 Edit-conflict detection is observed only through `extend` and example tests.

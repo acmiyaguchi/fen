@@ -1,40 +1,37 @@
-# Executable machines (archived)
+# Executable machines
 
-fen experimented with `defmachine`, a Fennel DSL that compiles one transition-system source to Lua and to a generated Quint model.
-The [v2 review](https://github.com/acmiyaguchi/fen/blob/f178cbff62e47bb05a7081be3b78a2abf03700eb/docs/machine-roadmap.md#v2-results-and-decision) deferred adoption and stopped language work ([#732](https://github.com/acmiyaguchi/fen/issues/732)).
-No production module used the DSL, so it was removed from `main` ([#747](https://github.com/acmiyaguchi/fen/issues/747)).
-Production uses the handwritten [turn machine](../packages/core/src/fen/core/turn/machine.fnl), checked against the independent contract in [`spec/core/turn/`](../spec/core/turn/policy.qnt).
+The turn and batch policies are declared once, checked exhaustively, and shipped as ordinary Fennel.
+fen uses [lemma-machines](https://github.com/acmiyaguchi/lemma-machines) for this, pinned in `flake.nix` as a development tool ([#782](https://github.com/acmiyaguchi/fen/issues/782)).
 
-## Where it lives
+| File | Role |
+| --- | --- |
+| [`spec/core/turn/machine.fnl`](../spec/core/turn/machine.fnl) | The declaration. Edit this one. |
+| [`spec/core/turn/domain.fnl`](../spec/core/turn/domain.fnl) | The finite ranges to explore |
+| [`spec/core/turn/properties.fnl`](../spec/core/turn/properties.fnl) | Rules stated apart from the machine |
+| [`packages/core/src/fen/core/turn/machine.fnl`](../packages/core/src/fen/core/turn/machine.fnl) | The shipped module, generated and committed |
 
-The experiment is preserved on the branch [`research/executable-machines-v2`](https://github.com/acmiyaguchi/fen/tree/research/executable-machines-v2), at commit [`f178cbff`](https://github.com/acmiyaguchi/fen/tree/f178cbff62e47bb05a7081be3b78a2abf03700eb).
-That revision holds the compiler, the reference interpreter, the fixture corpus, the test-only turn pilot, the tutorial, the theory note, the web-rows scoping study and the adoption review.
-Start with its `docs/executable-machines.md` and `docs/machine-language.md`.
-
-## Reproducing the evidence
+[`spec/core/batch/`](../spec/core/batch/machine.fnl) has the same files.
+Its laws need to know what happened to each task, and the shipped machine keeps only counters.
+A `checking` block in the declaration holds that record, the runtime's promises and the laws, and the generated module leaves it out.
+The block needs [lemma-machines#69](https://github.com/acmiyaguchi/lemma-machines/pull/69), so the flake pins a commit after v0.1.0.
 
 ```sh
-git clone --branch research/executable-machines-v2 https://github.com/acmiyaguchi/fen.git fen-machines
-cd fen-machines
-nix develop -c make check-machines
+nix develop -c make machines        # after an edit; then /reload as usual
+nix develop -c make check-machines  # explores every state, about 35 seconds, no solver
 ```
 
-`make check-machine-fixtures` runs the fixtures, interpreter and differential without a solver.
+The generated module is committed so that the Nix and portable builds, `--dev-path` and `/reload` never need lemma-machines.
+`make check-machines` fails if it is stale, and `make check` includes it.
 
-## Extraction boundary
+## Limits
 
-The library, `packages/util/src/fen/util/machine/`, requires only `fennel`, so it could become a standalone Fennel library.
-Its tests and tooling depend on fen:
+A pass covers the ranges in the domain file.
+Generated code and the checked model share one source, so they also share its mistakes: a machine that forgets the steering reset satisfies every invariant.
+State important rules separately, in the properties file or in a handwritten test.
+An `assume` in a checking block is a promise that nothing here tests; `make check-machines` prints how many calls each one excludes.
+The machine does not cover the runtime around it, so [`spec/core/turn/abstract.qnt`](../spec/core/turn/abstract.qnt) and its replay of the real agent remain.
 
-- the library and fixture tests run under fen's Busted harness (`fen.testing`, `scripts/test/run-tests.fnl`);
-- the turn pilot compares against `fen.core.turn.machine`, `spec/core/turn/policy.qnt` and `spec.core.observations`;
-- the reload test uses `fen.core.extensions.loader.reload` and `fen.core.extensions.state`;
-- `scripts/machines/check.fnl` uses fen's `lib.proc` and the `quint` and Apalache tools from fen's Nix shell;
-- the packaged build excludes `macros.fnl` from compilation and installs it as Fennel source.
+## History
 
-Creating a separate repository, or depending on one from fen, would be a new decision.
-
-## Open research issues
-
-Machine-language follow-ups ([#723](https://github.com/acmiyaguchi/fen/issues/723), [#724](https://github.com/acmiyaguchi/fen/issues/724), [#742](https://github.com/acmiyaguchi/fen/issues/742)–[#744](https://github.com/acmiyaguchi/fen/issues/744)) apply to the archived branch, not to `main`.
-The general macro reload and packaging fixes from [#737](https://github.com/acmiyaguchi/fen/pull/737) remain in fen.
+fen first built `defmachine` in-tree, [deferred it](https://github.com/acmiyaguchi/fen/blob/f178cbff62e47bb05a7081be3b78a2abf03700eb/docs/machine-roadmap.md#v2-results-and-decision) ([#732](https://github.com/acmiyaguchi/fen/issues/732)) and removed it ([#747](https://github.com/acmiyaguchi/fen/issues/747)).
+That work is preserved on [`research/executable-machines-v2`](https://github.com/acmiyaguchi/fen/tree/research/executable-machines-v2) and continues in the lemma-machines repository.

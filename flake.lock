@@ -18,6 +18,23 @@
         "type": "github"
       }
     },
+    "lemma-machines": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797904642,
+        "narHash": "sha256-SjwV4d6j9sfSCqDUgv2VZ3P/pOf0J7pfSeVs1HWz5b8=",
+        "owner": "acmiyaguchi",
+        "repo": "lemma-machines",
+        "rev": "278cdd0e98be81849093ca1e508fbe915bdd448a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "acmiyaguchi",
+        "repo": "lemma-machines",
+        "rev": "278cdd0e98be81849093ca1e508fbe915bdd448a",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1779467186,
@@ -53,6 +70,7 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
+        "lemma-machines": "lemma-machines",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable"
       }
