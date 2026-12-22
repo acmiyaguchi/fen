@@ -218,16 +218,35 @@ doc-coverage:
 # Policies declared once with lemma-machines; needs nix develop, but no solver.
 # machines regenerates each shipped module. check-machines explores every
 # reachable state of the declaration and fails if the shipped module is stale.
-.PHONY: machines check-machines
-TURN_MACHINE := spec/core/turn/machine.fnl packages/core/src/fen/core/turn/machine.fnl
+MACHINES := turn batch
+MACHINE_turn := spec/core/turn/machine.fnl packages/core/src/fen/core/turn/machine.fnl
+MACHINE_batch := spec/core/batch/machine.fnl packages/core/src/fen/core/batch/machine.fnl settle
+LEMMA_CHECK = fennel "$$LEMMA_ROOT/verification/machines/native.fnl"
+MACHINE_CHECKS := $(MACHINES:%=check-machine-current-%) check-machine-turn \
+	check-machine-batch-properties check-machine-batch-refines
+
+.PHONY: machines check-machines $(MACHINE_CHECKS)
 machines:
-	fennel scripts/spec/machine.fnl $(TURN_MACHINE)
+	$(foreach m,$(MACHINES),fennel scripts/spec/machine.fnl $(MACHINE_$(m)) &&) true
 
 check-machines:
 	@: "$${LEMMA_ROOT:?run inside nix develop}"
-	fennel scripts/spec/machine.fnl --check $(TURN_MACHINE)
-	fennel "$$LEMMA_ROOT/verification/machines/native.fnl" spec/core/turn/machine.fnl \
-		spec/core/turn/domain.fnl --properties spec/core/turn/properties.fnl
+	@$(MAKE) --no-print-directory -j4 $(MACHINE_CHECKS)
+
+$(MACHINES:%=check-machine-current-%): check-machine-current-%:
+	fennel scripts/spec/machine.fnl --check $(MACHINE_$*)
+
+check-machine-turn:
+	$(LEMMA_CHECK) spec/core/turn/machine.fnl spec/core/turn/domain.fnl \
+		--properties spec/core/turn/properties.fnl
+
+check-machine-batch-properties:
+	$(LEMMA_CHECK) spec/core/batch/system.fnl spec/core/batch/domain.fnl \
+		--properties spec/core/batch/properties.fnl
+
+check-machine-batch-refines:
+	$(LEMMA_CHECK) spec/core/batch/system.fnl spec/core/batch/domain.fnl \
+		--refines spec/core/batch/refine.fnl
 
 # Quint design models (spec/); needs quint from nix develop. Only the reload
 # model (check-reload-spec) is part of `check`.

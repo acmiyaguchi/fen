@@ -1,10 +1,10 @@
 ;; Expand a lemma-machines declaration into a plain Fennel module.
 ;;
-;;   machine.fnl SOURCE.fnl OUT.fnl           write the module
-;;   machine.fnl --check SOURCE.fnl OUT.fnl   fail if OUT is not current
+;;   machine.fnl SOURCE.fnl OUT.fnl [HELPER ...]           write the module
+;;   machine.fnl --check SOURCE.fnl OUT.fnl [HELPER ...]   fail if OUT is stale
 ;;
-;; The module holds `initial`, `step` and the helpers they call, exactly as the
-;; macro emitted them, so fen builds and reloads it without lemma-machines.
+;; The module exports `initial`, `step` and each named HELPER. Those and the
+;; helpers they call are exactly as the macro emitted them, so fen builds and reloads it without lemma-machines.
 ;; LEMMA_ROOT names the pinned checkout; nix develop sets it.
 (local fennel (require :fennel))
 (local root
@@ -45,7 +45,7 @@
       (each [_ v (pairs form)] (mentions v names out)))
   out)
 
-(fn render [path]
+(fn render [path helpers]
   (let [[_ bindings exports] (expand path)
         functions {}
         order []
@@ -70,11 +70,22 @@
 
     (need exports.initial)
     (need exports.step)
+    (local extra [])
+    (each [_ helper (ipairs helpers)]
+      ;; The macro names helper `h` as h_<n>_.
+      (let [[name &as found] (icollect [_ name (ipairs order)]
+                               (when (= helper
+                                        (string.match name "^(.-)_%d+_$"))
+                                 name))]
+        (assert (= 1 (length found)) (.. path ": no single helper " helper))
+        (tset needed name true)
+        (need (. functions name))
+        (table.insert extra (.. " :" helper " " name))))
     (each [_ name (ipairs order)]
       (when (. needed name) (define name (. functions name))))
     (define :step exports.step)
-    (table.insert out (.. "{:initial " (fennel.view exports.initial)
-                          " : step}\n"))
+    (table.insert out (.. "{:initial " (fennel.view exports.initial) " : step"
+                          (table.concat extra) "}\n"))
     (table.concat out "\n\n")))
 
 (fn formatted [text]
@@ -87,8 +98,8 @@
       result)))
 
 (let [check? (= (. arg 1) :--check)
-      [source out] (if check? [(. arg 2) (. arg 3)] arg)
-      text (formatted (render source))]
+      [source out & helpers] (if check? [(table.unpack arg 2)] arg)
+      text (formatted (render source helpers))]
   (if (not check?) (write-all out text) (not= text (read-all out))
       (do
         (io.stderr:write out " is not current with " source

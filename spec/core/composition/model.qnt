@@ -1,9 +1,8 @@
 // A mailbox turn with a two-call parallel reply. Hide child resumes between
-// parent yields, but compute their effects with the real batch contract.
+// parent yields, and take the batch machine's states at the cuts as constants.
 module composition {
   import leaseAbstract.* from "../tasks/proofs/lease/model"
   import turnAbstract.* from "../turn/abstract"
-  import batchMachine as B from "../batch/machine"
 
   var lease: Lease
   var turn: Abs
@@ -25,12 +24,12 @@ module composition {
     else if (t.awaiting) 3 else 2
 
   // Both tools yield twice. The first launch round leaves both suspended.
-  // Cut the child trace at the parent's yield and commit. witnesses.qnt
-  // computes all three summaries from B::transition (both cancellation values).
-  pure val paused = B::st("yield", 2, 2, 3, 2, 0, 0, "none")
-  pure def settled(cancel: bool): B::M =
-    if (cancel) B::st("commit", 2, 2, 3, 0, 2, 0, "cancel")
-    else B::st("commit", 2, 2, 3, 0, 2, 2, "none")
+  // Cut the child trace at the parent's yield and commit. The shipped batch
+  // machine reaches these summaries (packages/core/tests/batch/machine_test.fnl).
+  type Batch = { phase: str, active: int, last: int }
+  pure val paused: Batch = { phase: "yield", active: 2, last: 0 }
+  pure def settled(cancel: bool): Batch =
+    { phase: "commit", active: 0, last: if (cancel) 0 else 2 }
 
   action init = all {
     lease' = leaseInit, turn' = absInit, owner' = 0, runOwner' = 0,
