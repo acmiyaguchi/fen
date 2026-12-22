@@ -10,19 +10,14 @@ fen uses [lemma-machines](https://github.com/acmiyaguchi/lemma-machines) for thi
 | [`spec/core/turn/properties.fnl`](../spec/core/turn/properties.fnl) | Rules stated apart from the machine |
 | [`packages/core/src/fen/core/turn/machine.fnl`](../packages/core/src/fen/core/turn/machine.fnl) | The shipped module, generated and committed |
 
-[`spec/core/batch/`](../spec/core/batch/machine.fnl) has the same files and two more, because its laws need to know what happened to each task and the shipped machine keeps only counters.
-
-| File | Role |
-| --- | --- |
-| [`system.fnl`](../spec/core/batch/system.fnl) | The machine with an adversarial runtime, a record of each task, and the laws. Never shipped. |
-| [`refine.fnl`](../spec/core/batch/refine.fnl) | How a system step maps to a call of the shipped machine |
-
-The system repeats the machine's decisions, so change both; the refinement fails if they differ.
-Check-only state in lemma-machines would remove this copy ([lemma-machines#68](https://github.com/acmiyaguchi/lemma-machines/issues/68)).
+[`spec/core/batch/`](../spec/core/batch/machine.fnl) has the same files.
+Its laws need to know what happened to each task, and the shipped machine keeps only counters.
+A `checking` block in the declaration holds that record, the runtime's promises and the laws, and the generated module leaves it out.
+The block needs [lemma-machines#69](https://github.com/acmiyaguchi/lemma-machines/pull/69), so the flake pins a commit after v0.1.0.
 
 ```sh
 nix develop -c make machines        # after an edit; then /reload as usual
-nix develop -c make check-machines  # explores every state, about 20 seconds, no solver
+nix develop -c make check-machines  # explores every state, about 35 seconds, no solver
 ```
 
 The generated module is committed so that the Nix and portable builds, `--dev-path` and `/reload` never need lemma-machines.
@@ -33,6 +28,7 @@ The generated module is committed so that the Nix and portable builds, `--dev-pa
 A pass covers the ranges in the domain file.
 Generated code and the checked model share one source, so they also share its mistakes: a machine that forgets the steering reset satisfies every invariant.
 State important rules separately, in the properties file or in a handwritten test.
+An `assume` in a checking block is a promise that nothing here tests; `make check-machines` prints how many calls each one excludes.
 The machine does not cover the runtime around it, so [`spec/core/turn/abstract.qnt`](../spec/core/turn/abstract.qnt) and its replay of the real agent remain.
 
 ## History

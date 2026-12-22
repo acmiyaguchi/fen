@@ -21,17 +21,17 @@
     "lemma-machines": {
       "flake": false,
       "locked": {
-        "lastModified": 1797898158,
-        "narHash": "sha256-lgzHWfHwo1RmmynnjyeL7aMdl+igPiR2keHapZoF/Nk=",
+        "lastModified": 1797904642,
+        "narHash": "sha256-SjwV4d6j9sfSCqDUgv2VZ3P/pOf0J7pfSeVs1HWz5b8=",
         "owner": "acmiyaguchi",
         "repo": "lemma-machines",
-        "rev": "e7298b22ce44ed6e2075707a3b1e02171698f3b7",
+        "rev": "278cdd0e98be81849093ca1e508fbe915bdd448a",
         "type": "github"
       },
       "original": {
         "owner": "acmiyaguchi",
-        "ref": "v0.1.0",
         "repo": "lemma-machines",
+        "rev": "278cdd0e98be81849093ca1e508fbe915bdd448a",
         "type": "github"
       }
     },

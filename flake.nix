@@ -8,7 +8,8 @@
     flake-utils.url = "github:numtide/flake-utils";
     # Development only: expands and checks the machines under spec/ (make
     # check-machines). Shipped modules never require it.
-    lemma-machines = { url = "github:acmiyaguchi/lemma-machines/v0.1.0"; flake = false; };
+    # Pinned past v0.1.0 for checking blocks (acmiyaguchi/lemma-machines#69).
+    lemma-machines = { url = "github:acmiyaguchi/lemma-machines/278cdd0e98be81849093ca1e508fbe915bdd448a"; flake = false; };
   };
 
   outputs = { self, nixpkgs, nixpkgs-unstable, flake-utils, lemma-machines }:

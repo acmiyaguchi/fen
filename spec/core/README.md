@@ -184,7 +184,7 @@ Calls after `last` stay open for the close-turn boundary, as in the [turn contra
 **Definition.** [The machine](batch/machine.fnl) and `settle`, which chooses one task's result from its own ending and the unwind reason.
 `make machines` generates the shipped [`fen.core.batch.machine`](../../packages/core/src/fen/core/batch/machine.fnl) from it, as described in [executable machines](../../docs/executable-machines.md).
 
-**Laws.** [The system](batch/system.fnl) runs the machine with an adversarial runtime.
+**Laws.** The `checking` block of [the machine](batch/machine.fnl) adds an adversarial runtime, and the shipped module leaves it out.
 Children finish in any order with any outcome, the parent may unwind at any yield, and a cancelled child may finish, fail or yield again.
 It records what really happened to each task, so the laws never trust the machine's counters.
 
@@ -194,20 +194,24 @@ It records what really happened to each task, so the laws never trust the machin
 | `counters-match` | Live and completed counters agree with the recorded tasks | — |
 | `launch-order` | Tasks launch in call order | — |
 | `unwind-first` | The run reports the first reason it unwound | A cancelled child overwriting an earlier error |
-| `no-yield-unwound` | The parent never yields after an unwind | — |
+| `no-yield-unwound` | The parent never yields after an unwind | A round ignoring an unwind |
+| `no-launch-unwound` | No task launches after an unwind | A launch ignoring its own cancellation |
+| `fills-cap` | A round starts only with the cap full or every task launched | Never launching again after a yield |
+| `prefix-ends-finished` | The committed prefix ends on a task that finished on its own | Letting a cancelled task extend the prefix |
 | `answers-a-prefix` | Exactly tasks 1..last are answered at commit; later calls stay open for close-turn | — |
 | `answer-is-its-own-ending` | Each result depends only on its own task's ending and the unwind reason | Labelling interrupted calls as cancelled |
 | `keeps-finished` | A task that finished on its own always has its result committed | Letting the latest finisher set the prefix |
 | `all-on-success` | Without an unwind every call is answered | — |
 | `children-settled` | No child is running when the run ends | Returning without cancelling live children |
 
-The [properties](batch/properties.fnl) add that a run stops only once it has committed.
+The [properties](batch/properties.fnl) add that a run stops only once it has committed, that a finished run never yields, and that a cancelled run finishes when its children do.
 Answering a prefix is the abstract `answer` step of the [turn contract](turn/abstract.qnt).
 Because each result is a function of its own task's ending, the committed sequence does not depend on finishing order.
 
-**Implementation mapping.** The system repeats the machine's decisions beside its task record.
-[The refinement](batch/refine.fnl) checks that each of its 6,476 machine calls is a step the machine takes, over all 5,014 reachable states for one to three tasks and caps one to three.
-The [machine test](../../packages/core/tests/batch/machine_test.fnl) checks what that comparison cannot see: the shipped `settle` and inputs a phase must refuse.
+**Implementation mapping.** The laws and the shipped module come from one declaration, checked in all 5,014 reachable states for one to three tasks and caps one to three.
+The block's `assume` forms are what the agent promises: it reports running children once per round, in call order, and ends a round only after the last one.
+Exploration does not test that the agent keeps those promises; the execution conformance test above covers them only for the call lists it runs.
+The [machine test](../../packages/core/tests/batch/machine_test.fnl) checks what the laws cannot see: the shipped `settle` and inputs a phase must refuse.
 The execution conformance test above also checks the machine's observable behavior: under forward and reverse finish orders, every call is answered once, in call order, and both transcripts are identical.
 
 **Evidence.** [Bounds](batch/verify.tsv), [witnesses](batch/witnesses.qnt) and [mutants](batch/mutants.tsv) for the planner, and `make check-machines` for the machine.

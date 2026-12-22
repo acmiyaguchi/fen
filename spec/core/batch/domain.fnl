@@ -6,4 +6,5 @@
          :active [0 3]
          :completed [0 3]
          :last [0 3]
-         :cursor [0 3]}}
+         :cursor [0 3]}
+ :input {:index [1 3]}}

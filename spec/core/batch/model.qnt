@@ -1,5 +1,5 @@
 // The planner's laws; the definitions live in plan.qnt. The machine that
-// executes one parallel run is checked in machine.fnl and system.fnl.
+// executes one parallel run is checked in machine.fnl.
 
 // Every call list of up to four calls, both cooperation modes and every cut.
 module batchPlanLaws {
